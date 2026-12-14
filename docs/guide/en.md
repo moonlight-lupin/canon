@@ -819,6 +819,9 @@ Canon's exports are Excel files. CSV files still import: if one became garbled a
 **The slides use the wrong Chinese font.**
 Slides use fonts installed on the projector computer. Choose another font in [Slide templates](/slide-templates) (e.g. 黑体 or 楷体), or install the font on that computer.
 
+**In the downloaded Word bulletin or PowerPoint, a melody has bar lines but no numbers or Chinese words.**
+Canon draws these melodies on the server, with the server's fonts. Windows, Mac and the Docker image have what it needs. On a Linux computer running Canon directly, install a Chinese font and a monospace one (on Debian or Ubuntu: `sudo apt-get install fonts-noto-cjk fonts-dejavu-core`) and restart Canon; its log says when they are missing.
+
 **The booklet pages come out in the wrong order.**
 Print double-sided and choose **flip on short edge**, then fold the stack in half. Print one test copy first.
 

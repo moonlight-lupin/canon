@@ -4,6 +4,15 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 
 "Database" lines say when a version upgrades the database. Canon does this by itself on start and keeps a copy of the database from before (from 0.11.0).
 
+## 0.21.8 — Melodies in the downloads draw on any Linux computer
+
+- **Canon running directly on Linux** (not in Docker) drew the melodies in the Word bulletin and PowerPoint download as bar lines only when the computer had no Noto CJK font: Canon told the drawing library to use that font, and where it was missing the library found no font for the numbers either. Canon now looks at the font files the computer has and draws with the best of them — a Chinese font first (Noto CJK, Source Han Sans, WenQuanYi, Droid Sans Fallback), else DejaVu, Liberation, Noto Sans or FreeSans, with a monospace font for the numbers. Without a Chinese font the numbers and English words still draw; Canon's log says which fonts are missing and how to install them.
+- Windows, Mac and the Docker image are unchanged: they had the fonts already.
+- Found by CI: GitHub's Linux machines moved to Ubuntu 26.04, which has DejaVu, Lato, Liberation and Noto but no Noto CJK. CI now installs the Docker image's fonts on Linux, as 0.21.7's release did.
+- The guide's troubleshooting says what to install.
+- Tests: the font chosen for the Docker image, for Ubuntu without a Chinese font, for other Chinese fonts, for a computer with one font, and with none; on Linux, the chosen fonts draw the numbers.
+- No database change.
+
 ## 0.21.7 — An AI assistant with a script can upload sheet music: links for many songs at once, and an exact check afterwards
 
 From an assistant that added a whole hymnal's sheet music (460 PDFs in one run) and reported what stood in its way.

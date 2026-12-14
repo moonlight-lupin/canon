@@ -2,7 +2,9 @@
 // server. jpFun draws the SVG in a worker thread (memory and time limits: server/lib/jianpu-check.ts inWorker); the lines
 // of words for the stanzas and languages wanted, the part of the music for this slide, the colour, then resvg turns it
 // into a PNG. jpFun writes its notes and words as text, so resvg needs fonts: the computer's own (Windows, Mac), or in
-// Docker the Noto CJK and DejaVu fonts the image installs.
+// Docker the Noto CJK and DejaVu fonts the image installs; on another Linux, the fonts it has (0.21.8).
+import fs from 'node:fs';
+import path from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
 import { cropSvg, partLines, recolorSvg, selectLyrics } from '../../shared/jianpu-prep.ts';
 import { inWorker } from './jianpu-check.ts';
@@ -22,13 +24,84 @@ const FONTS: Record<string, { sans: string; mono: string }> = {
   win32: { sans: 'Microsoft YaHei', mono: 'Consolas' },
   darwin: { sans: 'PingFang SC', mono: 'Menlo' },
 };
-const fonts = FONTS[process.platform] ?? { sans: 'Noto Sans CJK SC', mono: 'DejaVu Sans Mono' };
 
-/** How resvg finds the fonts. On Linux its own search finds none (not even in Docker's /usr/share/fonts): name the
- *  folders. */
+/** Where Linux keeps fonts (resvg's own search finds none there, not even in Docker: the folders are named). */
+const LINUX_FONT_DIRS = ['/usr/share/fonts', '/usr/local/share/fonts', ...(process.env.HOME ? [`${process.env.HOME}/.local/share/fonts`, `${process.env.HOME}/.fonts`] : [])];
+
+/**
+ * Fonts a Linux computer may have, best first, by the file that holds them. For the words a Chinese font first (it
+ * draws English too); for the numbers a monospace one. The Docker image has the first of each (Noto CJK, DejaVu).
+ */
+export const LINUX_SANS: { family: string; file: RegExp }[] = [
+  { family: 'Noto Sans CJK SC', file: /^NotoSansCJK.*\.(ttc|otf)$/i },
+  { family: 'Noto Sans SC', file: /^NotoSansSC.*\.(ttf|otf)$/i },
+  { family: 'Source Han Sans SC', file: /^SourceHanSans.*\.(ttc|otf)$/i },
+  { family: 'WenQuanYi Micro Hei', file: /^wqy-microhei\.ttc$/i },
+  { family: 'WenQuanYi Zen Hei', file: /^wqy-zenhei\.ttc$/i },
+  { family: 'Droid Sans Fallback', file: /^DroidSansFallback.*\.ttf$/i },
+  { family: 'DejaVu Sans', file: /^DejaVuSans\.ttf$/i },
+  { family: 'Liberation Sans', file: /^LiberationSans-Regular\.ttf$/i },
+  { family: 'Noto Sans', file: /^NotoSans-Regular\.(ttf|otf)$/i },
+  { family: 'FreeSans', file: /^FreeSans\.(ttf|otf)$/i },
+];
+export const LINUX_MONO: { family: string; file: RegExp }[] = [
+  { family: 'DejaVu Sans Mono', file: /^DejaVuSansMono\.ttf$/i },
+  { family: 'Liberation Mono', file: /^LiberationMono-Regular\.ttf$/i },
+  { family: 'Noto Sans Mono', file: /^NotoSansMono-Regular\.(ttf|otf)$/i },
+  { family: 'FreeMono', file: /^FreeMono\.(ttf|otf)$/i },
+];
+
+/**
+ * The fonts to draw with on Linux, from the font files there are (0.21.8): resvg doesn't fall back well when the font
+ * it is told to use is missing — on a computer without Noto CJK the numbers came out blank, a melody of bar lines only.
+ * A Chinese font is wanted for Chinese words; without one, English and the numbers still draw. null for either when the
+ * computer has none of the fonts listed.
+ */
+export function pickLinuxFonts(files: string[]): { sans: string | null; mono: string | null } {
+  const names = files.map((f) => f.split(/[\\/]/).pop() ?? f);
+  const first = (list: { family: string; file: RegExp }[]) => list.find((x) => names.some((n) => x.file.test(n)))?.family ?? null;
+  const sans = first(LINUX_SANS);
+  const mono = first(LINUX_MONO);
+  // a computer with only one kind still draws everything with it
+  return { sans: sans ?? mono, mono: mono ?? sans };
+}
+
+/** The font files under the given folders (a few levels down, as Linux arranges them). */
+export function fontFilesIn(dirs: string[], depth = 4): string[] {
+  const out: string[] = [];
+  const walk = (dir: string, d: number) => {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory() && d > 0) walk(full, d - 1);
+      else if (/\.(ttf|otf|ttc)$/i.test(e.name)) out.push(full);
+    }
+  };
+  for (const d of dirs) walk(d, depth);
+  return out;
+}
+
+function linuxFonts(): { sans: string; mono: string } {
+  const picked = pickLinuxFonts(fontFilesIn(LINUX_FONT_DIRS));
+  if (!picked.sans || !picked.mono) {
+    console.warn('melodies: no fonts found to draw melodies into the Word and PowerPoint downloads; install a Chinese font and a monospace one (on Debian or Ubuntu: apt-get install fonts-noto-cjk fonts-dejavu-core).');
+  } else if (!LINUX_SANS.slice(0, 6).some((x) => x.family === picked.sans)) {
+    console.warn(`melodies: no Chinese font found, so Chinese words in the downloads' melodies can't be drawn (drawing with ${picked.sans}); install one, e.g. apt-get install fonts-noto-cjk.`);
+  }
+  return { sans: picked.sans ?? 'Noto Sans CJK SC', mono: picked.mono ?? 'DejaVu Sans Mono' };
+}
+
+const fonts = FONTS[process.platform] ?? linuxFonts();
+
+/** How resvg finds the fonts: the computer's own (Windows, Mac); on Linux the folders named, and the fonts found there. */
 export const FONT_OPTIONS = {
   loadSystemFonts: true,
-  ...(FONTS[process.platform] ? {} : { fontDirs: ['/usr/share/fonts', '/usr/local/share/fonts'] }),
+  ...(FONTS[process.platform] ? {} : { fontDirs: LINUX_FONT_DIRS }),
   defaultFontFamily: fonts.sans, sansSerifFamily: fonts.sans, monospaceFamily: fonts.mono,
 };
 

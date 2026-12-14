@@ -46,6 +46,7 @@ What is planned for Canon after v0.17. Plans change: each release is scoped in d
 | 0.21.5 | Fewer AI tools: 59 become 47 with full parity, following Settings → AI / MCP as before; the notation guide and agent handbook readable from tools, for AI clients that can't read resources — done |
 | 0.21.6 | jpFun 1.4.0: a held beat takes a word and `@br()` takes no count of lines; melodies typed before are rewritten once so they draw as they did. Slides show a melody's words once, with the melody larger; a service's main language can be chosen or swapped — done |
 | 0.21.7 | Sheet music upload by an AI assistant with a script: links for many songs in one call, the upload format in the answer, each file's size and SHA-256 to check — done |
+| 0.21.8 | Melodies in the downloads draw on any Linux computer: Canon picks the fonts it has — done |
 | 0.22.0 | Recovery and operational acceptance: real-machine write-ups (a NAS, Windows) and a pilot cycle with a church (below) |
 
 **Scope:** Canon stays focused on worship and church records — planning services, the library, the rota, service records and the church's own administration. It is not meant to become a full church CRM: there is no per-person giving (pledges, envelopes, giving statements), and churches that use a CRM can bring their member list in by CSV.

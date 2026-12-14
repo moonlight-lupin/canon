@@ -135,6 +135,33 @@ test('the server finds fonts for the notes: a picture without them has only the 
   assert.ok(ink > 50, `the digits are drawn (${ink} pixels of ink)`);
 });
 
+// 0.21.8: on Linux outside Docker, Canon draws with the fonts the computer has: naming Noto CJK where it was missing
+// left the numbers blank (seen on GitHub's Ubuntu 26.04, which has DejaVu, Lato, Liberation and Noto but no Noto CJK)
+test('on Linux, melodies are drawn with the fonts the computer has', async () => {
+  const { pickLinuxFonts, fontFilesIn } = await import('../server/lib/jianpu-image.ts');
+  const at = (...names: string[]) => names.map((n) => `/usr/share/fonts/truetype/x/${n}`);
+  // the Docker image
+  assert.deepEqual(pickLinuxFonts(at('NotoSansCJK-Regular.ttc', 'DejaVuSans.ttf', 'DejaVuSansMono.ttf')), { sans: 'Noto Sans CJK SC', mono: 'DejaVu Sans Mono' });
+  // GitHub's Ubuntu 26.04: no Chinese font
+  assert.deepEqual(pickLinuxFonts(at('Lato-Regular.ttf', 'LiberationSans-Regular.ttf', 'LiberationMono-Regular.ttf', 'DejaVuSans.ttf', 'DejaVuSansMono.ttf', 'NotoSans-Regular.ttf')), { sans: 'DejaVu Sans', mono: 'DejaVu Sans Mono' });
+  // other Chinese fonts; a computer with only one kind of font draws everything with it; none at all
+  assert.deepEqual(pickLinuxFonts(at('wqy-microhei.ttc', 'LiberationMono-Regular.ttf')), { sans: 'WenQuanYi Micro Hei', mono: 'Liberation Mono' });
+  assert.deepEqual(pickLinuxFonts(at('DejaVuSansMono.ttf')), { sans: 'DejaVu Sans Mono', mono: 'DejaVu Sans Mono' });
+  assert.deepEqual(pickLinuxFonts(at('DejaVuSans-Bold.ttf', 'Lato-Regular.ttf')), { sans: null, mono: null });
+
+  // on a Linux machine (CI): the fonts there, as if it had no Chinese font, draw the numbers
+  if (process.platform !== 'linux') return;
+  const { Resvg } = await import('@resvg/resvg-js');
+  const files = fontFilesIn(['/usr/share/fonts', '/usr/local/share/fonts']);
+  const picked = pickLinuxFonts(files.filter((f) => !/CJK|wqy|SourceHan|NotoSansSC|DroidSansFallback/i.test(f)));
+  assert.ok(picked.sans && picked.mono, `fonts found in ${files.length} files`);
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><text x="5" y="30" font-size="24" font-family="monospace">1 2 3</text></svg>';
+  const px = new Resvg(svg, { font: { loadSystemFonts: true, fontDirs: ['/usr/share/fonts'], defaultFontFamily: picked.sans!, sansSerifFamily: picked.sans!, monospaceFamily: picked.mono! }, logLevel: 'off' }).render().pixels;
+  let ink = 0;
+  for (let i = 3; i < px.length; i += 4) if (px[i]) ink++;
+  assert.ok(ink > 50, `the digits are drawn with ${picked.sans} / ${picked.mono} (${ink} pixels of ink)`);
+});
+
 /** The files in a .pptx / .docx (a zip), by name: just enough of a zip reader for a test. */
 function unzip(buf: Buffer): Map<string, Buffer> {
   const out = new Map<string, Buffer>();

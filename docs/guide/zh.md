@@ -819,6 +819,9 @@ Canon 导出的是 Excel 文件。CSV 文件仍然可以导入：若另存后出
 **投影的中文字体不对。**
 投影只能使用投影电脑上已安装的字体。可在 [投影模板](/slide-templates) 改用其他字体（如黑体或楷体），或在该电脑上安装字体。
 
+**下载的 Word 次序单或 PowerPoint 中，旋律只有小节线，没有数字或中文歌词。**
+这些旋律是在服务器上用服务器的字体画出来的。Windows、Mac 和 Docker 映像都已具备所需字体。在直接运行 Canon 的 Linux 电脑上，请安装一种中文字体和一种等宽字体（Debian 或 Ubuntu：`sudo apt-get install fonts-noto-cjk fonts-dejavu-core`），然后重新启动 Canon；缺少字体时，Canon 的日志会说明。
+
 **小册子的页序不对。**
 请双面打印并选择 **短边翻页**，然后把整叠纸对折。建议先打印一份测试。
 
