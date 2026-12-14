@@ -1,6 +1,6 @@
 # Every push and pull request (0.19.5): the Docker image is built and started as a church would run it, not only when
-# a release is published (the 0.19.0 image failed to build and nobody knew until the release). On Linux (amd64; the
-# arm64 image is built from the same Dockerfile at release):
+# a release is published (the 0.19.0 image failed to build and nobody knew until the release). On Linux, on amd64 and
+# (0.22.0) on arm64 — the processor of many NAS models and a Raspberry Pi — each on a machine of its own:
 # - the image builds; Canon starts and answers, with the version in package.json, and Docker reports it healthy;
 # - a backup made inside the container (npm run backup) lands in the bind-mounted backups folder, encrypted;
 # - `docker stop` in normal use and during start-up stops Canon properly (exit code 0), and it starts again;
@@ -14,8 +14,12 @@ permissions:
   contents: read
 jobs:
   docker:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -25,8 +29,8 @@ jobs:
           context: .
           load: true
           tags: canon:check
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=docker-${{ runner.arch }}
+          cache-to: type=gha,mode=max,scope=docker-${{ runner.arch }}
       - name: Start Canon, back up, stop and start, restore
         run: |
           set -euo pipefail
@@ -60,6 +64,23 @@ jobs:
           done
           echo "health: $h"
           test "$h" = healthy
+          echo "::endgroup::"
+
+          echo "::group::the image is this machine's (amd64 or arm64)"
+          arch=$(docker image inspect canon:check -f '{{.Architecture}}')
+          echo "machine: $(uname -m), image: $arch"
+          case "$(uname -m)" in x86_64) test "$arch" = amd64 ;; aarch64) test "$arch" = arm64 ;; *) false ;; esac
+          echo "::endgroup::"
+
+          echo "::group::a melody with Chinese words is drawn (the fonts the downloads need)"
+          docker exec --user node -w /app canon node --disable-warning=ExperimentalWarning --input-type=module -e "
+            const { melodyImage, canDrawWords } = await import('/app/server/lib/jianpu-image.ts');
+            const { SEED_MELODIES } = await import('/app/server/seed/melodies.ts');
+            const pic = await melodyImage(SEED_MELODIES.doxology, { langs: ['en', 'zh'] });
+            if (!pic || pic.png.length < 5000 || !canDrawWords('zh')) { console.error('melody not drawn', !!pic, pic?.png.length, canDrawWords('zh')); process.exit(1); }
+            console.log('melody drawn:', pic.png.length, 'bytes; Chinese words:', canDrawWords('zh'));
+            process.exit(0);
+          "
           echo "::endgroup::"
 
           echo "::group::a backup inside the container"
