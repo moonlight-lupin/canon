@@ -14,6 +14,7 @@ import { pruneMemberViews, recordSizeSnapshot } from './security.ts';
 import { archiveDir, copyArchivesTo, eraseVisitorContacts, syncArchiveIndex } from './archive.ts';
 import { createAllMeetingsAhead } from './services.ts';
 import { upgradeMelodies } from './melody-upgrade.ts';
+import { pruneUploadLinks } from './scores.ts';
 import { clearSettingsCache, getMeta, getSettings, setMeta, updateSettings } from './settings.ts';
 import { decryptFile, encryptFile, isEncrypted, keyForBackup } from '../lib/backup-crypto.ts';
 import { driveMeta, putDriveMeta, syncToDrive } from '../lib/gdrive.ts';
@@ -368,6 +369,14 @@ export const TIDY_DUTIES: TidyDuty[] = [
         log(`records: erased the details of ${v.visitors} visitors (and ${v.log} change-log copies) past the keep period`);
         logChange({ entity: 'service_records', entity_id: null, action: 'update', summary: `Visitors’ contact details erased after ${months} months: ${v.visitors} visitors, ${v.log} change-log copies` });
       }
+    },
+  },
+  {
+    // sheet music upload links that have expired (0.21.7: until now only when the next link was made)
+    key: 'upload-links', what: 'Removing expired upload links',
+    run: (log) => {
+      const n = pruneUploadLinks();
+      if (n) log(`library: removed ${n} expired sheet music upload link${n === 1 ? '' : 's'}`);
     },
   },
   {

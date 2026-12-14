@@ -981,13 +981,79 @@ test('sheet music for agents: off by default, a nested switch under the Library;
   assert.equal(content[0].type, 'text');
   assert.deepEqual(content.slice(1).map((c) => [c.type, c.mimeType]), [['image', 'image/png']]);
   assert.ok(Buffer.from(content[1].data, 'base64').equals(PNG));
-  // the agent cannot upload itself: it hands out a link (Library at Read & write)
+  // a tool call can't carry a file: the agent hands out a link (Library at Read & write)
   assert.ok(!(await toolNames(tokens.access_token)).includes('canon_sheet_music_upload_link'), 'read only: no link');
   setMcp({ modules: { library: 'write' } });
   const link = await call(tokens.access_token, 'canon_sheet_music_upload_link', { song_id: song.id });
   assert.equal(link.isError, false, link.text);
   assert.match(link.json!.data.url, /\/upload\/[\w-]+$/);
   assert.equal(link.json!.data.song.pages_now, 2);
+  setMcp({ sheet_music: false, modules: { library: 'write', services: 'write' } });
+});
+
+// 0.21.7 (from an assistant that uploaded a whole hymnal): posting files to a link from a script is an official way,
+// links for many songs come in one call, and each file's exact size and SHA-256 let the upload be checked
+test('sheet music upload by an assistant with a script: links for many songs at once, the format to post, an exact check', async () => {
+  const crypto = await import('node:crypto');
+  const sc = await import('../server/repo/scores.ts');
+  const { dailyTidy } = await import('../server/repo/backups.ts');
+  const hymnal = lib.hymnals.insert({ name: { en: 'Upload Test Hymnal' }, abbr: 'UT', sort: 90 } as never);
+  const songs = [1, 2, 3, 10].map((n) => {
+    const s = lib.songs.insert({ title: { en: `Upload Test Hymn ${n}` }, stanzas: [{ label: '1', text: { en: 'Line' } }], category: 'hymn', public_domain: true, tags: [], refrain_after_each: false } as never);
+    lib.setSongHymnals(s.id, [{ hymnal_id: hymnal.id, number: String(n) }]);
+    return s;
+  });
+  const PDF = Buffer.concat([Buffer.from('%PDF-1.4\n'), crypto.randomBytes(3000)]);
+  sc.addScore(songs[1].id, { name: 'already.pdf', mime: 'application/pdf', data: PDF });
+  setMcp({ sheet_music: true, modules: { library: 'write', services: 'write' } });
+  const at = tokens.access_token;
+
+  // a whole hymnal, in number order (2 before 10), with what each song has now
+  const whole = await call(at, 'canon_sheet_music_upload_link', { hymnal: 'ut' });
+  assert.equal(whole.isError, false, whole.text);
+  assert.deepEqual(whole.json!.data.links.map((l: Json) => [l.number, l.song_id, l.pages_now]), [['UT 1', songs[0].id, 0], ['UT 2', songs[1].id, 1], ['UT 3', songs[2].id, 0], ['UT 10', songs[3].id, 0]]);
+  assert.equal(whole.json!.data.songs, 4);
+  assert.match(whole.json!.data.upload.how, /POST each file/);
+  assert.equal(whole.json!.data.upload.pages_per_link, sc.MAX_LINK_UPLOADS);
+  // only the songs without sheet music; chosen numbers, with those no song has
+  const missing = await call(at, 'canon_sheet_music_upload_link', { hymnal: 'UT', missing_only: true });
+  assert.deepEqual([missing.json!.data.links.map((l: Json) => l.number), missing.json!.data.left_out_with_sheet_music], [['UT 1', 'UT 3', 'UT 10'], 1]);
+  const some = await call(at, 'canon_sheet_music_upload_link', { numbers: ['UT 3', 'UT 99', 'ut 1'] });
+  assert.deepEqual([some.json!.data.links.map((l: Json) => l.number), some.json!.data.not_found], [['UT 3', 'UT 1'], ['UT 99']]);
+  // one way of naming the songs at a time; a hymnal nobody has
+  assert.equal((await call(at, 'canon_sheet_music_upload_link', { hymnal: 'UT', number: 'UT 1' })).isError, true);
+  assert.match((await call(at, 'canon_sheet_music_upload_link', { hymnal: 'NOPE' })).text, /No hymnal has the abbreviation/);
+
+  // post a file as the answer says: any content type, the name in the address
+  const link = missing.json!.data.links[0] as Json;
+  assert.match(link.url, /\/upload\/[\w-]+$/);
+  assert.match(link.post_to, /\/api\/upload\/[\w-]+$/);
+  const post = await fetch(`${base}${new URL(link.post_to).pathname}?name=${encodeURIComponent('UT 001 赞美.pdf')}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: PDF });
+  assert.equal(post.status, 200);
+  assert.deepEqual(await post.json(), { pages: 1, left: sc.MAX_LINK_UPLOADS - 1 });
+  // what isn't a scan or a PDF is refused, whatever it is called
+  const wrong = await fetch(`${base}${new URL(link.post_to).pathname}?name=notes.pdf`, { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: Buffer.from('just text') });
+  assert.equal(wrong.status >= 400, true);
+
+  // the check afterwards: the same bytes
+  const back = await call(at, 'canon_sheet_music', { song_id: songs[0].id });
+  assert.deepEqual(back.json!.data.songs[0].pages.map((p: Json) => [p.name, p.type, p.bytes, p.sha256]), [['UT 001 赞美.pdf', 'pdf', PDF.length, crypto.createHash('sha256').update(PDF).digest('hex')]]);
+
+  // more than 200 songs: the answer says how to ask for the rest
+  const many = Array.from({ length: 201 }, (_, i) => `UT ${[1, 2, 3, 10][i % 4]}`);
+  const first = await call(at, 'canon_sheet_music_upload_link', { numbers: many });
+  assert.equal(first.json!.data.links.length, 200);
+  assert.match(first.json!.data.more, /1 more: call again with "offset": 200/);
+  assert.equal((await call(at, 'canon_sheet_music_upload_link', { numbers: many, offset: 200 })).json!.data.links.length, 1);
+
+  // expired links go in the daily tidy, not only when the next link is made
+  const before = (db.prepare('SELECT COUNT(*) AS n FROM upload_links').get() as { n: number }).n;
+  assert.ok(before > 200);
+  db.prepare("UPDATE upload_links SET expires_at = '2000-01-01T00:00:00.000Z'").run();
+  const lines: string[] = [];
+  await dailyTidy((s) => lines.push(s));
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM upload_links').get() as { n: number }).n, 0);
+  assert.ok(lines.some((l) => l.includes(`removed ${before} expired sheet music upload links`)), lines.join(' | '));
   setMcp({ sheet_music: false, modules: { library: 'write', services: 'write' } });
 });
 

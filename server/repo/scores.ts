@@ -96,11 +96,22 @@ const songNumbers = (songId: number) =>
 export function createUploadLink(songId: number, hours = 24, userId: number | null = null) {
   songTitle(songId);
   if (!(hours >= 1 && hours <= MAX_LINK_HOURS)) throw new BadRequest(`Links last 1 to ${MAX_LINK_HOURS} hours.`);
-  run("DELETE FROM upload_links WHERE expires_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now')");
+  pruneUploadLinks();
   const token = crypto.randomBytes(18).toString('base64url');
   const expires = new Date(Date.now() + hours * 3600_000).toISOString();
   run('INSERT INTO upload_links (token, song_id, user_id, expires_at) VALUES (?, ?, ?, ?)', token, songId, userId, expires);
   return { token, expires_at: expires };
+}
+
+/** Take out the upload links that have expired (when one is made, and in the daily tidy). How many went. */
+export function pruneUploadLinks(): number {
+  return Number(run("DELETE FROM upload_links WHERE expires_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now')").changes);
+}
+
+/** A file's exact size and SHA-256, to check an upload against the file it came from (0.21.7). */
+export function scoreDigest(id: number): { bytes: number; sha256: string } {
+  const { data } = scoreData(id);
+  return { bytes: data.length, sha256: crypto.createHash('sha256').update(data).digest('hex') };
 }
 
 function linkRow(token: string) {
@@ -127,4 +138,11 @@ export function uploadViaLink(token: string, f: { name: string; mime: string; da
 /** Songs by hymnal number ("HP 178", "178"), for the bulk upload and AI assistants. */
 export function songsByNumber(): { song_id: number; abbr: string; number: string }[] {
   return all<{ song_id: number; abbr: string; number: string }>('SELECT sh.song_id, h.abbr, sh.number FROM song_hymnals sh JOIN hymnals h ON h.id = sh.hymnal_id ORDER BY h.sort, h.id');
+}
+
+/** The song a hymnal number names ("HP 178", "178": a bare number is the first hymnal's that has it), or null. */
+export function songByNumber(number: string, all = songsByNumber()): { song_id: number; abbr: string; number: string } | null {
+  const m = number.trim().match(/^([A-Za-z一-鿿]*)\s*#?\s*(\w+)$/);
+  if (!m) return null;
+  return all.find((x) => x.number.toLowerCase() === m[2].toLowerCase() && (!m[1] || x.abbr.toLowerCase() === m[1].toLowerCase())) ?? null;
 }

@@ -4,6 +4,18 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 
 "Database" lines say when a version upgrades the database. Canon does this by itself on start and keeps a copy of the database from before (from 0.11.0).
 
+## 0.21.7 — An AI assistant with a script can upload sheet music: links for many songs at once, and an exact check afterwards
+
+From an assistant that added a whole hymnal's sheet music (460 PDFs in one run) and reported what stood in its way.
+
+- **Uploading from a script is an official way.** The tool said an assistant "cannot upload files". That was only ever true of a tool call, which can't carry a file: an upload link has always taken a file from anything that can send one, and Canon can't tell a script from a phone. The tool, the playbook and the guide now say so. `canon_sheet_music_upload_link` answers with `post_to` beside `url`, and with `upload`: one file per request, the file's bytes as the body, `?name=` for its name, PNG / JPEG / WebP / PDF up to 10 MB, 30 pages a link. Nothing new is opened: a link still needs the Library at Read & write to make, and still only adds pages to its own song.
+- **Links for many songs in one call**: `{"numbers": ["HP 1", "HP 2"]}` or `{"hymnal": "HP"}` (every song in it, in number order), with `missing_only` to leave out songs that already have sheet music. Each link comes with its number, song and the pages the song has now; numbers no song has are listed. Up to 200 links a call, then `offset` as the answer says. No new tool: the same one takes more.
+- **An exact check**: `canon_sheet_music` gives each page's `bytes` and `sha256` (it gave only a rounded size), so an upload can be compared with the file it came from.
+- **Expired upload links** are now also removed by the daily tidy. Until now they went only when the next link was made, so a big run's links stayed until someone made another.
+- Not built, on purpose: a tool that has Canon fetch a file from a web address (it would let a connection make Canon call addresses inside the church's network), and file contents inside a tool call (an assistant can't write out a PDF reliably).
+- Tests: a hymnal's links in number order, songs left out, numbers not found, more than 200, a file posted as the answer says and read back with the same SHA-256, a wrong file refused, and expired links gone after the tidy.
+- No database change.
+
 ## 0.21.6 — jpFun 1.4.0: a held beat takes a word, and saved melodies are rewritten to look the same; slides show a melody's words once, larger; swap a service's main language
 
 - **jpFun 1.4.0** (pinned to that exact version; 0.8.0 before). jpFun changed three things that would have moved a church's melodies. Canon follows jpFun, and **rewrites the melodies typed before** so each is drawn as it was:
