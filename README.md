@@ -89,6 +89,7 @@ Keep the "Canon server" window open while Canon is in use, or run Canon in the b
 | **Docker** | [docs/DOCKER.md](docs/DOCKER.md) |
 | **AI agents** | [docs/AGENT-PLAYBOOKS.md](docs/AGENT-PLAYBOOKS.md) · [Claude skill](skills/README.md) |
 | **Before first use** | [docs/CONTENT-REVIEW.md](docs/CONTENT-REVIEW.md): wordings to check against your church's practice |
+| **Before relying on it** | [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md): checks to run on your own NAS or Windows PC, and a pilot month |
 | **Contributing** | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | **Translating** | [CONTRIBUTING-TRANSLATIONS.md](CONTRIBUTING-TRANSLATIONS.md): add or improve a language — no code needed |
 

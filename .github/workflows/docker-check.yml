@@ -73,14 +73,15 @@ jobs:
           echo "::endgroup::"
 
           echo "::group::a melody with Chinese words is drawn (the fonts the downloads need)"
-          docker exec --user node -w /app canon node --disable-warning=ExperimentalWarning --input-type=module -e "
-            const { melodyImage, canDrawWords } = await import('/app/server/lib/jianpu-image.ts');
-            const { SEED_MELODIES } = await import('/app/server/seed/melodies.ts');
-            const pic = await melodyImage(SEED_MELODIES.doxology, { langs: ['en', 'zh'] });
-            if (!pic || pic.png.length < 5000 || !canDrawWords('zh')) { console.error('melody not drawn', !!pic, pic?.png.length, canDrawWords('zh')); process.exit(1); }
-            console.log('melody drawn:', pic.png.length, 'bytes; Chinese words:', canDrawWords('zh'));
-            process.exit(0);
-          "
+          # from a file, as Canon runs: a worker thread takes Node's flags, and code given with -e stops jpFun's worker
+          docker exec -i --user node canon sh -c 'cat > /tmp/draw-check.mjs && node --disable-warning=ExperimentalWarning /tmp/draw-check.mjs' <<'JS'
+          const { melodyImage, canDrawWords } = await import('/app/server/lib/jianpu-image.ts');
+          const { SEED_MELODIES } = await import('/app/server/seed/melodies.ts');
+          const pic = await melodyImage(SEED_MELODIES.doxology, { langs: ['en', 'zh'] });
+          if (!pic || pic.png.length < 5000 || !canDrawWords('zh')) { console.error('melody not drawn', !!pic, pic?.png.length, canDrawWords('zh')); process.exit(1); }
+          console.log('melody drawn:', pic.png.length, 'bytes; Chinese words:', canDrawWords('zh'));
+          process.exit(0);
+          JS
           echo "::endgroup::"
 
           echo "::group::a backup inside the container"
