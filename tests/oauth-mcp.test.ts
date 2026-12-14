@@ -1046,6 +1046,38 @@ test('sheet music upload by an assistant with a script: links for many songs at 
   assert.match(first.json!.data.more, /1 more: call again with "offset": 200/);
   assert.equal((await call(at, 'canon_sheet_music_upload_link', { numbers: many, offset: 200 })).json!.data.links.length, 1);
 
+  // 0.21.9, from a review of 0.21.7: with missing_only, songs uploaded between two calls moved the offset, so the
+  // last songs got no link. The offset is now a place in the whole list.
+  const big = lib.hymnals.insert({ name: { en: 'Paging Test Hymnal' }, abbr: 'RV', sort: 91 } as never);
+  const rv = Array.from({ length: 201 }, (_, i) => {
+    const s = lib.songs.insert({ title: { en: `Paging Test Hymn ${i + 1}` }, stanzas: [], category: 'hymn', public_domain: true, tags: [], refrain_after_each: false } as never);
+    lib.setSongHymnals(s.id, [{ hymnal_id: big.id, number: String(i + 1) }]);
+    return s;
+  });
+  const p1 = await call(at, 'canon_sheet_music_upload_link', { hymnal: 'RV', missing_only: true });
+  assert.equal(p1.json!.data.links.length, 200);
+  assert.equal(p1.json!.data.next_offset, 200);
+  // the same next call without uploads in between, then after uploading to every link of the first
+  const again = await call(at, 'canon_sheet_music_upload_link', { hymnal: 'RV', missing_only: true, offset: 200 });
+  assert.deepEqual(again.json!.data.links.map((l: Json) => l.number), ['RV 201']);
+  for (const s of rv.slice(0, 200)) sc.addScore(s.id, { name: 'p.pdf', mime: 'application/pdf', data: PDF });
+  const p2 = await call(at, 'canon_sheet_music_upload_link', { hymnal: 'RV', missing_only: true, offset: 200 });
+  assert.deepEqual(p2.json!.data.links.map((l: Json) => l.number), ['RV 201'], 'the last song still gets its link');
+  assert.equal(p2.json!.data.next_offset, undefined, 'and that is all');
+  // a song that has sheet music near the end of a page is skipped; a mixed list of missing, uploaded and unknown
+  sc.addScore(rv[200].id, { name: 'p.pdf', mime: 'application/pdf', data: PDF });
+  const fresh = Array.from({ length: 3 }, (_, i) => {
+    const s = lib.songs.insert({ title: { en: `Paging Test Hymn ${202 + i}` }, stanzas: [], category: 'hymn', public_domain: true, tags: [], refrain_after_each: false } as never);
+    lib.setSongHymnals(s.id, [{ hymnal_id: big.id, number: String(202 + i) }]);
+    return s;
+  });
+  const mixed = await call(at, 'canon_sheet_music_upload_link', { numbers: ['RV 199', 'RV 202', 'RV 404', 'RV 201', 'RV 204'], missing_only: true });
+  assert.deepEqual([mixed.json!.data.links.map((l: Json) => l.number), mixed.json!.data.not_found, mixed.json!.data.left_out_with_sheet_music], [['RV 202', 'RV 204'], ['RV 404'], 2]);
+  assert.equal(fresh.length, 3);
+  // the whole hymnal, missing only: 200 examined in the first call hold none, so the answer moves past them
+  const tail = await call(at, 'canon_sheet_music_upload_link', { hymnal: 'RV', missing_only: true });
+  assert.deepEqual(tail.json!.data.links.map((l: Json) => l.number), ['RV 202', 'RV 203', 'RV 204']);
+
   // expired links go in the daily tidy, not only when the next link is made
   const before = (db.prepare('SELECT COUNT(*) AS n FROM upload_links').get() as { n: number }).n;
   assert.ok(before > 200);

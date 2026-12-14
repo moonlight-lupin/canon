@@ -16,7 +16,7 @@ import { DEFAULT_THEME_VARS, type FontScript, type SlideThemeVars } from '../../
 import { pickFont, SYSTEM_UI_FONT, type FontSystem } from '../../shared/slide-fonts.ts';
 import { assetRow, getTheme, qrPng } from '../repo/presentation.ts';
 import { serviceMelodies } from '../repo/melodies.ts';
-import { melodyImages, type MelodyImage } from '../lib/jianpu-image.ts';
+import { canDrawWords, melodyImages, type MelodyImage } from '../lib/jianpu-image.ts';
 import { MELODY_BAND } from '../../shared/jianpu-prep.ts';
 
 type TextProps = PptxGenJS.TextProps;
@@ -131,8 +131,9 @@ export async function servicePptx(r: RenderedService, opts: { langs?: Lang[]; sy
   const melodyPics = await Promise.all(built.map((s) => (s.melody && melodies[s.melody.song]
     ? draw(melodies[s.melody.song], { labels: [s.melody.label], langs, keepNames: false, part: s.melody.part, parts: s.melody.parts }, { color: `#${hex(v.fg)}`, pixelWidth: 2400, pageWidth: 1100 })
     : Promise.resolve(null))));
-  // the words under a drawn melody's notes are not shown again below it (0.21.6)
-  const slides = built.map((s, i) => (melodyPics[i] ? withMelodyWords(s) : s));
+  // the words under a drawn melody's notes are not shown again below it (0.21.6) — only those the server could draw
+  // (0.21.9: without a Chinese font, Chinese words stay as text)
+  const slides = built.map((s, i) => (melodyPics[i] ? withMelodyWords(s, canDrawWords) : s));
   const accent = hex(v.accent_from_season && r.season.color ? r.season.color : v.accent);
   const align = v.align === 'left' ? 'left' : 'center';
 

@@ -162,6 +162,57 @@ test('on Linux, melodies are drawn with the fonts the computer has', async () =>
   assert.ok(ink > 50, `the digits are drawn with ${picked.sans} / ${picked.mono} (${ink} pixels of ink)`);
 });
 
+// 0.21.9, from a review of 0.21.8: a melody on two pages lost its second in every picture
+test('a melody on two pages: its pictures have every line and every word; the saved melody is unchanged', async () => {
+  const { melodyImage } = await import('../server/lib/jianpu-image.ts');
+  const TWO_PAGES = `@page()\n@1(C4)\n@meter(4, 4)\nN: { 1 2 3 4 | @page() 5 6 7 1' || }\nL: First score page here Sec- ond page now`;
+  const jp = await import('jpfun');
+  assert.equal(prep.runJianpu(jp as never, TWO_PAGES, { draw: true }).svgs.length, 2, 'jpFun draws two pages');
+  assert.equal(prep.onePage(TWO_PAGES), `@page()\n@1(C4)\n@meter(4, 4)\nN: { 1 2 3 4 | @br() 5 6 7 1' || }\nL: First score page here Sec- ond page now`);
+  // only in the notes; the first page setting before them stays, a second one goes
+  assert.equal(prep.onePage(`@page(width=900)\n@page()\nN: { 1 2 }\nL: a @page() b`), `@page(width=900)\n\nN: { 1 2 }\nL: a @page() b`);
+  const pic = (await melodyImage(TWO_PAGES, { langs: ['en'] }))!;
+  assert.ok(pic, 'drawn');
+  for (const w of ['>First<', '>Sec-<', '>now<']) assert.ok(pic.svg.includes(w), w);
+  // shared out over two slides: the first line on one, the second on the other (a crop of the one page)
+  const [a, b] = await Promise.all([0, 1].map((part) => melodyImage(TWO_PAGES, { langs: ['en'], part, parts: 2 })));
+  const top = (svg: string) => Number(/viewBox="[\d.-]+ ([\d.-]+)/.exec(svg)![1]);
+  assert.equal(top(a!.svg), 0);
+  assert.ok(top(b!.svg) > 0 && Math.abs(top(b!.svg) + 6 - a!.height) < 1, 'the second starts where the first ends (they share the 6-point gap)');
+  assert.ok(a!.height < pic.height && b!.height < pic.height);
+});
+
+// 0.21.9, from a review of 0.21.8: a Linux server without a Chinese font drew Chinese words as boxes, and the slide
+// dropped them as text because a picture was there
+test('PowerPoint: words the server can’t draw stay on the slide as text, and out of the picture', async () => {
+  const { melodyImage, setChineseFontForTests } = await import('../server/lib/jianpu-image.ts');
+  const dox = newSong('A Bilingual Test Doxology', [{ label: '1', text: { en: 'Praise God, from whom all blessings flow', zh: '赞美真神万福之根' } }]);
+  mel.setMelody(dox.id, SEED_MELODIES.doxology);
+  const s = svc.createService({ date: '2031-08-03' }).service;
+  svc.addItem(s.id, { kind: 'song', ref_id: dox.id });
+  const r = renderService(s.id);
+  const slideTexts = async () => {
+    const pptx = unzip(await servicePptx(r, { langs: ['en', 'zh'] }));
+    const xml = [...pptx.entries()].filter(([k]) => /^ppt\/slides\/slide\d+\.xml$/.test(k)).map(([, v]) => v.toString()).find((x) => x.includes('<p:pic>'));
+    assert.ok(xml, 'the melody is on a slide');
+    return xml!;
+  };
+  try {
+    setChineseFontForTests(false);
+    const latin = await slideTexts();
+    assert.match(latin, /赞美真神万福之根/, 'the Chinese words stay as text');
+    assert.doesNotMatch(latin, /Praise God/, 'the English words are under the notes: not twice');
+    const pic = (await melodyImage(SEED_MELODIES.doxology, { labels: ['1'], langs: ['en', 'zh'] }))!;
+    assert.ok(pic.svg.includes('>Praise<'));
+    assert.doesNotMatch(pic.svg, /赞|美/, 'and are not drawn as boxes in the picture');
+    setChineseFontForTests(true);
+    const both = await slideTexts();
+    assert.doesNotMatch(both, /赞美真神万福之根|Praise God/, 'with a Chinese font: both under the notes, once');
+  } finally {
+    setChineseFontForTests(process.platform === 'win32' || process.platform === 'darwin');
+  }
+});
+
 /** The files in a .pptx / .docx (a zip), by name: just enough of a zip reader for a test. */
 function unzip(buf: Buffer): Map<string, Buffer> {
   const out = new Map<string, Buffer>();

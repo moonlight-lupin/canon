@@ -4,6 +4,16 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 
 "Database" lines say when a version upgrades the database. Canon does this by itself on start and keeps a copy of the database from before (from 0.11.0).
 
+## 0.21.9 — Fixes from a review of 0.21.8: melodies on two pages, Chinese words on a Linux server, bulk upload links
+
+From a review of 0.21.8 with fictional hymns.
+
+- **A melody on two or more pages lost every page after the first** in its pictures: on the slides, in the bulletin and in the Word and PowerPoint downloads (the song editor showed it whole). The pictures now draw the whole melody as one page: a `@page()` among the notes becomes a new line there. The melody as saved is not changed. A picture that would still come out on more than one page is not used, and the slide keeps its words as text.
+- **Chinese words on a Linux server without a Chinese font** (0.21.8 drew the numbers and English there): the PowerPoint download drew the Chinese words as boxes and, because the melody was there, took them off the slide. Now the server leaves out of the picture the words it can't draw, and the slide keeps them as text; the English under the notes is still shown once. Windows, Mac and the Docker image have Chinese fonts and are unchanged.
+- **Upload links for many songs skipped songs** when `missing_only` was used and some were uploaded between two calls: the next call's `offset` counted from a list that had shrunk, so with 201 songs the last one never got a link. `offset` is now a place in the whole list (in number order), and the answer gives `next_offset` to pass back. Without `missing_only` nothing changes.
+- Tests: a two-page melody keeps every line and word, shared over two slides in order; a server without a Chinese font keeps the Chinese words on the slide and out of the picture, and with one shows both languages once; 201 missing songs give 200 links and then the last, with or without uploads in between, and a mixed list of missing, uploaded and unknown numbers.
+- No database change.
+
 ## 0.21.8 — Melodies in the downloads draw on any Linux computer
 
 - **Canon running directly on Linux** (not in Docker) drew the melodies in the Word bulletin and PowerPoint download as bar lines only when the computer had no Noto CJK font: Canon told the drawing library to use that font, and where it was missing the library found no font for the numbers either. Canon now looks at the font files the computer has and draws with the best of them — a Chinese font first (Noto CJK, Source Han Sans, WenQuanYi, Droid Sans Fallback), else DejaVu, Liberation, Noto Sans or FreeSans, with a monospace font for the numbers. Without a Chinese font the numbers and English words still draw; Canon's log says which fonts are missing and how to install them.

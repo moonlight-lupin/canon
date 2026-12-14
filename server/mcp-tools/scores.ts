@@ -57,7 +57,7 @@ export const SCORE_TOOLS: ToolDef[] = [
   },
   {
     name: 'canon_sheet_music_upload_link', module: 'library', access: 'write', title: 'Sheet music upload link', annotations: WRITE,
-    description: 'Short-lived links (default 24 hours, max 72) to add songs’ sheet music without signing in: scans, photos or PDFs, added to the song in page order. One song: song_id or number (e.g. "HP 178"; a bare number uses the first hymnal that has it). Many songs in one call: numbers (a list) or hymnal (its abbreviation: every song in it, in number order), up to 200 a call — with more, the answer says how to ask for the next; missing_only leaves out songs that already have sheet music. A tool call can’t carry a file, so either give the user the link (url) to open on a phone or computer, or, when you can run a script where the files are, post each file to post_to as the answer’s upload says. Upload only files the user gave you for this, each to its own song; afterwards check with canon_sheet_music (bytes, sha256). Give links only to the user who asked. Examples: {"number":"HP 178"}; {"hymnal":"HP","missing_only":true}.',
+    description: 'Short-lived links (default 24 hours, max 72) to add songs’ sheet music without signing in: scans, photos or PDFs, added to the song in page order. One song: song_id or number (e.g. "HP 178"; a bare number uses the first hymnal that has it). Many songs in one call: numbers (a list) or hymnal (its abbreviation: every song in it, in number order), up to 200 a call — with more, call again with the answer’s next_offset as offset (a place in the whole list, so uploads in between skip nothing); missing_only leaves out songs that already have sheet music. A tool call can’t carry a file, so either give the user the link (url) to open on a phone or computer, or, when you can run a script where the files are, post each file to post_to as the answer’s upload says. Upload only files the user gave you for this, each to its own song; afterwards check with canon_sheet_music (bytes, sha256). Give links only to the user who asked. Examples: {"number":"HP 178"}; {"hymnal":"HP","missing_only":true}.',
     input: {
       song_id: Id.optional(),
       number: z.string().max(30).optional(),
@@ -100,23 +100,27 @@ export const SCORE_TOOLS: ToolDef[] = [
             else not_found.push(n);
           }
         }
+        // offset is a place in the whole list (in number order), not among the songs still missing: songs uploaded
+        // between two calls don't move it, so none is skipped (0.21.9)
         const counts = sc.scoreCounts();
+        const wants = (w: { song_id: number }) => !a.missing_only || !counts[w.song_id];
         const have = wanted.filter((w) => counts[w.song_id]).length;
-        if (a.missing_only) wanted = wanted.filter((w) => !counts[w.song_id]);
-        const page = wanted.slice(a.offset, a.offset + MAX_LINKS_PER_CALL);
+        const page: typeof wanted = [];
+        let next = a.offset;
+        for (; next < wanted.length && page.length < MAX_LINKS_PER_CALL; next++) if (wants(wanted[next])) page.push(wanted[next]);
         const expires: string[] = [];
         const links = page.map((w) => {
           const l = sc.createUploadLink(w.song_id, a.hours, ctx.auth.user.id);
           expires.push(l.expires_at);
           return { number: w.number, song_id: w.song_id, pages_now: counts[w.song_id] ?? 0, ...urls(l.token) };
         });
-        const next = a.offset + page.length;
+        const left = wanted.slice(next).filter(wants).length;
         return {
           links,
           songs: wanted.length,
           ...(a.missing_only ? { left_out_with_sheet_music: have } : {}),
           ...(not_found.length ? { not_found } : {}),
-          ...(next < wanted.length ? { more: `${wanted.length - next} more: call again with "offset": ${next}` } : {}),
+          ...(left ? { next_offset: next, more: `${left} more: call again with "offset": ${next}` } : {}),
           ...(expires.length ? { expires_at: expires[0] } : {}),
           upload,
           note,

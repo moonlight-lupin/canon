@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
-import { cropSvg, partLines, recolorSvg, selectLyrics } from '../../shared/jianpu-prep.ts';
+import { cropSvg, isCjkLang, onePage, partLines, recolorSvg, selectLyrics } from '../../shared/jianpu-prep.ts';
 import { inWorker } from './jianpu-check.ts';
 
 export interface MelodySelection { labels?: string[]; langs?: string[]; keepNames?: boolean; part?: number; parts?: number }
@@ -98,6 +98,17 @@ function linuxFonts(): { sans: string; mono: string } {
 
 const fonts = FONTS[process.platform] ?? linuxFonts();
 
+/**
+ * Can the server draw words in this language into a melody (0.21.9)? Windows and Mac have Chinese fonts; a Linux
+ * computer only when one was found. A language it can't draw is left out of the picture and kept as text.
+ */
+let cjkFont = !!FONTS[process.platform] || LINUX_SANS.slice(0, 6).some((x) => x.family === fonts.sans);
+export const canDrawWords = (lang: string) => cjkFont || !isCjkLang(lang);
+/** For tests: as if the server had (or had no) Chinese font. */
+export const setChineseFontForTests = (has: boolean) => {
+  cjkFont = has;
+};
+
 /** How resvg finds the fonts: the computer's own (Windows, Mac); on Linux the folders named, and the fonts found there. */
 export const FONT_OPTIONS = {
   loadSystemFonts: true,
@@ -118,13 +129,15 @@ export interface DrawOptions {
 
 /** A melody as a picture, with no background. null when it can't be drawn (an error in the melody, too much, too slow). */
 export async function melodyImage(source: string, sel: MelodySelection, o: DrawOptions = {}): Promise<MelodyImage | null> {
-  let text = selectLyrics(source, sel);
+  // only the words it can draw; the whole melody on one page (0.21.9)
+  let text = onePage(selectLyrics(source, { ...sel, ...(sel.langs ? { langs: sel.langs.filter(canDrawWords) } : {}) }));
   // a wider page spaces the notes out, so close words don't touch (jpFun places each under its note, however long);
   // a melody that sets its own page keeps it
   if (o.pageWidth && !/@page\s*\(/.test(text)) text = `@page(width=${o.pageWidth})\n${text}`;
   const r = await inWorker(text, DRAW_TIME_LIMIT_MS, true);
   const page = r.svgs[0];
-  if (!page || r.problems.some((p) => p.error)) return null;
+  // a picture of part of the melody is no picture: the words stay as text
+  if (!page || r.svgs.length !== 1 || r.problems.some((p) => p.error)) return null;
   const lines = r.lines ?? [];
   const [from, to] = partLines(lines.length, sel.part ?? 0, sel.parts ?? 1);
   const svg = recolorSvg(cropSvg(page, lines, from, to), o.color ?? '#000');

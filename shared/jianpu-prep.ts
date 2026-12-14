@@ -360,6 +360,7 @@ export function runJianpu(jp: JpFunLike, source: string, o: { draw: boolean; com
 
 /** Languages written in Chinese characters (a line of words with them is for these). */
 const CJK_LANGS = new Set(['zh', 'zh-Hant', 'ja', 'ko']);
+export const isCjkLang = (l: string) => CJK_LANGS.has(l);
 const HAS_CJK = /[\u3400-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]/;
 const LYRIC_LINE = /^(\s*L)(\(([^)\n]*)\))?(\s*[:：])(.*)$/;
 
@@ -404,6 +405,30 @@ export function lyricLangs(source: string, label: string, langs: string[], only 
   }
   const first = (isCjk: boolean) => langs.find((l) => CJK_LANGS.has(l) === isCjk);
   return [cjk ? first(true) : undefined, other ? first(false) : undefined].filter((l): l is string => !!l);
+}
+
+/**
+ * A melody as one page, for the pictures on the slides, in the bulletin and in the downloads (0.21.9). jpFun starts a
+ * new page at each @page() after the first; the pictures showed only the first page, so a melody's later lines (and
+ * their words) were lost. The first @page() before the notes (it sets the page's size) is kept, any other before them
+ * taken out; one among the notes becomes a new line, @br(). Only in the notes: not in the words or quoted text. The melody as saved is not changed.
+ */
+export function onePage(source: string): string {
+  const notes = notesOnly(source);
+  const label = /(^|\n)\s*N(\([^)\n]*\))?\s*:\s*\{?/.exec(notes);
+  const start = label ? label.index + label[0].length : Infinity;
+  let out = '';
+  let last = 0;
+  let kept = false;
+  for (const m of notes.matchAll(/@page\s*\([^)]*\)/g)) {
+    // among the notes once a note has been written; before them it sets the page (the first is kept: its size)
+    const among = m.index! > start && /[0-7]/.test(notes.slice(start, m.index));
+    const keep: boolean = !among && !kept;
+    kept ||= keep;
+    out += source.slice(last, m.index) + (among ? '@br()' : keep ? m[0] : '');
+    last = m.index! + m[0].length;
+  }
+  return out + source.slice(last);
 }
 
 export interface LineBox { top: number; bottom: number }

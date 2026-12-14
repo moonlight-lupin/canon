@@ -63,10 +63,11 @@ export interface SlideMelody { song: number; label: string; part: number; parts:
 
 /**
  * The slide as it is shown once its melody is drawn: without the lines of the languages whose words are under the
- * notes (no `lines` at all when none are left: the melody alone).
+ * notes (no `lines` at all when none are left: the melody alone). `drawn`: the languages the picture could draw
+ * (0.21.9: a server without a Chinese font draws no Chinese words, so the slide keeps them as text).
  */
-export function withMelodyWords(s: SlideDef): SlideDef {
-  const under = s.melody?.words;
+export function withMelodyWords(s: SlideDef, drawn?: (l: Lang) => boolean): SlideDef {
+  const under = drawn ? s.melody?.words?.filter(drawn) : s.melody?.words;
   if (!under?.length || !s.lines) return s;
   const lines = Object.fromEntries(Object.entries(s.lines).filter(([l]) => !under.includes(l))) as SlideDef['lines'];
   return { ...s, lines: Object.keys(lines!).length ? lines : undefined };
