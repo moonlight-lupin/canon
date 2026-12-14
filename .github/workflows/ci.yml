@@ -24,6 +24,11 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      # the font Canon's Docker image draws melodies with (0.21.3): GitHub's Linux image doesn't promise one (Ubuntu
+      # 26.04 came with none), and a melody without it is bar lines only — as a test checks
+      - name: Fonts for drawing melodies (as in the Docker image)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends fonts-dejavu-core
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
