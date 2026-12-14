@@ -409,8 +409,8 @@ N: {
   1 - 1 7, | 6, 5, 1 2 | 3 - - - | @br()
   3 3 3 2 | 1 4 3 - | 2 - - - ||
 }
-L: Praise God, from whom all bless- ings flow; praise him, all crea- tures here be- low;
-L: 赞美真神万福之根，世上万民都当颂扬，
+L: Praise {} God, from whom all bless- ings flow; {} {} {} praise him, all crea- tures here be- {} low;
+L: 赞{}美真神万福之根，{}{}{}世上万民都当颂{}扬，
 `;
 
 /** A song's melody in numbered notation (jianpu), typed in jpFun's notation and drawn beside it as it is typed. */
@@ -421,7 +421,7 @@ function MelodySection({ value, onChange, canEdit }: { value: string; onChange: 
     <div>
       <div className="row" style={{ marginBottom: 6 }}>
         <h3>{t('Melody in numbered notation')}</h3>
-        <InfoTip text={t('The tune in numbered notation (jianpu), typed in the notation of jpFun, with a line of words under it for each stanza and language: L(1): for stanza 1, L(2): for stanza 2 …, or L: for every stanza. Canon draws it as you type; the slides show each stanza’s melody above its words and the bulletin prints it under the song’s title (both can be turned off in their templates). Saved with the song. Not on the share pages, and for AI assistants only when an administrator allows it (Settings → AI / MCP).')} />
+        <InfoTip text={t('The tune in numbered notation (jianpu), typed in the notation of jpFun, with a line of words under it for each stanza and language: L(1): for stanza 1, L(2): for stanza 2 …, or L: for every stanza. A rest (0) and a held beat (-) each take a word, like a note: write {} for one that has none. Canon draws it as you type; the slides show each stanza’s melody above its words and the bulletin prints it under the song’s title (both can be turned off in their templates). Saved with the song. Not on the share pages, and for AI assistants only when an administrator allows it (Settings → AI / MCP).')} />
         <div className="grow" />
         <GuideLink anchor="melodies" label={t('How to write it')} />
       </div>

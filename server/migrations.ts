@@ -1412,4 +1412,13 @@ export const MIGRATIONS: (string | Migration)[] = [
     );
     `,
   },
+  // 45 (0.21.6): jpFun 1.4.0 reads a melody differently from 0.8.0 (a held beat takes a word; @br(2) is a space, not two
+  // lines). Each melody says which it was written for: 0 = before, 1 = today's. Those here are from before; Canon turns
+  // them into today's notation right after this (server/repo/melody-upgrade.ts), so they draw as they did.
+  {
+    sql: `
+    ALTER TABLE song_melodies ADD COLUMN notation INTEGER NOT NULL DEFAULT 1;
+    UPDATE song_melodies SET notation = 0;
+    `,
+  },
 ];

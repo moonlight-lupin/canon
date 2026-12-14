@@ -2,6 +2,7 @@
 import type { L10n, Lang, Posture } from './types.ts';
 import type { Line, Paras, RenderedImage, RenderedItem, RenderedService, RenderedSlideBlock, RenderedVerse } from './render-types.ts';
 import { biText, hasAny, isRefrain, stanzaLabel } from './output-labels.ts';
+import { lyricLangs } from './jianpu-prep.ts';
 import { alignChunks, chunkParagraph, groupUnits, joinPieces, lineLimit, splitSentences, type ChunkLine, type LineLimits } from './slide-chunks.ts';
 
 export type SlideType = 'title' | 'section' | 'lyrics' | 'scripture' | 'text' | 'sermon' | 'item' | 'blocks' | 'image';
@@ -50,13 +51,26 @@ export interface SlideDef {
   /** 'image' slides: a picture from Library → Images, the whole slide */
   image?: RenderedImage;
   /**
-   * a song's melody in a band above the words (0.21.3): the song, the stanza's label, and which of the stanza's slides
-   * this is (its lines of music are shared out between them in order)
+   * a song's melody with the words (0.21.3): the song, the stanza's label, and which of the stanza's slides this is
+   * (its lines of music are shared out between them in order). `words`: the languages whose words are under the
+   * melody's notes, so the slide doesn't show them a second time (0.21.6) — when that is all of them, the melody has
+   * the slide to itself, larger. `lines` still holds every language, for when the melody can't be drawn.
    */
   melody?: SlideMelody;
 }
 
-export interface SlideMelody { song: number; label: string; part: number; parts: number }
+export interface SlideMelody { song: number; label: string; part: number; parts: number; words?: Lang[] }
+
+/**
+ * The slide as it is shown once its melody is drawn: without the lines of the languages whose words are under the
+ * notes (no `lines` at all when none are left: the melody alone).
+ */
+export function withMelodyWords(s: SlideDef): SlideDef {
+  const under = s.melody?.words;
+  if (!under?.length || !s.lines) return s;
+  const lines = Object.fromEntries(Object.entries(s.lines).filter(([l]) => !under.includes(l))) as SlideDef['lines'];
+  return { ...s, lines: Object.keys(lines!).length ? lines : undefined };
+}
 
 /** At most this many blocks share one slide (more would make the QR codes too small to scan). */
 export const MAX_SLIDE_BLOCKS = 4;
@@ -90,11 +104,14 @@ const splitLines = (s: string | undefined): Line[] =>
  */
 function songSlides(it: RenderedItem, langs: Lang[], limits?: SlideDeckOptions | null, melodies?: Record<number, string> | null): SlideDef[] {
   const s = it.song!;
-  const melody = limits?.show_melody !== false && !!melodies?.[s.id];
+  const source = limits?.show_melody !== false ? melodies?.[s.id] : undefined;
+  const melody = !!source;
   const out: SlideDef[] = [];
   s.stanzas.forEach((st, i) => {
     const sl = langs.filter((l) => st.text[l]?.trim());
     if (!sl.length) return;
+    // the words the melody carries under its notes are not shown again below it
+    const words = source ? lyricLangs(source, st.label, sl, s.stanzas.length === 1) as Lang[] : [];
     const label: L10n | undefined = s.stanzas.length > 1 ? Object.fromEntries(langs.map((l) => [l, stanzaLabel(st.label, l)])) : undefined;
     const chunks = alignChunks(sl.map((l) => splitLines(st.text[l])), lineLimit(sl.length, limits));
     chunks.forEach((c, j) => {
@@ -105,7 +122,7 @@ function songSlides(it: RenderedItem, langs: Lang[], limits?: SlideDeckOptions |
       out.push({
         key: `${it.id}-s${i}${chunks.length > 1 ? `.${j}` : ''}`, type: 'lyrics', itemId: it.id, heading: s.number ? it.subtitle : s.title,
         label, ...(j > 0 ? { cont: true } : {}), refrain: isRefrain(st.label), lines,
-        ...(melody ? { melody: { song: s.id, label: st.label, part: j, parts: chunks.length } } : {}),
+        ...(melody ? { melody: { song: s.id, label: st.label, part: j, parts: chunks.length, ...(words.length ? { words } : {}) } } : {}),
       });
     });
   });

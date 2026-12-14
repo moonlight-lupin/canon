@@ -11,6 +11,7 @@ import { asSystem } from './lib/actor.ts';
 import { announceSetupCode } from './lib/setup-code.ts';
 import { sealTotpSecrets } from './lib/secret-field.ts';
 import { db } from './db.ts';
+import { upgradeMelodies } from './repo/melody-upgrade.ts';
 
 // Ctrl+C in the window, closing it (SIGBREAK / SIGHUP on Windows), `docker stop` (SIGTERM): stop properly — also
 // while the first start is still setting up (node as Docker's first process ignores signals nobody listens for)
@@ -18,6 +19,8 @@ let server: http.Server | null = null;
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP'] as const) process.on(sig, () => (server ? stop(server, sig) : process.exit(0)));
 
 await seed();
+// melodies written for jpFun 0.8.0 (before 0.21.6), in today's notation before anyone sees them
+await asSystem(upgradeMelodies);
 sweepScratch();
 // two-step secrets kept in plain (before 0.19.9, or before this Canon was encrypted): sealed with its keys
 const sealed = sealTotpSecrets(db);

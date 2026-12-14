@@ -52,13 +52,9 @@
       "8 周",
       "8 周"
     ],
-    "@br() takes a whole number of lines, 1 or more.": [
-      "@br() 的行数必须是 1 或以上的整数。",
-      "@br() 的行數必須是 1 或以上的整數。"
-    ],
-    "@br({value}) asks for too many lines: use @br() for a new line (at most @br({max})).": [
-      "@br({value}) 要求的行数太多：换行请用 @br()（最多 @br({max})）。",
-      "@br({value}) 要求的行數太多：換行請用 @br()（最多 @br({max})）。"
+    "@{fn} has no value named “{arg}”: it is ignored.": [
+      "@{fn} 没有名为“{arg}”的值：已忽略。",
+      "@{fn} 沒有名為“{arg}”的值：已忽略。"
     ],
     "@{fn} has nothing inside it.": [
       "@{fn} 里面没有内容。",
@@ -3768,9 +3764,9 @@
       "PayNow / 银行二维码请上传银行提供的正式图片，切勿自行生成。",
       "PayNow / 銀行二維碼請上傳銀行提供的正式圖片，切勿自行生成。"
     ],
-    "For a song with a melody in numbered notation (Library → the song), the stanza’s melody is shown above its words, in the slide’s languages. A long stanza over several slides shares its lines of music between them.": [
-      "诗歌有简谱旋律时（资料库 → 该诗歌），每节的旋律显示在歌词上方，用投影片的语言。一节分成几张投影片时，乐句会分配到各张投影片。",
-      "詩歌有簡譜旋律時（資料庫 → 該詩歌），每節的旋律顯示在歌詞上方，用投影片的語言。一節分成幾張投影片時，樂句會分配到各張投影片。"
+    "For a song with a melody in numbered notation (Library → the song), the stanza’s melody is shown with its words under the notes, in the slide’s languages. Words that are under the notes are not shown a second time below; when all of them are, the melody takes the whole slide, larger. A long stanza over several slides shares its lines of music between them.": [
+      "诗歌有简谱旋律时（资料库 → 该诗歌），显示每节的旋律，歌词在音符下方，用投影片的语言。已在音符下方的歌词不会在下面再显示一次；全部歌词都在音符下方时，旋律占满整张投影片，也更大。一节分成几张投影片时，乐句会分配到各张投影片。",
+      "詩歌有簡譜旋律時（資料庫 → 該詩歌），顯示每節的旋律，歌詞在音符下方，用投影片的語言。已在音符下方的歌詞不會在下面再顯示一次；全部歌詞都在音符下方時，旋律佔滿整張投影片，也更大。一節分成幾張投影片時，樂句會分配到各張投影片。"
     ],
     "For accounting software that imports a manual journal file": [
       "用于导入手工分录文件的会计软件",
@@ -4452,6 +4448,10 @@
       "导入…",
       "導入…"
     ],
+    "In @br({value}), the number is the space above the next line, not a count of lines, so the lines run into each other. Write @br() for a new line (twice for an empty line between).": [
+      "@br({value}) 里的数字是下一行上方的间距，不是行数，所以两行会挤在一起。换行请写 @br()（中间要空一行就写两次）。",
+      "@br({value}) 裡的數字是下一行上方的間距，不是行數，所以兩行會擠在一起。換行請寫 @br()（中間要空一行就寫兩次）。"
+    ],
     "In @{fn}, put the plain values before the named ones.": [
       "在 @{fn} 中，请把普通的值放在带名称的值之前。",
       "在 @{fn} 中，請把普通的值放在帶名稱的值之前。"
@@ -4511,6 +4511,10 @@
     "In this group": [
       "在这个群组中",
       "在這個群組中"
+    ],
+    "In this line of words, “{first}” is under a held beat ({count} in all). A held beat (-) takes a word, like a note: write {} for each one, so the words stay with their notes.": [
+      "这行歌词中，“{first}”落在延长拍下（共 {count} 个）。延长拍（-）和音符一样占一个字：每个延长拍处写 {}，歌词才会对准音符。",
+      "這行歌詞中，“{first}”落在延長拍下（共 {count} 個）。延長拍（-）和音符一樣佔一個字：每個延長拍處寫 {}，歌詞才會對準音符。"
     ],
     "In this line of words, “{first}” is under a rest ({count} in all). A rest takes a word, like a note: write {} for each rest, so the words stay with their notes.": [
       "这行歌词中，“{first}”落在休止符下（共 {count} 个）。休止符和音符一样占一个字：每个休止符处写 {}，歌词才会对准音符。",
@@ -5047,6 +5051,10 @@
     "Lyrics: {n} slides": [
       "歌词：{n} 张",
       "歌詞：{n} 張"
+    ],
+    "Main language": [
+      "主要语言",
+      "主要語言"
     ],
     "Main language only": [
       "只用主要语言",
@@ -9112,6 +9120,10 @@
       "以往年度盈余",
       "以往年度盈餘"
     ],
+    "Swap": [
+      "对调",
+      "對調"
+    ],
     "Switch self-service off": [
       "关闭自助借阅",
       "關閉自助借閱"
@@ -9524,6 +9536,10 @@
       "标志文件不能超过 2 MB",
       "標誌文件不能超過 2 MB"
     ],
+    "The main language comes first on the slides, the bulletin and the other outputs; the others follow it. Save to apply.": [
+      "主要语言在投影片、次序单和其他输出中排在最前，其余语言跟在后面。保存后生效。",
+      "主要語言在投影片、次序單和其他輸出中排在最前，其餘語言跟在後面。保存後生效。"
+    ],
     "The member this account belongs to. A member who leads a group or a meeting can then record those meetings, even with a read-only account.": [
       "这个帐户所属的会友。带领某个群组或聚会活动的会友，即使使用只读帐户，也可以记录那些聚会活动。",
       "這個帳戶所屬的會友。帶領某個群組或聚會活動的會友，即使使用只讀帳戶，也可以記錄那些聚會活動。"
@@ -9660,9 +9676,9 @@
       "合计相符。",
       "合計相符。"
     ],
-    "The tune in numbered notation (jianpu), typed in the notation of jpFun, with a line of words under it for each stanza and language: L(1): for stanza 1, L(2): for stanza 2 …, or L: for every stanza. Canon draws it as you type; the slides show each stanza’s melody above its words and the bulletin prints it under the song’s title (both can be turned off in their templates). Saved with the song. Not on the share pages, and for AI assistants only when an administrator allows it (Settings → AI / MCP).": [
-      "以简谱记下的曲调，用 jpFun 的写法输入，每节和每种语言在下面各写一行歌词：第 1 节写 L(1):，第 2 节写 L(2):……，各节通用的写 L:。Canon 会边输入边画出简谱；投影片会在每节歌词上方显示该节的旋律，次序单则印在诗歌标题下方（两者都可在模板中关闭）。随诗歌一起保存。不出现在分享页面；只有在管理员允许时（设置 → AI / MCP），AI 助手才能使用。",
-      "以簡譜記下的曲調，用 jpFun 的寫法輸入，每節和每種語言在下面各寫一行歌詞：第 1 節寫 L(1):，第 2 節寫 L(2):……，各節通用的寫 L:。Canon 會邊輸入邊畫出簡譜；投影片會在每節歌詞上方顯示該節的旋律，次序單則印在詩歌標題下方（兩者都可在模板中關閉）。隨詩歌一起保存。不出現在分享頁面；只有在管理員允許時（設置 → AI / MCP），AI 助手才能使用。"
+    "The tune in numbered notation (jianpu), typed in the notation of jpFun, with a line of words under it for each stanza and language: L(1): for stanza 1, L(2): for stanza 2 …, or L: for every stanza. A rest (0) and a held beat (-) each take a word, like a note: write {} for one that has none. Canon draws it as you type; the slides show each stanza’s melody above its words and the bulletin prints it under the song’s title (both can be turned off in their templates). Saved with the song. Not on the share pages, and for AI assistants only when an administrator allows it (Settings → AI / MCP).": [
+      "以简谱记下的曲调，用 jpFun 的写法输入，每节和每种语言在下面各写一行歌词：第 1 节写 L(1):，第 2 节写 L(2):……，各节通用的写 L:。休止符（0）和延长拍（-）都和音符一样各占一个字：没有歌词的写 {}。Canon 会边输入边画出简谱；投影片会在每节歌词上方显示该节的旋律，次序单则印在诗歌标题下方（两者都可在模板中关闭）。随诗歌一起保存。不出现在分享页面；只有在管理员允许时（设置 → AI / MCP），AI 助手才能使用。",
+      "以簡譜記下的曲調，用 jpFun 的寫法輸入，每節和每種語言在下面各寫一行歌詞：第 1 節寫 L(1):，第 2 節寫 L(2):……，各節通用的寫 L:。休止符（0）和延長拍（-）都和音符一樣各佔一個字：沒有歌詞的寫 {}。Canon 會邊輸入邊畫出簡譜；投影片會在每節歌詞上方顯示該節的旋律，次序單則印在詩歌標題下方（兩者都可在模板中關閉）。隨詩歌一起保存。不出現在分享頁面；只有在管理員允許時（設置 → AI / MCP），AI 助手才能使用。"
     ],
     "The two passwords differ.": [
       "两次输入的密码不同。",
@@ -9703,6 +9719,10 @@
     "There is no @{fn}: check the spelling (for example @meter, @1, @br()).": [
       "没有 @{fn}：请检查拼写（例如 @meter、@1、@br()）。",
       "沒有 @{fn}：請檢查拼寫（例如 @meter、@1、@br()）。"
+    ],
+    "There is no @{value} to read here.": [
+      "这里没有可读取的 @{value}。",
+      "這裡沒有可讀取的 @{value}。"
     ],
     "There is no recovery key yet.": [
       "还没有恢复密钥。",
@@ -10283,6 +10303,10 @@
     "Up to 3. Each service can change this.": [
       "最多 3 种，每堂聚会可另行调整。",
       "最多 3 種，每堂聚會可另行調整。"
+    ],
+    "Up to 3: more would not fit on a slide or a bulletin page.": [
+      "最多 3 种：再多就放不进一张投影片或次序单的一页。",
+      "最多 3 種：再多就放不進一張投影片或次序單的一頁。"
     ],
     "Upcoming": [
       "即将",
@@ -11900,6 +11924,10 @@
       "{value} 远远超过旋律所需（最多 {max}）。",
       "{value} 遠遠超過旋律所需（最多 {max}）。"
     ],
+    "{value} is not the kind of value needed here (a number, for example).": [
+      "{value} 不是这里需要的那种值（例如数字）。",
+      "{value} 不是這裡需要的那種值（例如數字）。"
+    ],
     "— none —": [
       "— 无 —",
       "— 無 —"
@@ -11907,6 +11935,10 @@
     "— skip —": [
       "— 略过 —",
       "— 略過 —"
+    ],
+    "“@{label}” does nothing here. A function needs its parentheses: @br(), not @br.": [
+      "“@{label}”在这里不起作用。函数要带括号：写 @br()，不是 @br。",
+      "“@{label}”在這裡不起作用。函數要帶括號：寫 @br()，不是 @br。"
     ],
     "“As chosen for the service” follows the cover picked in each service, else the church default in Settings → Church.": [
       "「依聚会的设定」会用每堂聚会选的封面，否则用「设置 → 教会」中的默认封面。",
@@ -11920,9 +11952,13 @@
       "“哪一项最适合形容您？”的选项",
       "“哪一項最適合形容您？”的選項"
     ],
-    "“{value}” is not a number.": [
-      "“{value}”不是数字。",
-      "“{value}”不是數字。"
+    "“{value}” can’t be read here. Write a number or a note name; words go in quotation marks.": [
+      "这里读不懂“{value}”。请写数字或音名；文字要加引号。",
+      "這裡讀不懂“{value}”。請寫數字或音名；文字要加引號。"
+    ],
+    "“{value}” is not a size. Write a number, or a number with em or px (1.5em, 30px).": [
+      "“{value}”不是尺寸。请写数字，或带 em、px 的数字（1.5em、30px）。",
+      "“{value}”不是尺寸。請寫數字，或帶 em、px 的數字（1.5em、30px）。"
     ]
   },
   "outputs": {
@@ -12558,7 +12594,7 @@
     ]
   },
   "guide": [
-    "91dd113a9f88692e",
-    "27cc79ea84e5af26"
+    "37080573020b9386",
+    "cd3b090bfa02116a"
   ]
 }

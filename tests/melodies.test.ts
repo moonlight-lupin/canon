@@ -152,7 +152,7 @@ test('the guide’s melody examples are drawn by the pinned jpFun without errors
   }
 });
 
-test('Canon’s words for jpFun’s problems: the details come from jpFun’s params (0.8.0)', async () => {
+test('Canon’s words for jpFun’s problems: the details come from jpFun’s params (1.4.0)', async () => {
   const jp = await import('jpfun');
   const { runJianpu } = await import('../shared/jianpu-prep.ts');
   const { jianpuHint, fillHint, JIANPU_HINTS } = await import('../shared/jianpu-messages.ts');
@@ -164,7 +164,14 @@ test('Canon’s words for jpFun’s problems: the details come from jpFun’s pa
     ['@1(H4)\nN: 1', 'W_KEY_TONALITY', /^The key “H4” .* so C4 is used/],
     ['@1(g4)\nN: 1', 'W_KEY_TONALITY', /^The key “g4” .* so G4 is used/],
     ['@meter(3, 4)\nN: 1 2 3 | 1 2 3 4 |', 'W_METER_MISMATCH', /^This bar has 4 beats, but the time signature is 3\/4\.$/],
-    ['@meter(4, 4)\nN: 1 2 3 4 | @br(0) 5 - - - |', 'W_BR_OFFSET', /^@br\(\) takes a whole number/],
+    ['@1()\nN: 1', 'E_MISSING_REQUIRED_ARG', /^@key is missing a value it needs \(tonality\)/],
+    ['N: { 1 2 @text() }', 'E_MISSING_REQUIRED_ARG', /^@text is missing a value it needs \(1\)/],
+    ['@br\nN: 1 2', 'W_LABEL_WITHOUT_TARGET', /^“@br” does nothing here\. A function needs its parentheses/],
+    ['@meter(x, 4)\nN: 1', 'E_EXPR_SYNTAX', /^“x” can’t be read here/],
+    ['@meter("a", 4)\nN: 1', 'E_VALUE_TYPE', /^"a" is not the kind of value needed here/],
+    ['@tempo(@fast)\nN: 1', 'E_UNDEFINED_NAME', /^There is no @fast to read here/],
+    ['@meter(4, 4, beats=2)\nN: 1', 'W_UNKNOWN_ARG', /^@meter has no value named “beats”/],
+    ['@br(1q)\nN: 1', 'E_INVALID_LENGTH', /^“1q” is not a size/],
     ['L: abc', 'E_LYRICS_WITHOUT_VOICE_NOTES', /^An L: line/],
   ];
   for (const [src, code, said] of cases) {
@@ -179,7 +186,9 @@ test('Canon’s words for jpFun’s problems: the details come from jpFun’s pa
   }
   assert.equal(jianpuHint('E_SOMETHING_NEW'), null, 'other codes keep jpFun’s message');
   for (const t of Object.values(JIANPU_HINTS)) assert.ok(/^[\x20-\x7e’“”…]+$/.test(t), `English: ${t}`);
-  // every jpFun code with a hint still exists in the pinned jpFun (0.8.0 dropped five)
+  // jpFun stops at an error it can't get past: what it met before is still said (from 1.4.0)
+  assert.deepEqual(runJianpu(jp as never, '@metre(1)\n@meter(4)\nN: 1', { draw: false }).problems.map((x) => x.code), ['W_UNKNOWN_FUNCTION', 'E_MISSING_REQUIRED_ARG']);
+  // every jpFun code with a hint still exists in the pinned jpFun (0.8.0 dropped five, 1.4.0 two more)
   const dist = path.join(path.dirname(fileURLToPath(import.meta.resolve('jpfun'))));
   const codes = new Set<string>();
   const walk = (dir: string) => {

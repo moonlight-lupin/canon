@@ -7,7 +7,7 @@ import type { RenderedSlideBlock } from '../../shared/render-types.ts';
 import { Bi, LANG_ATTR, biParts, biText, dateParts, hasAny, speaker, timeRange } from './content.tsx';
 import { logoUrl, useLogo } from '../components/brand.tsx';
 import { postureL10n } from '../../shared/labels.ts';
-import type { SlideDef, SlideLine } from './slideModel.ts';
+import { withMelodyWords, type SlideDef, type SlideLine } from './slideModel.ts';
 import { LOW_FONT_WARN, MIN_FONT, deckFit, scaledCap } from './deckFit.ts';
 import {
   type Blank, deckCache, DeckSizeCtx, type DeckSizes, type FitGroup, fitGroup, fitsBox, GROUP_MAX, MAX_FONT, sigOf,
@@ -24,7 +24,7 @@ export const SlideMelodiesCtx = createContext<Record<number, string> | null>(nul
  * slide shows it), the part of the music that goes with this slide, in the template's words colour. The band has a
  * fixed height, so fitting the words never waits for the drawing; while measuring it stays empty.
  */
-function MelodyBand({ s, langs, measuring }: { s: SlideDef; langs: Lang[]; measuring?: boolean }) {
+function MelodyBand({ s, langs, measuring, alone, onDrawn }: { s: SlideDef; langs: Lang[]; measuring?: boolean; alone?: boolean; onDrawn?: (ok: boolean) => void }) {
   const melodies = useContext(SlideMelodiesCtx);
   const m = s.melody!;
   const source = melodies?.[m.song];
@@ -33,10 +33,14 @@ function MelodyBand({ s, langs, measuring }: { s: SlideDef; langs: Lang[]; measu
     let live = true;
     setPic(null);
     if (!source || measuring) return;
-    void melodyPicture(source, { labels: [m.label], langs, keepNames: false, part: m.part, parts: m.parts }).then((p) => live && setPic(p));
+    void melodyPicture(source, { labels: [m.label], langs, keepNames: false, part: m.part, parts: m.parts }).then((p) => {
+      if (!live) return;
+      setPic(p);
+      onDrawn?.(!!p);
+    });
     return () => { live = false; };
   }, [source, measuring, m.label, m.part, m.parts, langs.join()]);
-  return <div className="sl-melody slide-melody" dangerouslySetInnerHTML={pic ? { __html: pic.svg } : undefined} />;
+  return <div className={`sl-melody slide-melody${alone ? ' alone' : ''}`} dangerouslySetInnerHTML={pic ? { __html: pic.svg } : undefined} />;
 }
 
 /**
@@ -68,7 +72,12 @@ export function Lines({ lines, lang, speakers }: { lines: SlideLine[]; lang: Lan
  * .slide-church, .slide-number, .slide-blocks, .slide-block, .slide-qr, .slide-block-caption, .slide-block-text
  * (see SLIDE_CLASS_HOOKS in shared/presentation.ts).
  */
-export function SlideFace({ s, langs, split, r, num, measuring }: { s: SlideDef; langs: Lang[]; split: boolean; r: RenderedService; num?: number; measuring?: boolean }) {
+export function SlideFace({ s: whole, langs, split, r, num, measuring }: { s: SlideDef; langs: Lang[]; split: boolean; r: RenderedService; num?: number; measuring?: boolean }) {
+  // the words under a melody's notes are not shown again below it (0.21.6) — unless the melody can't be drawn
+  const [melodyFailed, setMelodyFailed] = useState(false);
+  useEffect(() => setMelodyFailed(false), [whole.key, whole.melody?.song]);
+  const s = useMemo(() => (melodyFailed ? whole : withMelodyWords(whole)), [whole, melodyFailed]);
+  const melodyAlone = !!s.melody && !s.lines && !s.verses;
   const logoVersion = useLogo();
   const theme = useContext(SlideThemeCtx);
   const deck = useContext(DeckSizeCtx);
@@ -173,8 +182,8 @@ export function SlideFace({ s, langs, split, r, num, measuring }: { s: SlideDef;
         {s.cont && s.type === 'lyrics' && !s.label && <span className="sl-cont slide-cont" aria-label="continued">…</span>}
         {s.posture && <span className="sl-posture slide-posture">{biText(postureL10n(s.posture, langs), langs, ' · ')}</span>}
       </div>
-      {s.melody && <MelodyBand s={s} langs={langs} measuring={measuring} />}
-      <div className="sl-box" ref={boxRef}>
+      {s.melody && <MelodyBand s={s} langs={langs} measuring={measuring} alone={melodyAlone} onDrawn={(ok) => setMelodyFailed(!ok)} />}
+      <div className={`sl-box${melodyAlone ? ' sl-empty' : ''}`} ref={boxRef}>
         <div className="sl-fit" ref={fitRef}>{body}</div>
       </div>
       {s.corner && (

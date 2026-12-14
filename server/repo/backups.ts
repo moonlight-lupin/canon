@@ -13,6 +13,7 @@ import { asSystem } from '../lib/actor.ts';
 import { pruneMemberViews, recordSizeSnapshot } from './security.ts';
 import { archiveDir, copyArchivesTo, eraseVisitorContacts, syncArchiveIndex } from './archive.ts';
 import { createAllMeetingsAhead } from './services.ts';
+import { upgradeMelodies } from './melody-upgrade.ts';
 import { clearSettingsCache, getMeta, getSettings, setMeta, updateSettings } from './settings.ts';
 import { decryptFile, encryptFile, isEncrypted, keyForBackup } from '../lib/backup-crypto.ts';
 import { driveMeta, putDriveMeta, syncToDrive } from '../lib/gdrive.ts';
@@ -297,6 +298,8 @@ async function restoreInto(incoming: string, name: string, archives?: { name: st
   }
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   migrate();
+  // melodies in an older backup (written for jpFun 0.8.0), in today's notation
+  void upgradeMelodies().catch((e) => console.warn(`melodies: ${(e as Error).message}`));
   // two-step secrets an older backup kept in plain are sealed with this Canon's keys
   sealTotpSecrets(db);
   clearSettingsCache();

@@ -240,6 +240,9 @@
 /* a stanza's melody in numbered notation above its words (0.21.3): a fixed share of the slide (MELODY_BAND), drawn in
    the template's words colour; the words fit the rest */
 .sl-melody { flex: none; position: relative; height: 32%; max-height: 330px; margin-top: 8px; color: var(--slide-fg); }
+/* every word is under the notes (0.21.6): the melody has the slide's body to itself, larger */
+.sl-melody.alone { flex: 1; height: auto; max-height: none; min-height: 0; margin: 20px 0; }
+.sl-box.sl-empty { display: none; }
 /* pinned to the band (a percentage height inside it doesn't resolve): the drawing fits it, centred */
 .sl-melody svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 /* a song's melody under its title in the bulletin (0.21.3): full width, its height set from the drawing's ratio */

@@ -31,10 +31,13 @@ export function DetailsCard({ svc, onSave, canEdit }: { svc: ServiceFull; onSave
   const typedPreacher = svc.preacher?.trim();
   const set = <K extends keyof ServiceFull>(k: K, v: ServiceFull[K]) => setD((x) => ({ ...x, [k]: v }));
   const toggleLang = (l: Lang) => {
-    const has = d.languages.includes(l);
-    const next = churchLangs.filter((x) => (x === l ? !has : d.languages.includes(x)));
+    // the order is the service's own: the first is its main language (a new one goes last)
+    const next = d.languages.includes(l) ? d.languages.filter((x) => x !== l) : [...d.languages, l];
     if (next.length && next.length <= MAX_SERVICE_LANGS) set('languages', next);
   };
+  const full = d.languages.length >= MAX_SERVICE_LANGS;
+  /** Put a language first: the main one, printed and projected before the others. */
+  const setMain = (l: Lang) => set('languages', [l, ...d.languages.filter((x) => x !== l)]);
   return (
     <L10nEditScope>
     <div className="card" style={{ marginBottom: 16 }}>
@@ -62,12 +65,24 @@ export function DetailsCard({ svc, onSave, canEdit }: { svc: ServiceFull; onSave
           <Field label={<>{t('Reference')} <InfoTip text={t('Your own short code for this service, e.g. EN-2026-12-25: letters, digits and - _ . without spaces. People and AI assistants can then name it.')} /></>}>
             <input value={d.ref ?? ''} maxLength={40} onChange={(e) => set('ref', e.target.value.replace(/\s+/g, '') || null)} />
           </Field>
-          <Field label={t('Languages')}>
+          <Field label={t('Languages')} hint={churchLangs.length > MAX_SERVICE_LANGS ? t('Up to 3: more would not fit on a slide or a bulletin page.') : undefined}>
             <div className="row">
               {churchLangs.map((l) => (
-                <label key={l} className="check"><input type="checkbox" checked={d.languages.includes(l)} onChange={() => toggleLang(l)} />{langInfo(l).native}</label>
+                <label key={l} className="check"><input type="checkbox" checked={d.languages.includes(l)} disabled={full && !d.languages.includes(l)} onChange={() => toggleLang(l)} />{langInfo(l).native}</label>
               ))}
             </div>
+            {d.languages.length > 1 && (
+              <div className="row" style={{ marginTop: 6, alignItems: 'center' }}>
+                <label className="row" style={{ alignItems: 'center', gap: 6 }}>
+                  {t('Main language')}
+                  <select value={d.languages[0]} onChange={(e) => setMain(e.target.value as Lang)}>
+                    {d.languages.map((l) => <option key={l} value={l}>{langInfo(l).native}</option>)}
+                  </select>
+                </label>
+                {d.languages.length === 2 && <button type="button" className="btn ghost sm" onClick={() => setMain(d.languages[1])}>⇄ {t('Swap')}</button>}
+                <InfoTip text={t('The main language comes first on the slides, the bulletin and the other outputs; the others follow it. Save to apply.')} />
+              </div>
+            )}
           </Field>
           <Field label={t('Bible versions')} hint={t('For every reading in this service; a reading can choose its own.')}>
             <div className="bible-pick">

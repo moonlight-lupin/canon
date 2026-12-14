@@ -305,7 +305,7 @@ export function ThemeEditor({ theme, isDefault, langs, r, onBack, acts, onSaved 
             </label>
             <label className="check">
               <input type="checkbox" checked={v.show_melody} onChange={(e) => setV({ show_melody: e.target.checked })} />{t('Show melodies above the words')}
-              <InfoTip text={t('For a song with a melody in numbered notation (Library → the song), the stanza’s melody is shown above its words, in the slide’s languages. A long stanza over several slides shares its lines of music between them.')} />
+              <InfoTip text={t('For a song with a melody in numbered notation (Library → the song), the stanza’s melody is shown with its words under the notes, in the slide’s languages. Words that are under the notes are not shown a second time below; when all of them are, the melody takes the whole slide, larger. A long stanza over several slides shares its lines of music between them.')} />
             </label>
           </Step>
 

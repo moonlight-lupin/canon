@@ -13,7 +13,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'canon-melody-outputs-'));
 process.env.CANON_DB = path.join(tmp, 'canon.db');
 
 const prep = await import('../shared/jianpu-prep.ts');
-const { buildSlides } = await import('../shared/slide-model.ts');
+const { buildSlides, withMelodyWords } = await import('../shared/slide-model.ts');
 const { normaliseThemeVars, DEFAULT_THEME_VARS } = await import('../shared/slide-theme.ts');
 const { normaliseBulletinOptions } = await import('../shared/presentation.ts');
 const lib = await import('../server/repo/library.ts');
@@ -87,6 +87,34 @@ test('slides: every slide of a stanza carries the melody; the template can turn 
   assert.ok(buildSlides(r, ['en'], DEFAULT_THEME_VARS).every((x) => !x.melody), 'no melodies given: as before');
 });
 
+// 0.21.6: the words are under the melody's notes already, so the slide doesn't show them a second time
+test('slides: words under the melody’s notes are not repeated below it; with all of them there, the melody has the slide', () => {
+  // which languages' words the melody carries for a stanza
+  assert.deepEqual(prep.lyricLangs(TWO_STANZAS, '1', ['en', 'zh']), ['zh', 'en']);
+  assert.deepEqual(prep.lyricLangs(TWO_STANZAS, '2', ['en', 'zh']), ['en']);
+  assert.deepEqual(prep.lyricLangs(TWO_STANZAS, '3', ['en', 'zh']), [], 'an unnamed L: in a song of several stanzas is not that stanza’s words');
+  assert.deepEqual(prep.lyricLangs('N: 1 2 |\nL: one two\nL: 一二', '1', ['zh', 'en'], true), ['zh', 'en'], 'a one-stanza song: its plain L: lines');
+  assert.deepEqual(prep.lyricLangs(TWO_STANZAS, '1', ['en', 'ms']), ['en'], 'one line of words is one language’s');
+  assert.deepEqual(prep.lyricLangs('N: 1 2 |\nL(1):', '1', ['en']), [], 'an empty line carries nothing');
+
+  const song = newSong('A Two-Language Test Hymn', [
+    { label: '1', text: { en: 'first verse words now', zh: '第一节字' } },
+    { label: '2', text: { en: 'second verse words', zh: '第二节字' } },
+    { label: '3', text: { en: 'third verse words', zh: '第三节字' } },
+  ]);
+  mel.setMelody(song.id, TWO_STANZAS);
+  const s = svc.createService({ date: '2031-07-27' }).service;
+  svc.addItem(s.id, { kind: 'song', ref_id: song.id });
+  const slides = buildSlides(renderService(s.id), ['en', 'zh'], DEFAULT_THEME_VARS, mel.serviceMelodies(s.id)).filter((x) => x.type === 'lyrics');
+  assert.deepEqual(slides.map((x) => x.melody?.words), [['zh', 'en'], ['en'], undefined]);
+  // every language is kept in the slide, for when the melody can't be drawn
+  assert.deepEqual(slides.map((x) => Object.keys(x.lines ?? {})), [['en', 'zh'], ['en', 'zh'], ['en', 'zh']]);
+  // as shown: stanza 1 the melody alone, stanza 2 the melody with the Chinese below, stanza 3 both languages
+  assert.deepEqual(slides.map((x) => Object.keys(withMelodyWords(x).lines ?? {})), [[], ['zh'], ['en', 'zh']]);
+  assert.equal(withMelodyWords(slides[0]).lines, undefined);
+  assert.equal(withMelodyWords(slides[2]), slides[2]);
+});
+
 test('templates from before 0.21.3 show melodies', () => {
   const { show_melody: _a, ...oldVars } = DEFAULT_THEME_VARS;
   assert.equal(normaliseThemeVars(oldVars).show_melody, true);
@@ -150,7 +178,10 @@ test('downloads: PowerPoint and Word draw the melody on the server; a template c
   assert.equal(pptx.get(media[0])!.subarray(1, 4).toString(), 'PNG');
   const slideXml = [...pptx.entries()].filter(([k]) => /^ppt\/slides\/slide\d+\.xml$/.test(k)).map(([, v]) => v.toString());
   assert.equal(slideXml.filter((x) => x.includes('<p:pic>')).length, 1);
-  assert.ok(slideXml.some((x) => x.includes('<p:pic>') && x.includes('Praise God')), 'on the Doxology’s slide');
+  const withPic = slideXml.find((x) => x.includes('<p:pic>'))!;
+  assert.match(withPic, /A Test Doxology/, 'on the Doxology’s slide');
+  assert.doesNotMatch(withPic, /Praise God/, 'its words are under the notes: not a second time (0.21.6)');
+  assert.ok(slideXml.some((x) => x.includes('Never drawn')), 'a melody that can’t be drawn: the words as before');
 
   const docx = unzip(await serviceDocx(r));
   const svgs = [...docx.keys()].filter((k) => k.startsWith('word/media/') && k.endsWith('.svg'));

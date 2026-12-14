@@ -43,7 +43,7 @@ test('Chinese-keyboard punctuation in the notes is read as notation — not in t
 
 test('a melody that asks for too much is refused at once, with the reason (it froze pages and ran Node out of memory)', () => {
   const cases: [string, string][] = [
-    [`${B}N: { 1 2 3 4 | @br(1000000000) 5 | }`, 'C_BR_TOO_MANY'],
+    [`${B}N: { 1 2 3 4 | @br(1000000000) 5 | }`, 'C_NUMBER_TOO_LARGE'],
     [`${B}N: { @dot(1, n=100000) | }`, 'C_NUMBER_TOO_LARGE'],
     [`${B}N: { ${'1 2 3 4 | '.repeat(500)}}`, 'C_TOO_MANY_BARS'],
     [`${B}N: { 1 ${'- '.repeat(5000)}}`, 'C_TOO_MANY_HELD'],
@@ -58,7 +58,16 @@ test('a melody that asks for too much is refused at once, with the reason (it fr
     assert.ok(r.problems[0].error);
   }
   // ordinary values are fine
-  assert.deepEqual(codes(`${B}@tempo(96)\nN: { 1 2 3 4 | @br(2) 5 - - - | }`), []);
+  assert.deepEqual(codes(`${B}@tempo(96)\nN: { 1 2 3 4 | @br(1.5em) 5 - - - | }`), []);
+});
+
+// 0.21.6 (jpFun 1.x): the number in @br() is the space above the next line; it was a count of lines
+test('@br(2), the old way to skip a line, now squeezes the lines together: Canon says so', () => {
+  const r = run(`${B}N: { 1 2 3 4 | @br(2) 5 - - - | @br() 1 2 3 4 | @br(30) 5 - - - | @br(1.5em) 1 - - - | }`);
+  assert.deepEqual(r.problems.map((p) => [p.code, p.error, p.vars?.value, p.line]), [['C_BR_NUMBER', false, '2', 3]]);
+  assert.equal(r.lineCount, 5);
+  // not in the words, not in quoted text
+  assert.deepEqual(codes(`${B}N: { 1 2 3 4 | @text("@br(2)") 5 6 7 1' | }\nL: a b c d @br(2) e f g`).filter((c) => c === 'C_BR_NUMBER'), []);
 });
 
 test('no @br(): a new line every 4 bars, never where a held note carries on, and positions still point at what was typed', () => {
@@ -81,7 +90,7 @@ test('no @br(): a new line every 4 bars, never where a held note carries on, and
 });
 
 test('words left over are reported at their L: line; a held syllable ({}) and a tie are not', () => {
-  const src = `${B}N: { 1 2 3 4 | 5 - - - | }\nL: one two three four five six seven\nL: 一二三四五`;
+  const src = `${B}N: { 1 2 3 4 | 5 - - - | }\nL: one two three four five {} {} {} six seven\nL: 一二三四五`;
   const left = run(src).problems.filter((p) => p.code === 'C_WORDS_LEFT_OVER');
   assert.equal(left.length, 1);
   assert.equal(left[0].line, 4);
@@ -91,19 +100,38 @@ test('words left over are reported at their L: line; a held syllable ({}) and a 
 });
 
 // 0.21.1: the notation guide said rests take no word. They do, in jpFun 0.7.0 — and so does the second note of a tie.
-// If a jpFun upgrade changes where words go, this shows it: correct docs/JIANPU-NOTATION.md and wordsUnderRests.
-test('jpFun gives a word to each note, rest (0) and tied note, but none to a held beat (-) or a whole-bar rest', () => {
+// 0.21.6: from jpFun 1.x a held beat (-) takes a word too (it took none in 0.8.0; server/lib/jianpu-upgrade.ts adds {}
+// to the melodies written before). If a jpFun upgrade changes where words go, this shows it: correct
+// docs/JIANPU-NOTATION.md, wordsOffNotes — and melodies already saved need turning, as in 0.21.6.
+test('jpFun gives a word to each note, rest (0), held beat (-) and tied note, but none to a whole-bar rest', () => {
   const under = (notes: string, words: string) => {
     const r = jp.compileScore(`${B}N: { ${notes} }\nL: ${words}`, {}) as unknown as {
-      layout: { objects: { name?: string; box: { x: number }; ports: { lyric?: { x: number } } }[]; attachments: { regions?: { text?: string; x: number; w: number }[] }[] };
+      layout: { objects: { ast?: { name?: string }; box: { x: number }; ports: { lyric?: { x: number } } }[]; attachments: { kind?: string; regions?: { runs?: { text: string }[]; x: number; w: number }[] }[] };
     };
-    const at = (x: number) => r.layout.objects.find((o) => o.name != null && o.ports.lyric && Math.abs(o.box.x + o.ports.lyric.x - x) < 1)?.name;
-    return r.layout.attachments.flatMap((a) => a.regions ?? []).filter((g) => g.text).map((g) => `${g.text}:${at(g.x + g.w / 2)}`).join(' ');
+    const at = (x: number) => {
+      const o = r.layout.objects.find((n) => n.ports.lyric && Math.abs(n.box.x + n.ports.lyric.x - x) < 1);
+      return o ? (o.ast instanceof jp.DashNode ? '-' : o.ast?.name) : undefined;
+    };
+    return r.layout.attachments.filter((a) => a.kind === 'lyrics').flatMap((a) => a.regions ?? []).map((g) => `${(g.runs ?? []).map((x) => x.text).join('')}:${at(g.x + g.w / 2)}`).join(' ');
   };
-  assert.equal(under('1 2 0 3 | 4 - - - |', 'a b c d e'), 'a:1 b:2 c:0 d:3 e:4');
-  assert.equal(under('1 2 0 3 | 4 - - - |', 'a b {} c d'), 'a:1 b:2 c:3 d:4');
+  assert.equal(under('1 2 0 3 | 4 - - - |', 'a b c d e f g h'), 'a:1 b:2 c:0 d:3 e:4 f:- g:- h:-');
+  assert.equal(under('1 2 0 3 | 4 - - 5 |', 'a b {} c d {} {} e'), 'a:1 b:2 c:3 d:4 e:5');
   assert.equal(under('1 Z 2 3 | @rest() | 4 - - - |', 'a b c d e'), 'a:1 b:0 c:2 d:3 e:4');
   assert.equal(under('1 2 3 5@a | 5@b 4 3 2 | @tie(a, b)', 'a b c d e f'), 'a:1 b:2 c:3 d:5 e:5 f:4');
+});
+
+test('a word under a held beat is reported at its L: line, with the first one; {} for the held beat is not', () => {
+  const src = `${B}N: { 1 - 2 3 | 4 - - 5 | @br() 6 - - - | }\nL: a {} b c d {} {} e f\nL: one two three four five six seven`;
+  const p = run(src).problems.filter((x) => x.code === 'C_WORDS_UNDER_HELD');
+  assert.equal(p.length, 1);
+  assert.equal(p[0].line, 5);
+  assert.equal(p[0].error, false, 'a warning: it can be meant');
+  assert.deepEqual(p[0].vars, { count: '3', first: 'two' });
+  // rests and held beats, each said once, in the order of the lines of words
+  const both = run(`${B}N: { 1 - 0 3 | }\nL: a b c d\nL: 一{}{}二`).problems.filter((x) => x.code.startsWith('C_WORDS_UNDER'));
+  assert.deepEqual(both.map((x) => [x.code, x.line, x.vars]), [['C_WORDS_UNDER_REST', 4, { count: '1', first: 'c' }], ['C_WORDS_UNDER_HELD', 4, { count: '1', first: 'b' }]]);
+  // a word spread over its held beats by the writer ({word@}) is meant
+  assert.deepEqual(codes(`${B}N: { 1 - 2 - | }\nL: {long@} {word@}`), []);
 });
 
 test('a word under a rest is reported at its L: line, with the first one; {} for the rest is not', () => {
@@ -129,7 +157,7 @@ test('the server checks in a thread of its own: a melody that takes too long end
   assert.deepEqual(quick.read_as_notation, ['，']);
   const refused = await checkJianpu(`${B}N: { 1 2 3 4 | @br(1000000) 5 | }`);
   assert.equal(refused.ok, false);
-  assert.match(refused.problems[0].message, /asks for too many lines/);
+  assert.match(refused.problems[0].message, /far larger than a melody needs/);
   // the time limit: a thread that doesn't answer in time is ended, and the check says so
   const slow = await checkJianpu(`${B}N: { 1 2 3 4 | }`, { timeLimitMs: 1 });
   assert.equal(slow.ok, false);
@@ -141,6 +169,6 @@ test('the server checks in a thread of its own: a melody that takes too long end
 test('saving keeps Chinese-keyboard punctuation as notation and refuses what would freeze the pages that draw it', () => {
   const song = lib.songs.insert({ title: { en: 'A Typed Tune' }, stanzas: [], category: 'hymn', public_domain: true, tags: [], refrain_after_each: false } as never);
   assert.equal(mel.setMelody(song.id, `${B}N: { 1 2 3 7， | 5 － － － | }\nL: 一，二 三 四 五`), `${B}N: { 1 2 3 7, | 5 - - - | }\nL: 一，二 三 四 五`);
-  assert.throws(() => mel.setMelody(song.id, `${B}N: { 1 2 3 4 | @br(100000) 5 | }`), /asks for too many lines/);
+  assert.throws(() => mel.setMelody(song.id, `${B}N: { 1 2 3 4 | @br(100000) 5 | }`), /far larger than a melody needs/);
   assert.match(mel.melodyFor(song.id)!, /7, \|/, 'the melody saved before is kept');
 });

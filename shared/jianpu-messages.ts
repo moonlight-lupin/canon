@@ -1,9 +1,10 @@
 // What jpFun's problems mean, in Canon's words (0.21.0). jpFun writes its messages in Chinese; each has a stable code
-// and, from jpFun 0.8.0, its details as params (asked for upstream: madderscientist/jpFun issue 4). For the codes
+// and, from jpFun 0.8.0, its details as params (asked for upstream: madderscientist/jpFun issue 4; the codes here are
+// those of jpFun 1.4.0, pinned from Canon 0.21.6). For the codes
 // someone typing a hymn meets, this gives an English sentence (translated like any other: t() on screen) with jpFun's
 // details in it. Other codes keep jpFun's own message. Used by the song editor; English for AI assistants.
 
-/** English templates by jpFun code; {fn} a function's name, {arg} an argument, {value} what was written, {other} what jpFun used instead, {beats}/{meter} a bar. */
+/** English templates by jpFun code; {fn} a function's name, {arg} an argument, {value} what was written, {other} what jpFun used instead, {beats}/{meter} a bar, {label} a name after a bare @. */
 export const JIANPU_HINTS: Record<string, string> = {
   E_MISSING_REQUIRED_ARG: '@{fn} is missing a value it needs ({arg}). For example: @meter(4, 4), @1(G4).',
   E_POSARG_AFTER_KWARG: 'In @{fn}, put the plain values before the named ones.',
@@ -13,7 +14,12 @@ export const JIANPU_HINTS: Record<string, string> = {
   E_UNTERMINATED_CALL: '@{fn}( is not closed: add the ).',
   W_UNMATCHED_BRACE: 'A { has no closing }.',
   W_TOO_MANY_POS_ARGS: '@{fn} was given too many values.',
-  W_INVALID_NUMBER: '“{value}” is not a number.',
+  W_UNKNOWN_ARG: '@{fn} has no value named “{arg}”: it is ignored.',
+  E_EXPR_SYNTAX: '“{value}” can’t be read here. Write a number or a note name; words go in quotation marks.',
+  E_VALUE_TYPE: '{value} is not the kind of value needed here (a number, for example).',
+  E_UNDEFINED_NAME: 'There is no @{value} to read here.',
+  E_INVALID_LENGTH: '“{value}” is not a size. Write a number, or a number with em or px (1.5em, 30px).',
+  W_LABEL_WITHOUT_TARGET: '“@{label}” does nothing here. A function needs its parentheses: @br(), not @br.',
   E_KEY_TONALITY: 'The key “{value}” can’t be read. Write a note name and an octave, e.g. @1(G4) or @1(Eb4).',
   W_KEY_TONALITY: 'The key “{value}” isn’t a key Canon can read as written, so {other} is used. Write a note name and an octave, e.g. @1(G4) or @1(Eb4).',
   W_METER_INVALID: 'The time signature can’t be read, so 4/4 is used. Write it as @meter(3, 4).',
@@ -23,11 +29,10 @@ export const JIANPU_HINTS: Record<string, string> = {
   W_VOICES_TEXT_BETWEEN: 'There is something between two lines of notes. Put a melody that runs over several lines inside N: { … }.',
   W_EMPTY_LYRIC: 'A line of words is empty.',
   E_BREAK_INSIDE_EVENT: 'A line break cuts through a note that is still sounding. Move the @br() to a bar line.',
-  W_BR_OFFSET: '@br() takes a whole number of lines, 1 or more.',
   E_PAGE_OVERFLOW: 'A line is too tall for the page.',
   E_BUG: 'jpFun could not read this (a fault in jpFun itself).',
   // Canon's own (shared/jianpu-prep.ts)
-  C_BR_TOO_MANY: '@br({value}) asks for too many lines: use @br() for a new line (at most @br({max})).',
+  C_BR_NUMBER: 'In @br({value}), the number is the space above the next line, not a count of lines, so the lines run into each other. Write @br() for a new line (twice for an empty line between).',
   C_NUMBER_TOO_LARGE: '{value} is far larger than a melody needs (at most {max}).',
   C_TOO_MANY_BARS: 'This has {value} bars: a melody here can have up to {max}.',
   C_TOO_MANY_HELD: 'This has {value} held beats (-): a melody here can have up to {max}.',
@@ -36,20 +41,24 @@ export const JIANPU_HINTS: Record<string, string> = {
   C_AUTO_BREAKS: 'No @br() yet, so Canon starts a new line every {bars} bars. Add @br() where the hymnal starts a new line to place them yourself.',
   C_WORDS_LEFT_OVER: 'This line of words has {count} more than there are notes for, from “{first}”: they are not shown.',
   C_WORDS_UNDER_REST: 'In this line of words, “{first}” is under a rest ({count} in all). A rest takes a word, like a note: write {} for each rest, so the words stay with their notes.',
+  C_WORDS_UNDER_HELD: 'In this line of words, “{first}” is under a held beat ({count} in all). A held beat (-) takes a word, like a note: write {} for each one, so the words stay with their notes.',
   C_TOO_SLOW: 'This melody takes too long to draw. Look for a very large number or a very long line.',
 };
 
-/** jpFun's params (0.8.0) under the names Canon's sentences use. */
+/** jpFun's params (1.4.0) under the names Canon's sentences use. */
 export function jpFunVars(params: Record<string, string> | undefined): Record<string, string> {
   const p = params ?? {};
   return {
     fn: p.fn ?? '',
-    arg: (p.arg ?? '').replace(/^"|"$/g, ''),
-    // W_KEY_TONALITY: what was written (input) and the key used instead (tonality); E_KEY_TONALITY: what was written
-    value: p.value ?? p.input ?? p.tonality ?? '',
+    // which value: jpFun says it in Chinese — 第 2 个参数（den）, 第 1 个参数, 参数 "name" — Canon takes the name, or the place
+    arg: /（(.+?)）/.exec(p.arg ?? '')?.[1] ?? /"(.+?)"/.exec(p.arg ?? '')?.[1] ?? /\d+/.exec(p.arg ?? '')?.[0] ?? p.arg ?? '',
+    // W_KEY_TONALITY: what was written (input) and the key used instead (tonality); E_KEY_TONALITY: what was written;
+    // what couldn't be read (token), a value of the wrong kind (ref), a name nothing answers to (name)
+    value: p.value ?? p.input ?? p.tonality ?? p.token ?? p.ref ?? p.name ?? '',
     other: p.input != null ? (p.tonality ?? '') : '',
     beats: p.duration ?? '?',
     meter: p.num && p.den ? `${p.num}/${p.den}` : '?',
+    label: p.label ?? '',
   };
 }
 

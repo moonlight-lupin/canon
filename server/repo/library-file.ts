@@ -20,10 +20,14 @@ export const LIBRARY_FORMAT = 'canon-library';
 const VERSION = 1;
 
 interface FileBlob { mime: string; data: string }
+/** The notation its melodies are written in: 2 = jpFun 1.x (Canon 0.21.6). A file without it is from before (jpFun 0.8.0). */
+const MELODY_NOTATION = 2;
+
 interface LibraryFile {
   format: string;
   version: number;
   exported_at: string;
+  melody_notation?: number;
   hymnals: { abbr: string; name: L10n; publisher: string | null; year: number | null; notes: string | null; sort: number }[];
   songs: (Omit<Song, 'id' | 'hymnals'> & { numbers: { abbr: string; number: string }[]; scores?: (FileBlob & { name: string })[]; melody?: string })[];
   texts: Record<string, unknown>[];
@@ -63,6 +67,7 @@ export function exportLibrary(o: ExportOptions = {}): Buffer {
     format: LIBRARY_FORMAT,
     version: VERSION,
     exported_at: new Date().toISOString(),
+    melody_notation: MELODY_NOTATION,
     hymnals: hymnalRows.filter((h) => o.hymnal == null && !o.sections ? true : usedHymnals.has(h.id) || h.id === o.hymnal)
       .map((h) => ({ abbr: h.abbr, name: h.name, publisher: h.publisher ?? null, year: h.year ?? null, notes: h.notes ?? null, sort: h.sort })),
     songs: songRows.map((s) => {
@@ -195,7 +200,8 @@ export function importLibrary(buf: Buffer, o: { dryRun?: boolean; biblePermissio
         sum.songs.melodies_added++;
         if (!o.dryRun) {
           try {
-            setMelody(songId, melody);
+            // from an older Canon: kept as written, then turned into today's notation (the route does it)
+            setMelody(songId, melody, { written_for_old_jpfun: (f.melody_notation ?? 1) < MELODY_NOTATION });
           } catch (e) {
             sum.problems.push(`${titleKey(s.title)}: ${(e as Error).message}`);
           }

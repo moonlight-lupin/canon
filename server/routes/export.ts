@@ -8,6 +8,7 @@ import { sendXlsx, tableXlsx } from '../lib/xlsx-export.ts';
 import { moduleOff } from '../../shared/modules.ts';
 import { getSettings } from '../repo/settings.ts';
 import { exportLibrary, importLibrary, type LibrarySection } from '../repo/library-file.ts';
+import { upgradeMelodies } from '../repo/melody-upgrade.ts';
 import { all } from '../db.ts';
 import { hymnals } from '../repo/library.ts';
 import { logMemberView } from '../repo/security.ts';
@@ -138,9 +139,12 @@ exportRoutes.get('/export/all.zip', (req, res, next) => {
 });
 
 /** Import a library file from another Canon (?dry_run=1 to see what it would add; ?bibles=1 = permission confirmed). */
-exportRoutes.post('/export/library/import', express.raw({ type: () => true, limit: '400mb' }), h((req) => {
+exportRoutes.post('/export/library/import', express.raw({ type: () => true, limit: '400mb' }), h(async (req) => {
   if (!Buffer.isBuffer(req.body) || !req.body.length) throw Object.assign(new Error('Choose a library file.'), { status: 400 });
-  return importLibrary(req.body, { dryRun: flag(req.query.dry_run, false), biblePermission: flag(req.query.bibles, false) });
+  const summary = importLibrary(req.body, { dryRun: flag(req.query.dry_run, false), biblePermission: flag(req.query.bibles, false) });
+  // melodies from an older Canon's file, in today's notation
+  if (summary.songs.melodies_added && !flag(req.query.dry_run, false)) await upgradeMelodies();
+  return summary;
 }));
 
 // Settings → Sample data (0.15.8): a fictional church to try Canon with, and taking it out again

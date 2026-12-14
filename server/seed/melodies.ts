@@ -5,8 +5,9 @@
 //  - QUAM DILECTA (George F. Root, 1820–1895): Hymnary.org's melody score; 颂主新歌 #618 sets it in D♭
 //  - Threefold Amen (Danish, anonymous): Hymnary.org (marked public domain)
 // A song gets its melody when the library adds it, or once when the song is already there without one (seed/index.ts):
-// a melody the church typed or changed is never touched. A rest and a slurred or tied note's second note get `{}` in
-// the words: in jpFun each takes a word.
+// a melody the church typed or changed is never touched. A rest, a held beat (-) and a slurred or tied note's second
+// note get `{}` in the words: in jpFun each takes a word (a held beat from jpFun 1.x, Canon 0.21.6: these are the
+// melodies of 0.21.2 as server/lib/jianpu-upgrade.ts turns them).
 
 export const SEED_MELODIES: Record<string, string> = {
   doxology: `% OLD HUNDREDTH (Louis Bourgeois, Genevan Psalter 1551), as in the Cyber Hymnal / CCEL (even crotchets)
@@ -29,7 +30,7 @@ N: {
   5 - 0 5/ 5/ | 5 3 6 5 | 5 4 0 4 | 4 2 5 4 | 4 3 0 0 | @br()
   7 - 7 7 | 1' - 1 2 | 3 - 3 2 | 1 - - - ||
 }
-L: Glo- ry be to the Fa- ther, {} and to the Son, and to the Ho- ly Ghost; {} as it was in the be- gin- ning, {} is now, and ev- er shall be, {} {} world with- out end. A- {} men, A- {} men.`,
+L: Glo- ry be to the Fa- ther, {} and to {} the {} Son, and to the Ho- {} ly {} Ghost; {} {} as it was in the be- gin- ning, {} is now, and ev- er shall be, {} {} world {} with- out end. {} A- {} men, {} A- {} men.`,
 
   'the-lord-is-in-his-holy-temple': `% QUAM DILECTA (George F. Root, 1820-1895); words Habakkuk 2:20, as Root sets them (repeated)
 @1(Db4)
@@ -39,12 +40,12 @@ N: {
   4. 4/ 4 4 | 3 3 0 6 | 5 3 1 2 | 3 - 3 4 | 2 - - - | @br()
   1 - 0 1 | 1 1 0 1 | 1 1 0 1 | 1 - 7, - | 1 - - ||
 }
-L: The Lord is in His ho- ly tem- {} ple, The Lord is in His ho- ly tem- {} ple; let all the earth keep si- lence, {} let all the earth keep si- lence be- fore Him, {} keep si- lence, {} keep si- lence, {} be- fore {} Him.`,
+L: The Lord is in His ho- ly tem- {} ple, The Lord is in His ho- ly tem- {} ple; let all the earth keep si- lence, {} let all the earth keep si- {} lence be- fore {} {} {} Him, {} {} keep si- lence, {} keep si- lence, {} be- fore {} {} {} Him.`,
 
   'threefold-amen': `% Threefold Amen (Danish, anonymous)
 @1(F4)
 @meter(4, 4)
 N: { 3 - 2 - | 1 - 7, - | 6, 2 1 7, | 1 - - - || }
-L: A- men, A- men, A- {} {} {} men.
-L: 阿 们， 阿 们， 阿 {} {} {} 们。`,
+L: A- {} men, {} A- {} men, {} A- {} {} {} men.
+L: 阿 {} 们， {} 阿 {} 们， {} 阿 {} {} {} 们。`,
 };

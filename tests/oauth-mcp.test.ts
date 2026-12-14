@@ -1024,7 +1024,7 @@ test('melodies for agents (0.21.0): off by default; public-domain songs or all s
   assert.equal(guide.isError, false, guide.text);
   assert.equal(guide.json!.data.text, fs.readFileSync(path.join(import.meta.dirname, '..', 'docs', 'JIANPU-NOTATION.md'), 'utf8'));
   const melodyTool = ((await mcp(at, 'tools/list')).body.result.tools as Json[]).find((t) => t.name === 'canon_melody')!;
-  for (const catchWord of ['N: {', '@br()', 'a rest (0) takes a word', 'guide: true']) assert.ok((melodyTool.description as string).includes(catchWord), catchWord);
+  for (const catchWord of ['N: {', '@br()', 'a rest (0) and a held beat (-) each take a word', 'guide: true']) assert.ok((melodyTool.description as string).includes(catchWord), catchWord);
   assert.equal((await call(at, 'canon_melody', {})).isError, true, 'nothing asked for');
   const good = await call(at, 'canon_melody', { source: TUNE });
   assert.deepEqual(good.json!.data.check, { ok: true, problems: [], summary: { key: 'G4', meter: '4/4', lines: 1, lyric_lines: 1, new_lines_added_by_canon: 0 } });

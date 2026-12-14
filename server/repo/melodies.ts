@@ -12,15 +12,19 @@ import { logChange } from './changelog.ts';
 
 export { MAX_MELODY_CHARS };
 
+/** The notation a melody saved now is written in: 1 = jpFun 1.x (0.21.6). 0 = jpFun 0.8.0, from before. */
+export const NOTATION = 1;
+
 export const melodyFor = (songId: number): string | null =>
   get<{ source: string }>('SELECT source FROM song_melodies WHERE song_id = ?', songId)?.source ?? null;
 
 /**
  * Save a song's melody; an empty one removes it. Returns what is kept: Chinese-keyboard punctuation in the notes is kept
  * as the notation's own ("，" → ","), and a melody that asks for more than a hymn ever needs (it would freeze the pages
- * that draw it) is refused — shared/jianpu-prep.ts.
+ * that draw it) is refused — shared/jianpu-prep.ts. `written_for_old_jpfun`: it comes from a Canon before 0.21.6 (a
+ * library file): kept as it is and marked, for server/repo/melody-upgrade.ts to turn into today's notation.
  */
-export function setMelody(songId: number, source: string): string | null {
+export function setMelody(songId: number, source: string, o: { written_for_old_jpfun?: boolean } = {}): string | null {
   const song = get<{ title: string }>('SELECT title FROM songs WHERE id = ?', songId);
   if (!song) throw new NotFound('That song does not exist.');
   const text = normalizeJianpu(source.replace(/\r\n?/g, '\n').replace(/\s+$/, '')).text;
@@ -30,8 +34,9 @@ export function setMelody(songId: number, source: string): string | null {
   const before = melodyFor(songId);
   if (text === (before ?? '')) return before;
   if (text) {
-    run(`INSERT INTO song_melodies (song_id, source) VALUES (?, ?)
-         ON CONFLICT (song_id) DO UPDATE SET source = excluded.source, updated_at = datetime('now')`, songId, text);
+    run(`INSERT INTO song_melodies (song_id, source, notation) VALUES (?, ?, ?)
+         ON CONFLICT (song_id) DO UPDATE SET source = excluded.source, notation = excluded.notation, updated_at = datetime('now')`,
+    songId, text, o.written_for_old_jpfun ? 0 : NOTATION);
   } else {
     run('DELETE FROM song_melodies WHERE song_id = ?', songId);
   }

@@ -7,7 +7,7 @@ import { QR_SIZE_IN } from '../../shared/slide-theme.ts';
 import PptxGenJS from 'pptxgenjs';
 import type { L10n, Lang } from '../../shared/types.ts';
 import type { RenderedService, RenderedSlideBlock } from '../../shared/render-types.ts';
-import { buildSlides, type SlideDef } from '../../shared/slide-model.ts';
+import { buildSlides, withMelodyWords, type SlideDef } from '../../shared/slide-model.ts';
 import { biParts, biText, dateIn } from '../../shared/output-labels.ts';
 import { postureL10n, speakerLabel } from '../../shared/labels.ts';
 import { langInfo } from '../../shared/languages.ts';
@@ -125,7 +125,14 @@ export async function servicePptx(r: RenderedService, opts: { langs?: Lang[]; sy
   const W = shape.w;
   // songs' melodies above their stanzas (0.21.3; the template's show_melody)
   const melodies = v.show_melody ? serviceMelodies(r.id) : {};
-  const slides = buildSlides(r, langs, v, melodies);
+  const built = buildSlides(r, langs, v, melodies);
+  // the melodies, drawn once each (as on the projector: in the words' colour, no background)
+  const draw = melodyImages();
+  const melodyPics = await Promise.all(built.map((s) => (s.melody && melodies[s.melody.song]
+    ? draw(melodies[s.melody.song], { labels: [s.melody.label], langs, keepNames: false, part: s.melody.part, parts: s.melody.parts }, { color: `#${hex(v.fg)}`, pixelWidth: 2400, pageWidth: 1100 })
+    : Promise.resolve(null))));
+  // the words under a drawn melody's notes are not shown again below it (0.21.6)
+  const slides = built.map((s, i) => (melodyPics[i] ? withMelodyWords(s) : s));
   const accent = hex(v.accent_from_season && r.season.color ? r.season.color : v.accent);
   const align = v.align === 'left' ? 'left' : 'center';
 
@@ -158,8 +165,9 @@ export async function servicePptx(r: RenderedService, opts: { langs?: Lang[]; sy
   const body = { x: padX, y: 1.0, w: W - 2 * padX, h: H - 1.0 - 0.75 };
   const lh = v.line_height;
   // a slide with a melody: the melody in a band at the top of the body, the words below it
-  const band = H * MELODY_BAND;
-  const bodyOf = (s: SlideDef) => (s.melody ? { ...body, y: body.y + band, h: body.h - band } : body);
+  // (with every word under its notes, the melody has the body to itself)
+  const bandOf = (s: SlideDef) => (s.lines || s.verses ? H * MELODY_BAND : body.h);
+  const bodyOf = (s: SlideDef) => (s.melody ? { ...body, y: body.y + bandOf(s), h: body.h - bandOf(s) } : body);
 
   // a language's own size against the others (slide template → Fonts)
   const k = (l: Lang) => v.lang_scale?.[l] ?? 1;
@@ -223,11 +231,6 @@ export async function servicePptx(r: RenderedService, opts: { langs?: Lang[]; sy
     return pictures.get(id)!;
   };
 
-  // the melodies, drawn once each (as on the projector: in the words' colour, no background)
-  const draw = melodyImages();
-  const melodyPics = await Promise.all(slides.map((s) => (s.melody && melodies[s.melody.song]
-    ? draw(melodies[s.melody.song], { labels: [s.melody.label], langs, keepNames: false, part: s.melody.part, parts: s.melody.parts }, { color: `#${hex(v.fg)}`, pixelWidth: 2400, pageWidth: 1100 })
-    : Promise.resolve(null))));
 
   slides.forEach((s, i) => {
     const sl = pptx.addSlide({ masterName: 'CANON' });
@@ -269,6 +272,7 @@ export async function servicePptx(r: RenderedService, opts: { langs?: Lang[]; sy
     // a stanza's melody, centred in its band
     const pic: MelodyImage | null = melodyPics[i];
     if (pic) {
+      const band = bandOf(s);
       const k = Math.min(body.w / pic.width, (band - 0.1) / pic.height);
       const w = pic.width * k;
       const h = pic.height * k;

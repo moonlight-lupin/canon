@@ -2,7 +2,9 @@
 
 How to write a song's melody for `canon_melody` and `canon_save_melody`. Canon draws melodies with
 [jpFun](https://github.com/madderscientist/jpFun) (Apache-2.0); this is a short guide, in our words, to the part of its
-notation a hymn needs. jpFun's own full reference (in Chinese) is its `grammar.md`.
+notation a hymn needs. jpFun's own full reference (in Chinese) is its `grammar.md`. This describes jpFun 1.4.0 (Canon
+0.21.6); two things differ from what Canon drew with before — **a held beat (`-`) now takes a word**, and **`@br()`
+takes no count of lines** — both below.
 
 Check every melody with `canon_melody {"source": …}` before saving it. Its problems come back by line and column, in
 plain English.
@@ -16,8 +18,8 @@ N: {
   1 - 1 7, | 6, 5, 1 2 | 3 - - - | @br()
   3 3 3 2 | 1 4 3 - | 2 - - - ||
 }
-L: Praise God, from whom all bless- ings flow; praise him, all crea- tures here be- low;
-L: 赞美真神万福之根，世上万民都当颂扬，
+L: Praise {} God, from whom all bless- ings flow; {} {} {} praise him, all crea- tures here be- {} low;
+L: 赞{}美真神万福之根，{}{}{}世上万民都当颂{}扬，
 ```
 
 1. `@1(G4)` is the key: "1 = G". It takes a note name, an optional `#` or `b`, and an octave: `@1(C4)`, `@1(Eb4)`,
@@ -43,7 +45,7 @@ A plain note is one beat (a crotchet). Then:
 
 | Write | Means |
 |---|---|
-| `1 -` | the note held one more beat (a minim); `1 - - -` is four beats. A `-` can carry a note over a bar line: `3 - | - 2` |
+| `1 -` | the note held one more beat (a minim); `1 - - -` is four beats. A `-` can carry a note over a bar line: `3 - | - 2`. Each `-` takes a word: write `{}` for it |
 | `1/` | half a beat (a quaver); `1//` a quarter beat (a semiquaver) |
 | `1.` | dotted: one and a half beats; `1/.` a dotted quaver |
 | `5@a … 5@b` with `@tie(a, b)` after the notes | a tie: the same note held over, sung as one (its second note still takes a word: write `{}` for it) |
@@ -60,10 +62,17 @@ the hymnal breaks (usually at the end of a phrase or a line of the words), so th
 line is squeezed until its words overlap: when a melody has no `@br()` at all, Canon starts a new line every 4 bars
 and says so (`C_AUTO_BREAKS`, a warning) — better to place them yourself.
 
+Write `@br()` with nothing inside. A number inside is the space above the next line, not a count of lines: `@br(2)`
+leaves 2 points, so the lines run into each other (the check says so: `C_BR_NUMBER`). For an empty line between two
+lines, write `@br() @br()`; for more room above a line, give a size: `@br(2em)`. There is no `@pagebreak()`.
+
 ## Words
 
-- Each `L:` line gives one syllable to each note **and to each rest** (`0`), and to the second note of a tie. Only a
-  held beat (`-`) takes none.
+- Each `L:` line gives one syllable to each note, **to each rest** (`0`) **and to each held beat** (`-`), and to the
+  second note of a tie. Only a whole-bar rest (`@rest()`) takes none.
+- **A held beat**: write `{}` for each `-` that has words after it, so it gets no word: `5 - - 3` with `L: Lord {} {}
+  have`. Without it, the next word is printed under the `-`, and every word after it one place early. The check says so
+  (`C_WORDS_UNDER_HELD`, with the first word under a held beat). Held beats at the very end of the melody need nothing.
 - **A rest**: write `{}` where the rest is, so it gets no word. Without it, the word meant for the next note is printed
   under the rest, and every word after it one note early. The check says so (`C_WORDS_UNDER_REST`, with the first word
   under a rest).
@@ -85,7 +94,9 @@ and says so (`C_AUTO_BREAKS`, a warning) — better to place them yourself.
 - Keep each `L:` on one source line.
 - More words than notes: the words left over are not drawn, and the check says so (`C_WORDS_LEFT_OVER`, with the first
   word left over). Count the syllables against the notes again.
-- Don't use `""` (it is printed as two quote marks) or `_` (it is printed as an underscore) as an empty syllable.
+- Don't use `""` (it is printed as two quote marks) or `_` as an empty syllable.
+- In the words, `*`, `_` and `^` style what follows (`*italic*`, `**bold**`, `_underlined_`, `^raised^`). To print one
+  of them, put a backslash before it: `\*`.
 
 ## A second example: 3/4 with an upbeat, quavers and a held syllable
 
@@ -98,8 +109,8 @@ N: {
   5, | 1 1/ 2/ 3 | 2 - 1 | 3 4 5 | 6 - @br()
   5 | 6 5 4 | 3 2 1 | 2 - 7, | 1 - - ||
 }
-L: Glo- ry be to God our King, for his good- ness {} let us sing; our prais- es ev- er bring.
-L: 荣耀尊贵都归给天上君王，{}同声歌唱赞美主圣名。
+L: Glo- ry be to God our {} King, for his good- ness {} {} let us sing; our prais- es ev- {} er bring.
+L: 荣耀尊贵都归{}给天上君王，{}{}同声歌唱赞美主{}圣名。
 ```
 
 ## What Canon checks, and the rules
@@ -116,5 +127,5 @@ L: 荣耀尊贵都归给天上君王，{}同声歌唱赞美主圣名。
 - `%` starts a comment that runs to the end of the line.
 - Chinese-keyboard punctuation in the notes is read as notation ("，" as `,`, "’" as `'`, "－" as `-`, "｜" as `|`,
   full-width digits as digits); `read_as_notation` lists what was. Write the plain characters yourself.
-- Far more than a hymn needs is refused (`@br()` above 4, numbers in the thousands, more than 400 bars or 120 lines),
+- Far more than a hymn needs is refused (numbers in the thousands, more than 400 bars or 120 lines),
   and a check that takes more than a few seconds is stopped (`C_TOO_SLOW`).
