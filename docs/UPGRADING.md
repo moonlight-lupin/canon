@@ -14,6 +14,11 @@ What changed in each version: [CHANGELOG.md](../CHANGELOG.md).
 
 Tests run on Windows, macOS and Linux, on Node.js 24, for every change ([CI](../.github/workflows/ci.yml)); the Docker image is built and started for every change too, with a backup, `docker stop` and a restore ([Docker check](../.github/workflows/docker-check.yml)).
 
+## Upgrading to 0.24.0
+
+- **If Templates is at Read & write for AI assistants** (Settings → AI / MCP), they can now also make slide and bulletin templates; they can't change yours. Set it to Read only if you don't want that.
+- If you installed Canon's skill by hand, install the new one (`skills/canon`), or remove it if your AI app now gets the skill over the connection. The database doesn't change.
+
 ## Upgrading to 0.23.1
 
 - **If you share sheet music with AI assistants** (Settings → AI / MCP → Library → Sheet music), its PDFs are now sent to them as well, as pictures. Turn sharing off there if the church may not copy the music in those PDFs.

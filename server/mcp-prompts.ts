@@ -409,14 +409,16 @@ export const PROMPTS: PromptDef[] = [
         writeServices
           ? `5. Build the service: canon_create_service {"date":…} (from the closest template, or copy_from a similar past service), then ONE canon_edit_order batch for the items in order (songs with ref_id and stanzas, readings with scripture_ref, liturgy with ref_id, posture where printed, leaders). Weekly texts and announcements go in bulletin_content with canon_update_service. Leave the status as "draft".${asTemplate ? ' Then save the order as a reusable template: canon_save_service_as_template.' : ''}`
           : `5. ${readOnlyNote('services')}`,
-        '6. The look: no tool changes bulletin or slide templates, so write a short settings sheet the user can follow in Planner → Bulletin templates / Slide templates (make a copy of the closest built-in template, then):',
+        can(c, 'templates', 'write')
+          ? '6. The look: read the closest template with canon_get_templates {"kind":"slide" or "bulletin","id":…}, tell the user what you would set (below), and after a clear yes make a new one with canon_save_template (copy_from the closest, a name, the settings). Give the user the preview link and ask them to look before any service uses it. What a person sets (pictures) goes in your closing notes:'
+          : '6. The look: this connection can\'t change templates, so write a short settings sheet the user can follow in Planner → Bulletin templates / Slide templates (make a copy of the closest built-in template, then):',
         source !== 'slides'
           ? '   - Bulletin: 1 Paper and languages (paper size and fold, languages side by side or one after the other); 2 What to print (hymn words, readings, liturgy: all the words / first verse / title only); 3 Cover and order of service (cover or banner and its colours, list or table, hymn numbers, posture, leaders, times); 4 Page layout (the sections in printed order, where new pages start, what is on the back cover).'
           : null,
         source !== 'bulletin'
           ? '   - Slides: 1 Colours and background (background, words, titles and accent colours as hex codes; whether there is a background picture); 2 Fonts and text size; 3 How much on each slide (lines per language you see on a typical slide); 4 Screen shape (16:9 or 4:3, from the deck\'s page size) and footer. Items that have their own background picture in the deck: the user adds the pictures in Library → Slide backgrounds, then you can set slide_background_id on those items with canon_edit_order. Slides that are just a picture (a poster, a photo): the user adds them in Library → Images, then you set slide_images on the item (ids from canon_search_library type "images").'
           : null,
-        '7. Finish with: what was created (with links from canon_get_service {"id":…,"format":"downloads"} if the user wants files), what still needs a person (copyrighted words, unreadable parts, pictures to upload), and the settings sheet.',
+        '7. Finish with: what was created (with links from canon_get_service {"id":…,"format":"downloads"} if the user wants files), what still needs a person (copyrighted words, unreadable parts, pictures to upload), and the new templates\' preview links or the settings sheet.',
         ...ETIQUETTE,
       );
     },

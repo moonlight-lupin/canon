@@ -4,6 +4,13 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 
 "Database" lines say when a version upgrades the database. Canon does this by itself on start and keeps a copy of the database from before (from 0.11.0).
 
+## 0.24.0 — AI assistants make templates, and get Canon's skill by themselves (not released yet)
+
+- **Slide and bulletin templates through the connection:** with Templates at Read & write (Settings → AI / MCP), an assistant can make a slide or bulletin template: colours, fonts, text size, lines per slide, paper, cover, what is printed and the page layout (`canon_save_template`). It gives a link to look at the result before a service uses it.
+- **Never the church's own:** an assistant changes only templates it made. Canon's own, the ones people made, the church default and any that a coming service or a service template uses are refused.
+- `canon_get_templates` now gives a slide or bulletin template's settings and what each one takes.
+- **Canon's skill over the connection:** AI apps that support the MCP Skills extension take the skill from Canon itself, always the one for this version. The installable folder, the prompts and the handbook stay for the others.
+
 ## 0.23.1 — AI assistants can read sheet music in PDFs (not released yet)
 
 - **PDFs come as pictures:** where sheet music is shared with AI assistants (Settings → AI / MCP → Library → Sheet music), `canon_sheet_music` sends each page of a PDF as a picture. Before, only scans and photos were sent.

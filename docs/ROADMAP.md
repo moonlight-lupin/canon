@@ -52,7 +52,7 @@ What is planned for Canon after v0.17. Plans change: each release is scoped in d
 | 0.22.1 | Several roles for one account; claims approvers shown in User accounts — done, not released (below) |
 | 0.23.0 | Off-site backups to S3-type storage, beside Google Drive — built, not released; one real bucket still to be tried (below) |
 | 0.23.1 | AI assistants read sheet music kept as PDFs, page by page as pictures — built, not released |
-| 0.24.0 | AI assistants: bulletin and slide templates customised through the connection, and Canon's skill delivered by it (below) |
+| 0.24.0 | AI assistants: bulletin and slide templates customised through the connection, and Canon's skill delivered by it — built, not released; the skill still to be read by a real AI app (below) |
 
 **Scope:** Canon stays focused on worship and church records — planning services, the library, the rota, service records and the church's own administration. It is not meant to become a full church CRM: there is no per-person giving (pledges, envelopes, giving statements), and churches that use a CRM can bring their member list in by CSV.
 
@@ -308,12 +308,14 @@ Decided (2026-12-25), after 0.23.0.
 
 **Bulletin and slide templates.** Today an assistant can list templates and choose one for a service, but not change how one looks: it writes a list of settings for a person to enter.
 - `canon_get_templates` gives a bulletin or slide template's full settings, and one new tool saves them: colours, fonts, layout, cover, paper size, lines per slide.
-- **New templates and copies only.** Canon's built-in templates and the church's default are never changed by an assistant, so a mistake can't reach this Sunday's bulletin.
+- **New templates and copies only.** An assistant changes only templates it made. Canon's built-in templates, the church's own, its default and any in use by a coming service are never changed by an assistant, so a mistake can't reach this Sunday's bulletin.
 - It follows the person's own access to templates and the module's switch in Settings → AI / MCP.
 - The answer has a **preview link**, to look at before anyone uses the template.
 - Deleting a template and choosing the church's default stay with administrators, in Canon.
 
 **The skill.** `skills/canon` is installed by hand today, and an installed copy grows old. Canon offers the same skill over the connection, always the version that fits this Canon, to AI apps that can take skills that way. The prompts, the handbook and the installable folder stay for the others.
+
+*Built (2026-12-25)*; the skill has been read, digests checked, by the official MCP client library. Still to do: a real AI app (`docs/ACCEPTANCE.md`, section S4).
 
 *Done when* an assistant has made a copy of a template, changed it and given its preview link in a test, the built-in and default templates are shown to be refused, and the skill has been read over the connection by a real AI app.
 
