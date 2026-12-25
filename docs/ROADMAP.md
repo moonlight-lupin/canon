@@ -53,6 +53,7 @@ What is planned for Canon after v0.17. Plans change: each release is scoped in d
 | 0.23.0 | Off-site backups to S3-type storage, beside Google Drive — built, not released; one real bucket still to be tried (below) |
 | 0.23.1 | AI assistants read sheet music kept as PDFs, page by page as pictures — built, not released |
 | 0.24.0 | AI assistants: bulletin and slide templates customised through the connection, and Canon's skill delivered by it — built, not released; Claude Code reads the skill when told to, but doesn't load it by itself (below) |
+| 0.25.0 | AI connection: the newer MCP version (2026-07-28), beside today's — planned (below) |
 
 **Scope:** Canon stays focused on worship and church records — planning services, the library, the rota, service records and the church's own administration. It is not meant to become a full church CRM: there is no per-person giving (pledges, envelopes, giving statements), and churches that use a CRM can bring their member list in by CSV.
 
@@ -318,6 +319,18 @@ Decided (2026-12-25), after 0.23.0.
 *Built (2026-12-25)*; the skill has been read, digests checked, by the official MCP client library. A real AI app, Claude Code 2.1.355, read it over the connection on 2026-12-25 when told to, but does not load it as a skill by itself (`docs/ACCEPTANCE.md`, section S4).
 
 *Done when* an assistant has made a copy of a template, changed it and given its preview link in a test, the built-in and default templates are shown to be refused, and the skill has been read over the connection by a real AI app.
+
+## 0.25.0 — The newer MCP version
+
+Decided (2026-12-25), after 0.24.0 is released. Not started.
+
+Canon speaks MCP up to version 2025-11-25, with the 1.x library (`@modelcontextprotocol/sdk`). Newer AI apps try 2026-07-28 first and fall back, so nothing is broken today; but the fallback may not stay for ever, and Claude Code asks a server for its skills only over the newer version.
+
+1. **Find out why the skill isn't asked for.** A small test server on the newer version, offering Canon's skill, wasn't asked for it by Claude Code 2.1.355 either (`docs/ACCEPTANCE.md`, section S4). The answer tells whether the upgrade brings the skill to Claude Code or is upkeep only.
+2. **Move to the new library** (`@modelcontextprotocol/server`) and answer both versions, so existing connections keep working without connecting again. The tools, their names and arguments stay as they are.
+3. **Test both versions:** signing in and renewing, each permission level, read-only connections, the limits, and every tool, prompt and resource; then by hand in Claude Code and claude.ai.
+
+*Done when* the same tests pass over both versions, a connection made before the upgrade still works after it, and Claude Code and claude.ai have each used Canon over the newer version, or the write-up says which can't yet.
 
 ## Later
 
