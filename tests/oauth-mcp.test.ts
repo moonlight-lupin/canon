@@ -975,7 +975,7 @@ test('sheet music for agents: off by default, a nested switch under the Library;
   assert.equal(list.isError, false, list.text);
   assert.deepEqual(list.json!.data.songs[0].pages.map((p: Json) => [p.page, p.type]), [[1, 'image'], [2, 'pdf']]);
   assert.match(list.json!.data.open_in_canon, new RegExp(`/services/${sid}/sheet-music$`));
-  // the pictures come as MCP image content after the JSON; PDFs are not sent
+  // the pictures come as MCP image content after the JSON; a PDF that can't be read isn't sent
   const r = await mcp(tokens.access_token, 'tools/call', { name: 'canon_sheet_music', arguments: { song_id: song.id, pictures: true } });
   const content = (r.body.result as Json).content as Json[];
   assert.equal(content[0].type, 'text');

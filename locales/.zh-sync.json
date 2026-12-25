@@ -9144,9 +9144,9 @@
       "诗歌的简谱旋律（资料库 → 诗歌 → 简谱旋律）。提供时：canon_melody 读取并检查旋律，canon_save_melody 保存助手写好的旋律（例如根据乐谱写成）——乐手输入的旋律只有在你同意后才会被取代。可选只限公共领域的诗歌，或所有诗歌：只有在教会的版权许可允许复制或改编乐谱时才选所有诗歌（请查看许可条款）。助手读取的旋律会成为 AI 服务商处的副本。",
       "詩歌的簡譜旋律（資料庫 → 詩歌 → 簡譜旋律）。提供時：canon_melody 讀取並檢查旋律，canon_save_melody 保存助手寫好的旋律（例如根據樂譜寫成）——樂手輸入的旋律只有在你同意後才會被取代。可選只限公共領域的詩歌，或所有詩歌：只有在教會的版權許可允許複製或改編樂譜時才選所有詩歌（請查看許可條款）。助手讀取的旋律會成為 AI 服務商處的副本。"
     ],
-    "Songs’ sheet music (Library → song → Sheet music). Shared: canon_sheet_music lists a service’s songs with their pages and can send the scans and photos for the assistant to read (key, range, tune). The pages then become copies at the AI provider: share them only if the church may copy the music (public domain, or under its licence).": [
-      "诗歌的乐谱（资料库 → 诗歌 → 乐谱）。提供：canon_sheet_music 会列出聚会诗歌及其页面，并可把扫描和照片交给 AI 助手阅读（调性、音域、曲调）。这些页面会成为 AI 服务商处的副本：只有在教会可以复印该乐谱时（公共领域，或在版权许可之内）才提供。",
-      "詩歌的樂譜（資料庫 → 詩歌 → 樂譜）。提供：canon_sheet_music 會列出聚會詩歌及其頁面，並可把掃描和照片交給 AI 助手閱讀（調性、音域、曲調）。這些頁面會成為 AI 服務商處的副本：只有在教會可以複印該樂譜時（公共領域，或在版權許可之內）才提供。"
+    "Songs’ sheet music (Library → song → Sheet music). Shared: canon_sheet_music lists a service’s songs with their pages and can send them as pictures, PDFs too, for the assistant to read (key, range, tune). The pages then become copies at the AI provider: share them only if the church may copy the music (public domain, or under its licence).": [
+      "诗歌的乐谱（资料库 → 诗歌 → 乐谱）。提供：canon_sheet_music 会列出聚会诗歌及其页面，并可把页面（包括 PDF）以图片传送给助手阅读（调性、音域、曲调）。这些页面会成为 AI 服务商处的副本：只有在教会可以复印该乐谱时（公共领域，或在版权许可之内）才提供。",
+      "詩歌的樂譜（資料庫 → 詩歌 → 樂譜）。提供：canon_sheet_music 會列出聚會詩歌及其頁面，並可把頁面（包括 PDF）以圖片傳送給助手閱讀（調性、音域、曲調）。這些頁面會成為 AI 服務商處的副本：只有在教會可以複印該樂譜時（公共領域，或在版權許可之內）才提供。"
     ],
     "Source": [
       "出处",
@@ -12878,7 +12878,7 @@
     ]
   },
   "guide": [
-    "a966df3c444a876a",
-    "91c687180bbb0222"
+    "ef029fb0d42c89a1",
+    "819ae08ed06f975a"
   ]
 }
