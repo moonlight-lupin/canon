@@ -5,7 +5,7 @@
 #
 # Data (SQLite database, Bible source files, uploaded logo) lives in /app/data — mount a volume there.
 
-FROM node:24-slim AS build
+FROM node:26-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 # --ignore-scripts: the database library brings ready-built binaries (an npm that tries to compile it fails here)
@@ -13,7 +13,7 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-FROM node:24-slim AS runtime
+FROM node:26-slim AS runtime
 # CANON_DOCKER: Canon checks for updates, but installing them is `docker compose pull` (0.19.4)
 ENV NODE_ENV=production \
     CANON_HOST=0.0.0.0 \
