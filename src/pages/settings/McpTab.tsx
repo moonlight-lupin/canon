@@ -278,7 +278,7 @@ export function GrantsCard() {
       {loading && !data ? <Loading /> : !data?.length ? <Empty title={t('No agents are connected.')} /> : (
         <div className="table-wrap">
           <table className="t">
-            <thead><tr><th>{t('Client')}</th><th>{t('User')}</th><th>{t('Access')}</th><th>{t('Connected')}</th><th>{t('Last used')}</th><th>{t('Expires')}</th><th /></tr></thead>
+            <thead><tr><th>{t('Client')}</th><th>{t('User')}</th><th>{t('Access')}</th><th>{t('Connected on')}</th><th>{t('Last used')}</th><th>{t('Expires')}</th><th /></tr></thead>
             <tbody>
               {data.map((g) => (
                 <tr key={g.grant_id}>

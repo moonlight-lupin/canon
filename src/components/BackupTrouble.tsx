@@ -1,4 +1,5 @@
-// For administrators, on every page: automatic backups, or the copies to Google Drive, are failing (0.22.0).
+// For administrators, on every page: automatic backups, or the copies to Google Drive or the backup storage, are
+// failing (0.22.0; the storage 0.23.0).
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useApi } from '../api.ts';
@@ -7,7 +8,8 @@ import { dateLocale } from '../../shared/languages.ts';
 import { useSession } from './ui.tsx';
 import { Icon } from './icons.tsx';
 
-interface Trouble { backup: { since: string; error: string } | null; drive: { since: string; error: string } | null; last: string | null }
+interface Failing { since: string; error: string }
+interface Trouble { backup: Failing | null; drive: Failing | null; s3: Failing | null; last: string | null }
 
 export function BackupTroubleBanner() {
   const { t, lang } = useI18n();
@@ -21,15 +23,15 @@ export function BackupTroubleBanner() {
     return () => clearInterval(timer);
   }, [isAdmin, reload]);
   const s = st.data;
-  if (!isAdmin || !s || (!s.backup && !s.drive)) return null;
+  if (!isAdmin || !s || (!s.backup && !s.drive && !s.s3)) return null;
   const when = (iso: string) => new Date(iso).toLocaleString(dateLocale(lang), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const f = (s.backup ?? s.drive)!;
   return (
     <div className="banner-danger no-print" role="alert">
       <Icon name="alert" />
       <div className="grow">
-        <strong>{s.backup ? t('Automatic backups have been failing since {when}.').replace('{when}', when(f.since)) : t('Backups have not reached Google Drive since {when}.').replace('{when}', when(f.since))}</strong>{' '}
-        {f.error}{s.backup && s.last ? ` ${t('The last backup was made on {when}.').replace('{when}', when(s.last))}` : ''}
+        {s.backup && <div><strong>{t('Automatic backups have been failing since {when}.').replace('{when}', when(s.backup.since))}</strong> {s.backup.error}{s.last ? ` ${t('The last backup was made on {when}.').replace('{when}', when(s.last))}` : ''}</div>}
+        {s.drive && <div><strong>{t('Backups have not reached Google Drive since {when}.').replace('{when}', when(s.drive.since))}</strong> {s.drive.error}</div>}
+        {s.s3 && <div><strong>{t('Backups have not reached the backup storage since {when}.').replace('{when}', when(s.s3.since))}</strong> {s.s3.error}</div>}
       </div>
       <Link className="btn sm" to="/settings?tab=backups">{t('Open Backups')}</Link>
     </div>

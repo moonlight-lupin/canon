@@ -285,6 +285,6 @@ function TestCopyBanner() {
   const { t } = useI18n();
   const { data } = useApi<{ test_copy?: boolean }>('/about');
   if (!data?.test_copy) return null;
-  return <div className="callout warn no-print" style={{ marginBottom: 12 }}>{t('Test copy: Canon sends no e-mail here and leaves Google Drive alone.')}</div>;
+  return <div className="callout warn no-print" style={{ marginBottom: 12 }}>{t('Test copy: Canon sends no e-mail here, and leaves Google Drive and the backup storage alone.')}</div>;
 }
 

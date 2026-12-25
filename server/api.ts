@@ -226,7 +226,7 @@ api.get('/about', (_req, res) => {
     schema: (get<{ user_version: number }>('PRAGMA user_version')?.user_version) ?? 0,
     // the Node.js version: for signed-in users (About Canon), not for anyone who asks
     ...(sessionUser(_req) ? { node: process.versions.node } : {}),
-    // a test copy of the church's data: no e-mail, no Google Drive (the screens say so)
+    // a test copy of the church's data: no e-mail, no Google Drive, no backup storage (the screens say so)
     ...(config.testCopy ? { test_copy: true } : {}),
   });
 });

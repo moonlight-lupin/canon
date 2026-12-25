@@ -7,7 +7,7 @@ import { openDb, rekeyDb, type Db } from '../lib/sqlite.ts';
 import { backupKeyForRecovery, loadKeys } from '../lib/keys.ts';
 import { resealTotpSecrets, sealTotpSecrets } from '../lib/secret-field.ts';
 import { SCRATCH_RE, isBackupV2, isEncryptedBackupData, isPackage, scratch, unwrapBackupFile, unwrapPackage } from '../lib/backup-file.ts';
-import { runBackupJob, runBackupJobAside, type BackupJob } from '../lib/backup-job.ts';
+import { runBackupJob, runBackupJobAside, type BackupCheck, type BackupJob } from '../lib/backup-job.ts';
 import { config } from '../config.ts';
 import { logChange, pruneAudit, pruneChanges } from './changelog.ts';
 import { asSystem } from '../lib/actor.ts';
@@ -17,9 +17,10 @@ import { createAllMeetingsAhead } from './services.ts';
 import { emailAdmins } from './account-notices.ts';
 import { upgradeMelodies } from './melody-upgrade.ts';
 import { pruneUploadLinks } from './scores.ts';
-import { clearSettingsCache, getMeta, getSettings, setMeta, updateSettings } from './settings.ts';
+import { clearSettingsCache, deleteMeta, getMeta, getSettings, setMeta, updateSettings } from './settings.ts';
 import { decryptFile, isEncrypted, keyForBackup } from '../lib/backup-crypto.ts';
-import { driveFailure, driveMeta, putDriveMeta, syncToDrive } from '../lib/gdrive.ts';
+import { driveFailure, syncToDrive } from '../lib/gdrive.ts';
+import { downloadFromS3, listS3Backups, noteS3Test, S3Error, s3Failure, syncToS3 } from '../lib/s3.ts';
 
 // (an automated test's backups go beside its own database, never into the church's folder)
 export const DEFAULT_BACKUP_DIR = path.join(process.env.NODE_TEST_CONTEXT ? path.dirname(config.dbPath) : config.root, 'backups');
@@ -310,8 +311,8 @@ async function restoreInto(incoming: string, name: string, keepSession: string |
   // settings that belong to this computer, not to the data: kept as they are
   const here = getSettings();
   const keep = { backup: here.backup, public_url: here.public_url, trust_proxy: here.trust_proxy, trusted_proxies: here.trusted_proxies };
-  // the Google Drive connection belongs to this computer too
-  const drive = driveMeta();
+  // the connections to Google Drive and to the backup storage belong to this computer too
+  const places = ['gdrive', 's3'].map((k) => [k, getMeta(k)] as const);
   const safety = createBackup();
   let restored = 0;
   try {
@@ -327,8 +328,10 @@ async function restoreInto(incoming: string, name: string, keepSession: string |
       // and what belongs to this computer goes in: Canon must not start with another one's backup folder or address
       const put = src.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
       for (const [k, v] of Object.entries(keep)) if (v !== undefined) put.run(k, JSON.stringify(v));
-      if (drive) put.run('_gdrive', drive);
-      else src.exec("DELETE FROM settings WHERE key = '_gdrive'");
+      for (const [k, v] of places) {
+        if (v) put.run(`_${k}`, v);
+        else src.prepare('DELETE FROM settings WHERE key = ?').run(`_${k}`);
+      }
     } finally {
       src.close();
     }
@@ -364,7 +367,7 @@ async function restoreInto(incoming: string, name: string, keepSession: string |
   run('DELETE FROM oauth_codes');
   clearSettingsCache();
   updateSettings(keep);
-  putDriveMeta(drive);
+  for (const [k, v] of places) v ? setMeta(k, v) : deleteMeta(k);
   // an older backup may still hold visitors' details since erased, or records since archived
   try {
     syncArchiveIndex();
@@ -378,20 +381,70 @@ async function restoreInto(incoming: string, name: string, keepSession: string |
   return { safety: safety.name, restored_schema: restored };
 }
 
-/** The newest backup in the folder when it is encrypted (the only kind sent to Google Drive). */
+/**
+ * The newest backup made here, when it is encrypted (the only kind sent to Google Drive and to the backup storage). One
+ * brought in from elsewhere (…-upload) isn't sent: an older copy just fetched would go back as if it were the newest.
+ */
 export function newestEncrypted(dir = backupDir()): { name: string; path: string } | null {
-  const b = listBackups(dir)[0];
+  const b = listBackups(dir).find((x) => !/-upload\d*\.db/.test(x.name));
   return b && b.name.endsWith('.db.enc') ? { name: b.name, path: path.join(dir, b.name) } : null;
 }
 
 /** Save an uploaded backup file into the backup folder (under a backup-style name) and return its path. */
 export function saveUpload(data: Buffer, dir = backupDir()): string {
   fs.mkdirSync(dir, { recursive: true });
-  const ext = data.subarray(0, 9).toString() === 'CANONENC1' || isEncryptedBackupData(data) ? '.db.enc' : '.db';
-  let file = path.join(dir, `canon-${stamp()}-upload${ext}`);
-  for (let i = 2; fs.existsSync(file); i++) file = path.join(dir, `canon-${stamp()}-upload${i}${ext}`);
+  const file = uploadName(dir, data.subarray(0, 9).toString() === 'CANONENC1' || isEncryptedBackupData(data) ? '.db.enc' : '.db');
   fs.writeFileSync(file, data);
   return file;
+}
+function uploadName(dir: string, ext: string): string {
+  let file = path.join(dir, `canon-${stamp()}-upload${ext}`);
+  for (let i = 2; fs.existsSync(file) || beingMade.has(file); i++) file = path.join(dir, `canon-${stamp()}-upload${i}${ext}`);
+  return file;
+}
+
+/** Copy a backup from the storage into the backup folder, to restore from the list as usual; its path. */
+export async function copyFromS3(name: string, dir = backupDir()): Promise<string> {
+  fs.mkdirSync(dir, { recursive: true });
+  const file = uploadName(dir, '.db.enc');
+  beingMade.add(file);
+  try {
+    // under its own name only once all of it is there (a half-fetched one is swept when Canon starts)
+    await downloadFromS3(name, `${file}.tmp`);
+    fs.renameSync(`${file}.tmp`, file);
+    return file;
+  } finally {
+    beingMade.delete(file);
+  }
+}
+
+let testing: Promise<BackupCheck & { file: string }> | null = null;
+/**
+ * Test a restore: fetch the newest copy from the storage, open it as a restore would and read it through, in the data
+ * folder. The church's data isn't touched, and the fetched copy isn't kept.
+ */
+export function testS3Restore(): Promise<BackupCheck & { file: string }> {
+  testing ??= (async () => {
+    const tmp = scratch(path.dirname(config.dbPath), 'restore');
+    let file: string | undefined;
+    try {
+      file = (await listS3Backups())[0]?.name;
+      if (!file) throw new S3Error('There is no backup in the storage yet. Send one first.');
+      await downloadFromS3(file, tmp);
+      const r = await runBackupJobAside({ kind: 'check', src: tmp, keys: loadKeys(), schema: schemaVersion() });
+      noteS3Test({ ok: true, file });
+      return { ...r, file };
+    } catch (e) {
+      const error = (e as Error).message;
+      noteS3Test({ ok: false, file, error });
+      throw e instanceof S3Error ? e : new S3Error(error);
+    } finally {
+      fs.rmSync(tmp, { force: true });
+    }
+  })().finally(() => {
+    testing = null;
+  });
+  return testing;
 }
 
 export function lastRestore(): { at: string; from: string; safety: string } | null {
@@ -433,11 +486,11 @@ function noteFailure(error: string): BackupFailure {
   setMeta('backup_failure', JSON.stringify(f));
   return f;
 }
-/** What administrators are told on every page: automatic backups, or the copies to Google Drive, are failing. */
+/** What administrators are told on every page: automatic backups, or the copies sent elsewhere, are failing. */
 export function backupTrouble() {
   const f = getSettings().backup.auto === 'off' ? null : backupFailure();
-  const d = driveFailure();
-  return { backup: f && { since: f.since, error: f.error }, drive: d && { since: d.since, error: d.error }, last: lastBackupAt() };
+  const told = (x: { since: string; error: string } | null) => x && { since: x.since, error: x.error };
+  return { backup: told(f), drive: told(driveFailure()), s3: told(s3Failure()), last: lastBackupAt() };
 }
 
 export interface TidyDuty {
@@ -550,7 +603,13 @@ export function stopSchedulers(): number {
   return n;
 }
 
-/** One check of the scheduler: a backup when one is due, then the newest to Google Drive. Never throws. */
+/** Where the newest backup is sent, and how each says that it is failing. */
+const PLACES = [
+  { failure: driveFailure, send: syncToDrive, notice: 'drive_failing' },
+  { failure: s3Failure, send: syncToS3, notice: 's3_failing' },
+] as const;
+
+/** One check of the scheduler: a backup when one is due, then the newest to where backups are sent. Never throws. */
 export const automaticBackup = (log: (s: string) => void = console.log) => asSystem(async () => {
   try {
     const due = nextDue();
@@ -569,17 +628,19 @@ export const automaticBackup = (log: (s: string) => void = console.log) => asSys
       log(`backup: the failure could not be recorded — ${(e2 as Error).message}`);
     }
   }
-  // the newest backup to Google Drive when connected (also one made by `npm run backup` since the last check)
-  try {
-    const d = driveFailure();
-    if (!d || Date.parse(d.at) + retryAfter(d.count) <= Date.now()) {
-      await syncToDrive(newestEncrypted(), log);
-      const now = driveFailure();
-      if (now && now.count === 2 && now.at !== d?.at) await emailAdmins('drive_failing', now.error);
+  // the newest backup to Google Drive and the backup storage, when connected (also one made by `npm run backup` since
+  // the last check); each on its own: one that fails, or is slow, doesn't hold up the other
+  await Promise.all(PLACES.map(async (p) => {
+    try {
+      const before = p.failure();
+      if (before && Date.parse(before.at) + retryAfter(before.count) > Date.now()) return;
+      await p.send(newestEncrypted(), log);
+      const now = p.failure();
+      if (now && now.count === 2 && now.at !== before?.at) await emailAdmins(p.notice, now.error);
+    } catch {
+      /* the folder can't be read: reported in Settings → Backups */
     }
-  } catch {
-    /* the folder can't be read: reported in Settings → Backups */
-  }
+  }));
 });
 
 /** Check every 30 minutes whether an automatic backup is due (also shortly after start-up). */
