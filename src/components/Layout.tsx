@@ -165,7 +165,7 @@ export function Layout() {
           </div>
           {admin && <UpdateNotice />}
           <div className="row between">
-            <span title={user.username}>{user.display_name} · <span className="badge">{t(user.role[0].toUpperCase() + user.role.slice(1))}</span></span>
+            <span title={user.username}>{user.display_name} · <span className="badge">{lt(user.role_def?.name) || user.role}</span></span>
             <button className="btn ghost sm icon" onClick={logout} title={t('Sign out')} aria-label={t('Sign out')}>
               <Icon name="logout" />
             </button>

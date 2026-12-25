@@ -32,7 +32,8 @@ export function ClaimsTab() {
   const { data, error, reload } = useApi<{ claims: Row[]; counts: { to_check: number; to_approve: number; to_pay: number; to_pay_total: number } }>(`/bookkeeping/claims${qs({ status, q: dq })}`);
   const [open, setOpen] = useState<number | null>(null);
   const [paper, setPaper] = useState(false);
-  const [settings, setSettings] = useState(false);
+  // Settings → User accounts links here (the badge of someone who approves claims)
+  const [settings, setSettings] = useState(() => b.canEdit && new URLSearchParams(window.location.search).has('approvers'));
   const [share, setShare] = useState(false);
   const changed = () => {
     reload();

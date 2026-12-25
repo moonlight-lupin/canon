@@ -1,7 +1,7 @@
 // Roles and permissions on the server (0.13): which role an account has, what it allows, and the gate every signed-in
 // request passes (auth.requireUser). The model and the path → module table are in shared/permissions.ts, so the web
 // app and AI agents follow the same rules.
-import { CSV_MODULE, PERM_MODULES, allows, routeAccess, type Access, type PermModule, type RoleDef } from '../../shared/permissions.ts';
+import { CSV_MODULE, PERM_MODULES, allows, combineRoles, roleKeys, routeAccess, type Access, type PermModule, type RoleDef } from '../../shared/permissions.ts';
 import { all, get, onDbReplaced } from '../db.ts';
 import { leadsMeeting } from './leaders.ts';
 
@@ -19,9 +19,12 @@ const decode = (r: Row): RoleDef => {
 };
 
 let cache: Map<string, RoleDef> | null = null;
+/** what each combination in use allows */
+const combined = new Map<string, RoleDef>();
 /** Forget the cached roles (after one is changed). */
 export const clearRoleCache = () => {
   cache = null;
+  combined.clear();
 };
 onDbReplaced(clearRoleCache);
 export function listRoles(): RoleDef[] {
@@ -30,12 +33,18 @@ export function listRoles(): RoleDef[] {
 }
 
 /**
- * A role by its key. A key Canon doesn't know (a role missing from the database, e.g. in an older copy of the data)
+ * What an account's role allows: one role by its key, or several ("treasurer+librarian", 0.22.1) taken together. A key Canon doesn't know (a role missing from the database, e.g. in an older copy of the data)
  * gets no access at all (0.19.9): it used to get read-only access, which reads most of Canon. The account can still
  * sign in, change its password and read why; an administrator gives it a role (Settings → User accounts).
  */
 export function roleDef(key: string | null | undefined): RoleDef {
   listRoles();
+  const keys = roleKeys(key);
+  if (keys.length > 1) {
+    let r = combined.get(key!);
+    if (!r) combined.set(key!, r = combineRoles(key!, keys.map((k) => roleDef(k))));
+    return r;
+  }
   return cache!.get(key ?? '') ?? {
     key: key ?? '', name: { en: key || '?' }, description: {}, builtin: false, admin: false, unknown: true,
     access: Object.fromEntries(PERM_MODULES.map((m) => [m, 'none'])) as Record<PermModule, Access>,

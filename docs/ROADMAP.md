@@ -49,7 +49,7 @@ What is planned for Canon after v0.17. Plans change: each release is scoped in d
 | 0.21.8 | Melodies in the downloads draw on any Linux computer: Canon picks the fonts it has — done |
 | 0.21.9 | Fixes from a review of 0.21.8: melodies on two pages, Chinese words on a Linux server without a Chinese font, bulk upload links after uploads — done |
 | 0.22.0 | Recovery and operational acceptance: real-machine write-ups (a NAS, Windows) and a pilot cycle with a church (below) |
-| 0.22.1 | Several roles for one account; claims approvers shown in User accounts (below) |
+| 0.22.1 | Several roles for one account; claims approvers shown in User accounts — done, not released (below) |
 | 0.23.0 | Off-site backups to S3-type storage, beside Google Drive (below) |
 | 0.24.0 | AI assistants: bulletin and slide templates customised through the connection, and Canon's skill delivered by it (below) |
 

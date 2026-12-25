@@ -4,7 +4,7 @@
 
 ## Tools by module
 
-Whether a tool appears depends on the administrator's module settings (off / read / read & write), the connection's scope and what the user's role allows in that module (none / read / edit).
+Whether a tool appears depends on the administrator's module settings (off / read / read & write), the connection's scope and what the user's role allows in that module (none / read / edit); with several roles (`treasurer+librarian`), the highest of them.
 
 | Module | Read | Write |
 |---|---|---|

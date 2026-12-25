@@ -14,6 +14,11 @@ What changed in each version: [CHANGELOG.md](../CHANGELOG.md).
 
 Tests run on Windows, macOS and Linux, on Node.js 24, for every change ([CI](../.github/workflows/ci.yml)); the Docker image is built and started for every change too, with a backup, `docker stop` and a restore ([Docker check](../.github/workflows/docker-check.yml)).
 
+## Upgrading to 0.22.1
+
+- Every account keeps the role it has. The database doesn't change.
+- **Before going back to an older version,** give each account that has several roles just one. An older Canon doesn't know several roles together and gives such an account no access, also an administrator's.
+
 ## Upgrading to 0.22.0
 
 - **A tunnel or proxy on another computer** than Canon: enter that computer's IP address in Settings → Church → Public address (see [ADMINISTRATION.md](ADMINISTRATION.md#a-tunnel-or-proxy-in-front-of-canon)). On the same computer, or beside Canon in the same Docker network, there is nothing to do. **Canon in Docker with the proxy on the same computer but outside Docker** also needs an address entered: Settings → Security & privacy → **Security checklist** names it.

@@ -1,6 +1,6 @@
 // Expense claims (0.17.1, part of book-keeping). A claimant (on their phone, in Canon, through the office, or drafted
 // by an AI assistant) lists what they paid — several receipts per claim, each line with its receipt photos — and
-// signs. Named approvers (people, not a role: each account has one role) approve with an on-screen signature; above a
+// signs. Named approvers (people, not a role: with or without an account) approve with an on-screen signature; above a
 // set amount two different approvers must. Approval drafts the expense owed (Dr expense / Cr Claims to repay);
 // paying drafts the payment (Dr Claims to repay / Cr bank), matched later on the bank statement. The treasurer posts
 // both, as every journal. Nobody approves their own claim; an approver who also pays is allowed, and marked.

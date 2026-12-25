@@ -2,10 +2,10 @@
 // changed (not deleted); the Administrator role always keeps everything. A church can add its own roles (or duplicate
 // one as a start), and archive a role no account uses: it stays, but is not offered for accounts until restored. Not to be
 // confused with rota roles (Volunteers), which are positions people serve in.
-import { GUEST_ROLE } from '../../shared/permissions.ts';
+import { GUEST_ROLE, roleKeys } from '../../shared/permissions.ts';
 import { PERM_MODULES, type Access, type PermModule, type RoleDef } from '../../shared/permissions.ts';
 import type { L10n } from '../../shared/types.ts';
-import { get, run, tx } from '../db.ts';
+import { all, get, run, tx } from '../db.ts';
 import { BadRequest, Conflict, NotFound } from '../lib/table.ts';
 import { clearRoleCache, listRoles } from '../lib/permissions.ts';
 import { logChange } from './changelog.ts';
@@ -18,6 +18,9 @@ export interface RoleInput {
   sensitive_fields?: boolean;
   reopen_counts?: boolean;
 }
+
+/** The accounts that have this role, alone or beside others. */
+const accountsWith = (key: string) => all<{ role: string }>('SELECT role FROM users').filter((u) => roleKeys(u.role).includes(key)).length;
 
 const hasText = (l?: L10n) => !!l && Object.values(l).some((v) => v?.trim());
 const fullAccess = (a: Partial<Record<PermModule, Access>>) => Object.fromEntries(PERM_MODULES.map((m) => [m, a[m] ?? 'none'])) as Record<PermModule, Access>;
@@ -75,7 +78,7 @@ export function deleteRole(key: string) {
   const cur = listRoles().find((r) => r.key === key);
   if (!cur) throw new NotFound('That role does not exist.');
   if (cur.builtin) throw new BadRequest('Canon’s ready-made roles can be changed but not deleted.');
-  const n = get<{ n: number }>('SELECT COUNT(*) AS n FROM users WHERE role = ?', key)?.n ?? 0;
+  const n = accountsWith(key);
   if (n) throw new Conflict(`${n} account${n === 1 ? ' has' : 's have'} this role. Give ${n === 1 ? 'it' : 'them'} another role first.`);
   tx(() => run('DELETE FROM access_roles WHERE key = ?', key));
   clearRoleCache();
@@ -88,7 +91,7 @@ export function setArchived(key: string, archived: boolean): RoleDef {
   const cur = listRoles().find((r) => r.key === key);
   if (!cur) throw new NotFound('That role does not exist.');
   if (archived && cur.admin) throw new BadRequest('The Administrator role cannot be archived.');
-  const n = get<{ n: number }>('SELECT COUNT(*) AS n FROM users WHERE role = ?', key)?.n ?? 0;
+  const n = accountsWith(key);
   if (archived && n) throw new Conflict(`${n} account${n === 1 ? ' has' : 's have'} this role. Give ${n === 1 ? 'it' : 'them'} another role first.`);
   run('UPDATE access_roles SET archived = ? WHERE key = ?', archived ? 1 : 0, key);
   clearRoleCache();
@@ -96,11 +99,18 @@ export function setArchived(key: string, archived: boolean): RoleDef {
   return listRoles().find((x) => x.key === key)!;
 }
 
-/** A role that can be given to an account: it exists and is not archived (an account keeps an archived role it has). */
-export function roleOffered(key: string, current?: string | null): boolean {
-  const r = listRoles().find((x) => x.key === key);
-  return !!r && (!r.archived || key === current);
+/**
+ * The role or roles chosen for an account ("treasurer+librarian"), checked and in the order of the roles list: each
+ * exists and is not archived (an account keeps an archived role it has), and the external guest's stands alone.
+ */
+export function rolesChosen(role: string, current?: string | null): string {
+  const keys = roleKeys(role);
+  const has = roleKeys(current);
+  const known = listRoles().filter((r) => keys.includes(r.key) && (!r.archived || has.includes(r.key)));
+  if (!keys.length || known.length < keys.length) throw new BadRequest('That role does not exist or is archived.');
+  if (keys.length > 1 && keys.includes(GUEST_ROLE)) throw new BadRequest('External guest can’t be combined with another role: it is for people outside the church.');
+  return known.map((r) => r.key).join('+');
 }
 
 /** How many accounts have each role (for the roles list). */
-export const roleUse = () => Object.fromEntries((listRoles().map((r) => [r.key, get<{ n: number }>('SELECT COUNT(*) AS n FROM users WHERE role = ?', r.key)?.n ?? 0])));
+export const roleUse = () => Object.fromEntries((listRoles().map((r) => [r.key, accountsWith(r.key)])));

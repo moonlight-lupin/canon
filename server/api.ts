@@ -2,7 +2,7 @@ import { encryptionRoutes } from './routes/encryption.ts';
 import { isSqliteError } from './lib/sqlite.ts';
 import fs from 'node:fs';
 import { uploadLinkInfo, uploadViaLink } from './repo/scores.ts';
-import { roleOffered } from './repo/access-roles.ts';
+import { rolesChosen } from './repo/access-roles.ts';
 import { forAttendees, serviceByAttendeeToken } from './repo/attendee-link.ts';
 import { publicUrl } from './lib/public-url.ts';
 import { addressForOthers } from './lib/lan.ts';
@@ -45,7 +45,8 @@ import {
   endSessionsOf, ticketUsername, useTotpStep, csrfOk, totpSecretOf,
   firstAdminId, memberLinkProblem, personLinkProblem, twoStepRequired,
 } from './auth.ts';
-import { all, get, run } from './db.ts';
+import { all, get, run, tx } from './db.ts';
+import { currentApprovals, deleteApprover, getClaim, listApprovers, listClaims } from './repo/bk-claims.ts';
 import { config } from './config.ts';
 import { asActor } from './lib/actor.ts';
 import { viewerScrub } from './lib/viewer-scrub.ts';
@@ -344,11 +345,13 @@ api.post('/me/notices/seen', h((req) => {
 api.get('/users', requireAdmin, h(() => listUsers()));
 api.post('/users', requireAdmin, h(async (req) => {
   const b = z.object({
-    username: z.string().min(2), display_name: z.string().min(1), password: z.string().min(8), role: z.string().min(1).max(40),
+    username: z.string().min(2), display_name: z.string().min(1), password: z.string().min(8),
+    /** a role's key, or several joined by + (0.22.1) */
+    role: z.string().min(1).max(500),
     /** the church member the account belongs to (required, except for an external guest) */
     person_id: z.number().int().nullable().optional(),
   }).parse(req.body);
-  if (!roleOffered(b.role)) throw Object.assign(new Error('That role does not exist or is archived.'), { status: 400 });
+  b.role = rolesChosen(b.role);
   const personId = b.person_id ?? null;
   const problem = (personId && personLinkProblem(personId, null)) || memberLinkProblem(null, b.role, personId);
   if (problem) throw Object.assign(new Error(problem), { status: 400 });
@@ -362,7 +365,7 @@ api.post('/users', requireAdmin, h(async (req) => {
 }));
 api.patch('/users/:id', requireAdmin, h(async (req) => {
   const b = z.object({
-    role: z.string().min(1).max(40).optional(), password: z.string().min(8).optional(), display_name: z.string().optional(),
+    role: z.string().min(1).max(500).optional(), password: z.string().min(8).optional(), display_name: z.string().optional(),
     person_id: z.number().int().nullable().optional(),
     congregation_id: z.number().int().nullable().optional(),
     /** a lost phone: turn the account's two-step sign-in off so they can sign in and set it up again */
@@ -374,7 +377,7 @@ api.patch('/users/:id', requireAdmin, h(async (req) => {
   if (b.role && !roleDef(b.role).admin && uid === req.user!.id) throw Object.assign(new Error('You cannot demote yourself'), { status: 400 });
   const before = getUser(uid);
   if (!before) throw Object.assign(new Error('That account does not exist.'), { status: 404 });
-  if (b.role && !roleOffered(b.role, before.role)) throw Object.assign(new Error('That role does not exist or is archived.'), { status: 400 });
+  if (b.role) b.role = rolesChosen(b.role, before.role);
   // a change of role or member keeps the account a church member's (or an external guest's)
   if (b.role !== undefined || b.person_id !== undefined) {
     const role = b.role ?? before.role;
@@ -404,12 +407,33 @@ api.patch('/users/:id', requireAdmin, h(async (req) => {
   logChange({ entity: 'users', entity_id: uid, action: 'update', before: pick(before), after: pick(after), summary: b.password ? 'Password changed' : b.let_in ? 'Let in after wrong passwords' : undefined });
   return after;
 }));
+/**
+ * Who approves expense claims, for the accounts list (while book-keeping is on): their limits, and the claims they
+ * approved that wait for a second approval — which would no longer count theirs, should they stop approving.
+ */
+api.get('/users/approvers', requireAdmin, h(() => {
+  if (!getSettings().modules.bookkeeping) return { on: false, approvers: [] };
+  const waiting = listClaims({ status: 'submitted' }).map((c) => getClaim(c.id));
+  const names = new Map(all<{ id: number; name: string }>('SELECT id, name FROM bk_ministries').map((m) => [m.id, JSON.parse(m.name) as unknown]));
+  return {
+    on: true,
+    approvers: listApprovers().filter((a) => a.active).map((a) => ({
+      person_id: a.person_id, name: a.name, max_amount: a.max_amount, ministries: a.ministry_ids?.map((m) => names.get(m)).filter(Boolean) ?? null,
+      waiting: waiting.filter((c) => currentApprovals(c).some((x) => x.person_id === a.person_id)).length,
+    })),
+  };
+}));
 api.delete('/users/:id', requireAdmin, h((req) => {
   const uid = id(req);
   if (uid === req.user!.id) throw Object.assign(new Error('You cannot delete yourself'), { status: 400 });
   const gone = getUser(uid);
-  if (gone) logChange({ entity: 'users', entity_id: uid, action: 'delete', before: { username: gone.username, display_name: gone.display_name, role: gone.role } });
-  run('DELETE FROM users WHERE id = ?', uid);
+  tx(() => {
+    if (gone) logChange({ entity: 'users', entity_id: uid, action: 'delete', before: { username: gone.username, display_name: gone.display_name, role: gone.role } });
+    // an approver approves on their phone too, without an account: the administrator says whether that ends as well
+    const approver = req.query.stop_approving === '1' && gone?.person_id ? listApprovers().find((a) => a.person_id === gone.person_id) : undefined;
+    if (approver) deleteApprover(approver.id);
+    run('DELETE FROM users WHERE id = ?', uid);
+  });
 }));
 
 // ---------------------------------------------------------------- settings & dashboard
