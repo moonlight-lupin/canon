@@ -49,6 +49,9 @@ What is planned for Canon after v0.17. Plans change: each release is scoped in d
 | 0.21.8 | Melodies in the downloads draw on any Linux computer: Canon picks the fonts it has — done |
 | 0.21.9 | Fixes from a review of 0.21.8: melodies on two pages, Chinese words on a Linux server without a Chinese font, bulk upload links after uploads — done |
 | 0.22.0 | Recovery and operational acceptance: real-machine write-ups (a NAS, Windows) and a pilot cycle with a church (below) |
+| 0.22.1 | Several roles for one account; claims approvers shown in User accounts (below) |
+| 0.23.0 | Off-site backups to S3-type storage, beside Google Drive (below) |
+| 0.24.0 | AI assistants: bulletin and slide templates customised through the connection, and Canon's skill delivered by it (below) |
 
 **Scope:** Canon stays focused on worship and church records — planning services, the library, the rota, service records and the church's own administration. It is not meant to become a full church CRM: there is no per-person giving (pledges, envelopes, giving statements), and churches that use a CRM can bring their member list in by CSV.
 
@@ -263,6 +266,55 @@ Before Canon is offered for unattended use or to replace a church's books outrig
 2. **Deployment acceptance**: the published image pulled and started on amd64 and arm64, backup and restore, `docker stop` during start-up and in normal use; on Windows a restart, the task's account, a lost Windows profile (recovery key), and the icon. *Done when* each has a written result. From 0.19.5 every change builds the image and checks on amd64: it starts and is healthy, a backup is made inside it, `docker stop` in normal use and during start-up exits cleanly, and the backup restores by hand. Still to write up on real machines: arm64 (a NAS), and the Windows items. From 0.22.0 the Docker check also runs on an arm64 machine (start, healthy, backup, `docker stop`, restore by hand, a melody drawn with Chinese words), and [ACCEPTANCE.md](ACCEPTANCE.md) lists each check to run by hand, what to expect, and a table for its result.
 3. ~~**Congregation scope for claims** and approvers being told when the office typed the repayment details.~~ Done in 0.19.4.
 4. **A pilot cycle** with a church: the weekly service, a month reconciled, a claim submitted, approved and paid, and a restore drill — with the church's operational owner. *Done when* written up with what was learned — in [ACCEPTANCE.md](ACCEPTANCE.md), part C.
+
+## 0.22.1 — Several roles for one account
+
+Decided (2026-12-25): its own change, on top of 0.22.0. Until now each account has one role.
+
+**Several roles.** An account can have more than one, e.g. Treasurer and Librarian.
+- It may do whatever any of its roles allows: for each part of Canon the highest access counts, and the same for contact details, sensitive fields and reopening cash counts.
+- **External guest stays separate:** it can't be combined with another role.
+- Existing accounts keep the role they have.
+- A role can't be archived or deleted while any account has it, also as a second role. Administrators can't take away their own Administrator role.
+- AI assistants follow the combined access, and the page that approves a connection lists all the roles.
+- Combinations that let one person do what two should do are pointed out, not refused.
+
+**Claims approvers in User accounts.** Approvers stay named people with their own limits, not a role.
+- A badge, **Approves claims**, with the limits (e.g. "Youth · up to $500"), linked to Approvers and settings. It shows only while book-keeping is on.
+- A line under the list counts the approvers who have no account.
+- **When an approver's account is removed**, Canon asks: remove the account and stop approving, or remove the account only (they can still approve on their phone). It says when claims are waiting for a second approval.
+
+*Done when* tests cover each role combination's access in the app and through the AI connection, and the guides explain it.
+
+## 0.23.0 — Off-site backups to S3-type storage
+
+Decided (2026-12-25): its own change, started once 0.22.0 is released. The encrypted backups Canon already makes can also go to a bucket: AWS S3, Cloudflare R2, Backblaze B2, DigitalOcean Spaces, or a church's own S3 server (e.g. MinIO).
+
+- **Set up on screen,** in Settings → Backups, beside Google Drive. A church can use either or both.
+- **Encrypted backups only,** in the same file as everywhere else: the recovery key opens it wherever it is kept. A Canon that isn't encrypted yet sends nothing.
+- **Sent when a backup is made** (Back up now, daily or weekly).
+- **A key that can't delete** is enough: Canon never deletes in the bucket, and the storage's own rule removes old copies. Someone who takes over Canon's computer then can't wipe the off-site copies.
+- **Test a restore:** the newest copy is fetched, opened and checked, without touching the church's data.
+- **Restoring** is always asked for: an administrator picks the copy, with the recovery key on a new computer. Canon never restores by itself.
+- **Failures** show in the same banner and e-mail as other failing backups. A test copy of Canon sends nothing.
+- **Not planned:** continuous copying (Litestream), because its copies aren't encrypted.
+
+*Done when* a backup sent to an S3 server restores onto an empty Canon in a test, and one real bucket has been tried by hand.
+
+## 0.24.0 — Templates and the skill through the AI connection
+
+Decided (2026-12-25), after 0.23.0.
+
+**Bulletin and slide templates.** Today an assistant can list templates and choose one for a service, but not change how one looks: it writes a list of settings for a person to enter.
+- `canon_get_templates` gives a bulletin or slide template's full settings, and one new tool saves them: colours, fonts, layout, cover, paper size, lines per slide.
+- **New templates and copies only.** Canon's built-in templates and the church's default are never changed by an assistant, so a mistake can't reach this Sunday's bulletin.
+- It follows the person's own access to templates and the module's switch in Settings → AI / MCP.
+- The answer has a **preview link**, to look at before anyone uses the template.
+- Deleting a template and choosing the church's default stay with administrators, in Canon.
+
+**The skill.** `skills/canon` is installed by hand today, and an installed copy grows old. Canon offers the same skill over the connection, always the version that fits this Canon, to AI apps that can take skills that way. The prompts, the handbook and the installable folder stay for the others.
+
+*Done when* an assistant has made a copy of a template, changed it and given its preview link in a test, the built-in and default templates are shown to be refused, and the skill has been read over the connection by a real AI app.
 
 ## Later
 

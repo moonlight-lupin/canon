@@ -43,6 +43,11 @@ async function call(method: string, url: string, body?: unknown) {
   return { status: r.status, body: (await r.json().catch(() => null)) as Json };
 }
 
+async function signIn() {
+  const r = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'admin', password: 'correct-horse-7' }) });
+  admin = { cookie: r.headers.getSetCookie().map((c) => c.split(';')[0]).join('; '), csrf: ((await r.json()) as Json).csrf };
+}
+
 before(async () => {
   await seed();
   updateSettings({ backup: { ...getSettings().backup, dir: backups } });
@@ -53,8 +58,7 @@ before(async () => {
   server.keepAliveTimeout = 120_000;
   await new Promise((r) => server.once('listening', r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const r = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'admin', password: 'correct-horse-7' }) });
-  admin = { cookie: r.headers.getSetCookie().map((c) => c.split(';')[0]).join('; '), csrf: ((await r.json()) as Json).csrf };
+  await signIn();
 });
 after(() => {
   server.close();
@@ -93,8 +97,16 @@ test('Encrypt now: the database, then every plain copy Canon holds; files Canon 
   const r = await call('POST', '/security/encryption/encrypt', { password: 'correct-horse-7' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.match(r.body.recovery.key, /^([0-9A-Z]{5}-){7}[0-9A-Z]{5}$/);
-  assert.equal(r.body.failed.length, 0, JSON.stringify(r.body.failed));
+  assert.ok(r.body.copies >= 4, 'the answer, with the recovery key, comes before the plain copies are done');
   assert.ok(r.body.others.some((f: string) => f.endsWith('canon-before-move-20261007.db')), 'named, not touched');
+
+  // the copies follow by themselves, while Canon goes on answering
+  let later = (await call('GET', '/security/encryption')).body;
+  for (let i = 0; i < 300 && (later.converting || later.plain_copies.length); i++) {
+    await new Promise((done) => setTimeout(done, 100));
+    later = (await call('GET', '/security/encryption')).body;
+  }
+  assert.deepEqual(later.plain_copies, []);
 
   // the database: encrypted, with everything in it
   assert.equal(D.dbEncrypted(), true);
@@ -130,6 +142,7 @@ test('Encrypt now: the database, then every plain copy Canon holds; files Canon 
   assert.equal(plainIn(process.env.CANON_DB!), false);
 
   // once is enough
+  await signIn();
   assert.equal((await call('POST', '/security/encryption/encrypt', { password: 'correct-horse-7' })).status, 409);
   assert.deepEqual((await call('GET', '/security/encryption')).body.plain_copies, []);
 });
@@ -146,6 +159,30 @@ test('plain copies left after Encrypt now are named, and encrypted later on requ
   assert.deepEqual(r.body.converted, ['canon-2026-01-04-0900.db']);
   assert.ok(!fs.existsSync(left) && fs.existsSync(`${left}.enc`));
   assert.deepEqual((await call('GET', '/security/encryption')).body.plain_copies, []);
+  // an encrypted backup already has that name: neither is lost, and the converted one is as old as it was
+  const enc = fs.readFileSync(`${left}.enc`);
+  const d2 = openDb(left);
+  d2.exec("CREATE TABLE settings (key TEXT); CREATE TABLE people (first_name TEXT)");
+  d2.close();
+  const then = new Date('2026-01-04T09:00:00Z');
+  fs.utimesSync(left, then, then);
+  assert.equal((await call('POST', '/security/encryption/copies')).status, 200);
+  assert.ok(fs.readFileSync(`${left}.enc`).equals(enc), 'the one there is untouched');
+  const second = path.join(backups, 'canon-2026-01-04-0900-2.db.enc');
+  assert.equal(fs.statSync(second).mtimeMs, then.getTime());
+  assert.ok(B.listBackups(backups).some((x) => x.name === path.basename(second)));
+});
+
+test('an archived year still plain because Canon stopped right after Encrypt now is encrypted when it starts', async () => {
+  const E = await import('../server/repo/encryption.ts');
+  const file = A.archivePath(2016);
+  const { rekeyDb } = await import('../server/lib/sqlite.ts');
+  const d = openDb(file, { key: K.loadKeys()!.db });
+  rekeyDb(d, null);
+  d.close();
+  assert.equal(plainIn(file) || fs.readFileSync(file).subarray(0, 15).toString() === 'SQLite format 3', true);
+  assert.deepEqual(E.encryptArchives(), []);
+  assert.equal(A.archivedRecords(2016)[0].attendance, 31);
 });
 
 test('scratch files a crash left behind are swept when Canon starts; a plain upload into an encrypted Canon is not kept', async () => {

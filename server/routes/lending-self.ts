@@ -1,16 +1,16 @@
 // Public routes of lending library self-service (no Canon account): mounted inside /api BEFORE sign-in. They exist
 // only while the library is on (else 404) and answer "paused" while self-service is off or a gate fails. A member's
 // sign-in token comes in the X-Self-Token header (from the phone page), never as a cookie.
-import express, { type Request, type Response, type NextFunction } from 'express';
+import { type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
 import { get } from '../db.ts';
 import { getSettings } from '../repo/settings.ts';
 import * as S from '../repo/lending-self.ts';
 import { pingAnswer } from '../lib/instance.ts';
 import { addressKey, makeLimiter } from '../lib/rate-limit.ts';
-import { h, id, str, tooMany as tooManyError } from './helpers.ts';
+import { h, id, str, tooMany as tooManyError, apiRouter } from './helpers.ts';
 
-export const lendingSelfRoutes = express.Router();
+export const lendingSelfRoutes = apiRouter();
 
 /** The public-address check: only this Canon can sign the nonce (see repo/lending-self.ts). */
 lendingSelfRoutes.get('/self/ping', (req, res) => {
@@ -44,7 +44,7 @@ const tooMany = (seconds: number) => tooManyError('Too many tries. Please wait a
 lendingSelfRoutes.get('/self/status', library, h(async () => ({ on: await S.selfServiceReady(), church_name: getSettings().church_name, languages: getSettings().languages })));
 lendingSelfRoutes.get('/self/copy/:number', library, running, h((req) => S.publicCopy(String(req.params.number))));
 lendingSelfRoutes.get('/self/books/:id/cover', library, running, (req, res) => {
-  const a = get<{ mime: string; data: Uint8Array }>('SELECT mime, data FROM assets WHERE key = ?', `book-cover-${Number(req.params.id)}`);
+  const a = get<{ mime: string; data: Uint8Array }>('SELECT mime, data FROM assets WHERE key = ?', `book-cover-${id(req)}`);
   if (!a) return res.status(404).json({ error: 'No cover' });
   res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');

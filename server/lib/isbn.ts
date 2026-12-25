@@ -91,7 +91,14 @@ export async function fetchCover(url: string): Promise<{ mime: string; data: Buf
     throw Object.assign(new Error('That cover address is not valid.'), { status: 400 });
   }
   if (u.protocol !== 'https:' || !COVER_HOSTS.test(u.hostname)) throw Object.assign(new Error('Covers come from the ISBN lookup only.'), { status: 400 });
-  const r = await fetch(u, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'User-Agent': 'Canon church library (cover)' } });
+  let r = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'User-Agent': 'Canon church library (cover)' } });
+  // Open Library keeps its covers at the Internet Archive and sends us there; nowhere else is followed (0.22.0 audit)
+  for (let hop = 0; hop < 4 && r.status >= 300 && r.status < 400; hop++) {
+    const next = new URL(r.headers.get('location') ?? '', u);
+    if (next.protocol !== 'https:' || next.port || !(COVER_HOSTS.test(next.hostname) || /(^|\.)archive\.org$/.test(next.hostname))) throw Object.assign(new Error('The cover could not be downloaded.'), { status: 502 });
+    u = next;
+    r = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'User-Agent': 'Canon church library (cover)' } });
+  }
   const mime = (r.headers.get('content-type') ?? '').split(';')[0].trim();
   if (!r.ok || !/^image\/(jpeg|png|webp|gif)$/.test(mime)) throw Object.assign(new Error('The cover could not be downloaded.'), { status: 502 });
   const data = Buffer.from(await r.arrayBuffer());

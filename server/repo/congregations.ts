@@ -2,8 +2,8 @@
 // Services, service templates, members and groups can belong to one; lists can be filtered by it. A church with
 // no congregations defined sees none of this.
 import type { L10n, Lang } from '../../shared/types.ts';
-import { all, run } from '../db.ts';
-import { BadRequest, table } from '../lib/table.ts';
+import { all, get, run, tx } from '../db.ts';
+import { BadRequest, Conflict, table } from '../lib/table.ts';
 
 export interface Congregation {
   id: number;
@@ -39,11 +39,24 @@ export function saveCongregation(id: number | null, input: Partial<Congregation>
   return congregations.update(id, input);
 }
 
-/** Delete a congregation: services, templates, members and groups that belonged to it simply lose the tag. */
+/**
+ * Delete a congregation: services, templates, members and groups that belonged to it simply lose the tag. All of it or
+ * nothing. Refused while accounts are limited to it (without it they would see the whole church) and once posted
+ * journals carry it (the books don't change after posting): it can be made inactive instead.
+ */
 export function deleteCongregation(id: number) {
   congregations.get(id);
-  for (const t of ['services', 'templates', 'people', 'groups']) run(`UPDATE ${t} SET congregation_id = NULL WHERE congregation_id = ?`, id);
-  congregations.remove(id);
+  const accounts = all<{ display_name: string }>('SELECT display_name FROM users WHERE congregation_id = ? ORDER BY display_name', id).map((u) => u.display_name);
+  if (accounts.length) {
+    const names = accounts.slice(0, 5).join(', ') + (accounts.length > 5 ? ' …' : '');
+    throw new Conflict(`Accounts are limited to this congregation (${names}): without it they would see the whole church. Change them in Settings → User accounts first.`);
+  }
+  const posted = get("SELECT 1 FROM bk_lines l JOIN bk_journals j ON j.id = l.journal_id WHERE l.congregation_id = ? AND j.status = 'posted' LIMIT 1", id);
+  if (posted) throw new Conflict('Posted journals carry this congregation, and they can’t be changed. Untick Active instead: it is no longer offered, and its records stay as they are.');
+  tx(() => {
+    for (const t of ['services', 'templates', 'people', 'groups']) run(`UPDATE ${t} SET congregation_id = NULL WHERE congregation_id = ?`, id);
+    congregations.remove(id);
+  });
 }
 
 /** Find a congregation by id, code or name (any language), for agents and CSV files. */

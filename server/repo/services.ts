@@ -13,7 +13,7 @@ import { getSettings } from './settings.ts';
 import { listCongregations } from './congregations.ts';
 import { backgroundByName } from './backgrounds.ts';
 import { checkImageIds, imageIdsByName } from './images.ts';
-import { inWall, wallSql } from '../lib/walls.ts';
+import { checkRef, inWall, wallSql } from '../lib/walls.ts';
 import { churchToday } from '../lib/dates.ts';
 
 export const services = table<Service>({
@@ -27,8 +27,16 @@ export const services = table<Service>({
   bool: ['offering'],
   touch: true,
   revision: true,
-  guard: { own: 'services' },
+  // the group and the leader a change names must be ones the request may use (a meeting read as it is may well be led
+  // by someone of another congregation: only what a request sets is checked)
+  guard: { own: 'services', set: { group_id: 'groups', leader_id: 'people' } },
 });
+
+/** The same for a new service or meeting: what the request itself names, not what is copied from the last meeting. */
+function checkNamed(input: Partial<Service>) {
+  if (input.group_id) checkRef('groups', input.group_id);
+  if (input.leader_id) checkRef('people', input.leader_id);
+}
 
 export const items = table<ServiceItem>({
   name: 'service_items',
@@ -295,6 +303,7 @@ function blockIdsByName(): Map<string, number> {
 
 export function createService(input: Partial<Service> & { date: string }, templateId?: number | null) {
   input = inWall(input);
+  checkNamed(input);
   const settings = getSettings();
   const tpl = templateId ? templates.get(templateId) : undefined;
   // the congregation: as given, else the template's; its languages are the starting point
@@ -333,6 +342,7 @@ export function createService(input: Partial<Service> & { date: string }, templa
  */
 export function createMeeting(input: Partial<Service> & { date: string }) {
   input = inWall(input);
+  checkNamed(input);
   const settings = getSettings();
   const g = input.group_id
     ? get<{ id: number; name: string; congregation_id: number | null; pattern: string }>('SELECT id, name, congregation_id, pattern FROM groups WHERE id = ?', input.group_id)

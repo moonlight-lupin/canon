@@ -8,7 +8,7 @@ import { all } from '../db.ts';
 import { DateStr, Id, RO, WRITE, viewOptions, type ToolDef } from './common.ts';
 import { securityChecklist, listMemberViews } from '../repo/security.ts';
 import { listChanges } from '../repo/changelog.ts';
-import { backupDir, checkFolder, createBackup, lastBackupAt, listBackups, nextDue, prune } from '../repo/backups.ts';
+import { backupDir, checkFolder, createBackupAside, lastBackupAt, listBackups, nextDue, prune } from '../repo/backups.ts';
 import { backupKeyState } from '../lib/backup-crypto.ts';
 import { getSettings } from '../repo/settings.ts';
 import { listRoles } from '../lib/permissions.ts';
@@ -39,7 +39,7 @@ const LOG_OPTIONS = ['user_id', 'from', 'to', 'q', 'page', 'size'] as const;
 
 export const ADMIN_TOOLS: ToolDef[] = [
   {
-    name: 'canon_admin', module: 'admin', access: 'read', title: 'Administration', annotations: RO,
+    name: 'canon_admin', module: 'admin', access: 'read', title: 'Administration', annotations: RO, outside: 'in the change log: names, summaries and changes (claims, receipts, notes typed on phones)',
     description: 'For administrators, by view. overview (default; start here for "anything I should fix?"): the security checklist (each item ok / warn / todo / info with what to do), backups (last, age, automatic schedule, copies kept, folder problems, encryption), and how many accounts there are, with two-step sign-in and locked accounts. accounts: every account — username, name, role, the church member it belongs to, two-step sign-in, locked, created and last signed in; never passwords, sign-in secrets or recovery codes. change_log: who changed what and when (Settings → Change log), newest first; filters entity (e.g. services, service_items, people, songs, settings, users, access_roles), entity_id, user_id, via (web / mcp / system), from, to, q (words); each entry has the fields that changed, their old and new values only when members\' personal data is shared with AI assistants. record_views: every time someone opened a member\'s page, an AI assistant read a member, or the members list was exported (Settings → Security & privacy), newest first: when, who, which member, how; filters person_id, user_id, from, to, q; names only. settings: how Canon is set up — church name and languages, parts of Canon switched on, two-step sign-in rules, the public address, e-mail (sent by SMTP or AgentMail, configured and tested — never the password or API key), backups, how long logs and visitors\' details are kept, the visitor form, the lending library and what AI assistants may see. Accounts and settings are changed only in Canon. Example: {"view":"change_log","entity":"services","entity_id":12}.',
     input: {
       view: AdminView.optional(),
@@ -118,10 +118,10 @@ export const ADMIN_TOOLS: ToolDef[] = [
     name: 'canon_admin_backup_now', module: 'admin', access: 'write', title: 'Back up now', annotations: { ...WRITE, idempotentHint: false },
     description: 'For administrators: make a backup of the whole database now, in the backup folder (encrypted when backup encryption is on); older copies beyond the number kept are removed, as with automatic backups. Returns the new copy and the backup status. Ask the user first.',
     input: {},
-    handler: () => {
+    handler: async () => {
       const problem = checkFolder(backupDir());
       if (problem) throw new Error(`The backup folder has a problem: ${problem}`);
-      const b = createBackup();
+      const b = await createBackupAside();
       const removed = prune(getSettings().backup.keep);
       return { created: b.name, size_mb: Math.round(b.size / 1048576 * 10) / 10, removed, backups: backupStatus() };
     },

@@ -111,9 +111,10 @@ test('behind a proxy, only the church’s own proxy is believed about the visito
   assert.equal(trusts('127.0.0.1', 0), false, 'no proxy set up: nobody');
   updateSettings({ trust_proxy: true } as never);
   try {
-    for (const a of ['127.0.0.1', '::1', '::ffff:127.0.0.1', '172.18.0.3', '192.168.1.20', '10.0.0.5', 'fd12:3456::1']) assert.equal(trusts(a, 0), true, a);
-    // an address the visitor wrote into X-Forwarded-For themselves is where the trust stops
-    for (const a of ['203.0.113.7', '8.8.8.8', '2001:db8::1', '172.32.0.1']) assert.equal(trusts(a, 1), false, a);
+    for (const a of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) assert.equal(trusts(a, 0), true, a);
+    // an address the visitor wrote into X-Forwarded-For themselves is where the trust stops; nor is another computer on
+    // the church's network believed, unless an administrator lists it (0.22.0 audit; tests/front-door.test.ts)
+    for (const a of ['203.0.113.7', '8.8.8.8', '2001:db8::1', '172.32.0.1', '172.31.255.3', '10.255.254.253', 'fd12:3456::1']) assert.equal(trusts(a, 1), false, a);
   } finally {
     updateSettings({ trust_proxy: false } as never);
   }

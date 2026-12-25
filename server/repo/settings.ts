@@ -90,6 +90,8 @@ export interface Settings {
   };
   /** Canon sits behind a tunnel / reverse proxy: honour X-Forwarded-* headers */
   trust_proxy: boolean;
+  /** addresses of a proxy on another computer, whose X-Forwarded-* headers are believed (commas between) */
+  trusted_proxies: string;
   smtp: SmtpSettings;
   mcp: McpConfig;
 }
@@ -125,6 +127,7 @@ export const DEFAULT_SETTINGS: Settings = {
   member_fields_retired: [],
   security: { disk_encryption: false, require_admin_2fa: false, require_all_2fa: false },
   trust_proxy: false,
+  trusted_proxies: '',
   smtp: { provider: 'smtp', host: '', port: 587, secure: false, user: '', from_name: '', from_email: '', reply_to: '' },
   mcp: {
     enabled: false,

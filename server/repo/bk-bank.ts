@@ -52,7 +52,7 @@ export function parseBankDate(s: string, format: string): string | null {
 }
 
 /** An amount as written on a statement ("1,234.50", "(12.00)", "12.00 DR", "S$50") in minor units; null if none. */
-export function parseBankAmount(s: string | undefined): number | null {
+export function parseBankAmount(s: string | undefined, dotThousands = false): number | null {
   if (s == null) return null;
   let t = s.trim();
   if (!t) return null;
@@ -62,12 +62,23 @@ export function parseBankAmount(s: string | undefined): number | null {
   t = t.replace(/\b(CR|DR)\b/gi, '').replace(/[^\d.,-]/g, '');
   if (t.startsWith('-')) { sign = -sign; t = t.slice(1); }
   // a comma before the last one or two digits is the decimal comma ("1.234,50", "12,50"); dots between groups of three are
-  // thousands ("1.234.567" = 1234567); otherwise commas separate thousands ("1,234.50")
+  // thousands ("1.234.567" = 1234567); otherwise commas separate thousands ("1,234.50"). One dot before exactly three
+  // digits ("50.375", "1.234") may be either: not guessed at (0.22.0 audit: 50.375 came in as 50,375.00)
   if (/,\d{1,2}$/.test(t)) t = t.replace(/\./g, '').replace(/,(?=\d{1,2}$)/, '.').replace(/,/g, '');
-  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  else if (!dotThousands && /^[1-9]\d{0,2}\.\d{3}$/.test(t)) return null;
+  else if ((dotThousands ? /^\d{1,3}(\.\d{3})+$/ : /^\d{1,3}(\.\d{3}){2,}$/).test(t)) t = t.replace(/\./g, '');
   else t = t.replace(/,/g, '');
   if (!/^\d+(\.\d+)?$/.test(t)) return null;
   return sign * Math.round(Number(t) * 100) + 0;
+}
+
+/**
+ * Whether dots separate thousands in these amounts, by the others among them: "1.500.000" or "1.234,50" says so, unless
+ * one like "12.50" says otherwise. Then "750.000" in the same statement isn't unclear (e.g. rupiah, without decimals).
+ */
+export function dotsAreThousands(cells: (string | undefined)[]): boolean {
+  const ts = cells.map((c) => (c ?? '').replace(/[^\d.,]/g, ''));
+  return ts.some((t) => /^\d{1,3}(\.\d{3}){2,}$/.test(t) || /^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(t)) && !ts.some((t) => /\.\d{1,2}$/.test(t));
 }
 
 const norm = (h: string) => h.toLowerCase().replace(/[^a-z一-鿿]/g, '');
@@ -167,15 +178,24 @@ export function importStatement(input: { account_id: number; data: Buffer; layou
   if (ai < 0 && dbi < 0 && cri < 0) throw new BadRequest('Choose the amount column, or the money-out and money-in columns.');
   const lines: Omit<StatementLine, 'id' | 'statement_id' | 'status' | 'line_id' | 'journal_id'>[] = [];
   const skipped: string[] = [];
-  rows.slice(L.header_row + 1).forEach((r, i) => {
+  const body = rows.slice(L.header_row + 1);
+  const dots = dotsAreThousands(body.flatMap((r) => (ai >= 0 ? [r[ai]] : [r[cri], r[dbi]])));
+  const amountOf = (c: string | undefined) => parseBankAmount(c, dots);
+  body.forEach((r, i) => {
     const date = parseBankDate(r[ci] ?? '', L.date_format);
     if (!date) {
       if ((r[ci] ?? '').trim()) skipped.push(`row ${L.header_row + i + 2}: “${r[ci]}” is not a date`);
       return; // totals, footers
     }
+    // an amount that can't be read is said, never left out in silence
+    const unread = (ai >= 0 ? [r[ai]] : [r[cri], r[dbi]]).find((c) => c?.trim() && /\d/.test(c) && amountOf(c) === null);
+    if (unread !== undefined) {
+      skipped.push(`row ${L.header_row + i + 2}: “${unread.trim()}” is not a clear amount`);
+      return;
+    }
     let amount: number | null;
-    if (ai >= 0) amount = parseBankAmount(r[ai]);
-    else amount = (parseBankAmount(r[cri]) ?? 0) - Math.abs(parseBankAmount(r[dbi]) ?? 0);
+    if (ai >= 0) amount = amountOf(r[ai]);
+    else amount = (amountOf(r[cri]) ?? 0) - Math.abs(amountOf(r[dbi]) ?? 0);
     if (!amount) return;
     lines.push({ position: i, date, description: (r[di] ?? '').trim() || null, reference: ri >= 0 ? (r[ri] ?? '').trim() || null : null, amount });
   });

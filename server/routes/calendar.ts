@@ -1,12 +1,11 @@
 // REST routes for the church calendar and its events. Mounted inside /api after authentication.
-import express from 'express';
 import { z } from 'zod';
 import * as S from '../../shared/schemas.ts';
 import * as cal from '../repo/calendar.ts';
-import { h, id, str } from './helpers.ts';
+import { h, id, str, apiRouter } from './helpers.ts';
 import { inWall } from '../lib/walls.ts';
 
-export const calendarRoutes = express.Router();
+export const calendarRoutes = apiRouter();
 
 calendarRoutes.get('/calendar', h((req) => cal.calendarItems({
   from: str(req.query.from) ?? '', to: str(req.query.to) ?? '',

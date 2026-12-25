@@ -126,4 +126,17 @@ test('restoring a backup keeps this computer’s Drive connection; a withdrawn s
   assert.equal(st.connected, false);
   assert.equal(st.last?.ok, false);
   assert.match(st.last?.error ?? '', /Connect Google Drive again/);
+  // still a failure for the administrators' banner and e-mail, though the sign-in is gone; each later try counts
+  assert.equal(g.driveFailure()?.count, 1);
+  await g.syncToDrive({ name: path.basename(f), path: f }, () => undefined);
+  assert.equal(g.driveFailure()?.count, 2);
+  assert.match(g.driveFailure()!.error, /Connect Google Drive again/);
+  await g.disconnectDrive();
+  assert.equal(g.driveFailure(), null, 'disconnected on purpose: no failure');
+  // an administrator meets it first, looking at the list: recorded all the same
+  g.putDriveMeta(JSON.stringify({ client_id: 'c', client_secret: 's', keep: 3, refresh_token: 'ref-9', last: { at: '2031-01-01T00:00:00Z', ok: true } }));
+  await assert.rejects(g.listDriveBackups(), /Google ended/);
+  assert.equal(g.driveFailure()?.count, 1);
+  await g.syncToDrive({ name: path.basename(f), path: f }, () => undefined);
+  assert.equal(g.driveFailure()?.count, 2);
 });

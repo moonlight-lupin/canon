@@ -27,7 +27,7 @@ export interface DriveConfig {
   keep: number;
   /** the newest local backup sent, so one is not sent twice */
   uploaded?: string;
-  last?: { at: string; ok: boolean; file?: string; error?: string };
+  last?: { at: string; ok: boolean; file?: string; error?: string; since?: string; count?: number };
 }
 
 /** For tests: answer Google's requests without the internet. */
@@ -137,7 +137,7 @@ export async function pollDriveConnect(): Promise<{ state: 'pending' | 'connecte
   pending = null;
   if (!r.j.refresh_token) throw new DriveError('Google did not give Canon a lasting sign-in. Disconnect Canon in your Google account (myaccount.google.com → Security → Third-party connections), then connect again.');
   access = { token: String(r.j.access_token), until: Date.now() + (Number(r.j.expires_in ?? 3600) - 60) * 1000 };
-  const next: DriveConfig = { ...c, refresh_token: String(r.j.refresh_token), connected_at: new Date().toISOString(), folder_id: undefined, email: undefined };
+  const next: DriveConfig = { ...c, refresh_token: String(r.j.refresh_token), connected_at: new Date().toISOString(), folder_id: undefined, email: undefined, last: undefined };
   save(next);
   // who it is, and the folder, now (so problems show straight away)
   const email = await accountEmail().catch(() => null);
@@ -166,8 +166,12 @@ async function accessToken(): Promise<string> {
   if (!r.ok) {
     if (r.j.error === 'invalid_grant') {
       // the sign-in was withdrawn, expired (a Google app left "In testing" expires them after 7 days) or the password changed
-      save({ ...c, refresh_token: undefined });
-      throw new DriveError('Google ended Canon’s access (it was disconnected, expired, or the account’s password changed). Connect Google Drive again. If it keeps happening after about a week, set the app to “In production” in Google Cloud Console (see the guide).');
+      // recorded here, whoever met it first: an administrator looking at the list, or a backup being sent
+      const error = 'Google ended Canon’s access (it was disconnected, expired, or the account’s password changed). Connect Google Drive again. If it keeps happening after about a week, set the app to “In production” in Google Cloud Console (see the guide).';
+      const was = driveFailure();
+      const at = new Date().toISOString();
+      save({ ...c, refresh_token: undefined, last: { at, ok: false, error, since: was?.since ?? at, count: (was?.count ?? 0) + 1 } });
+      throw new DriveError(error);
     }
     throw new DriveError(googleProblem(r.j, 'Google did not renew Canon’s access'));
   }
@@ -234,18 +238,19 @@ export async function uploadToDrive(file: string): Promise<DriveFile> {
   if (!file.endsWith('.db.enc')) throw new DriveError('Canon only sends encrypted backups to Google Drive. Set a backup password in Settings → Backups first.');
   const folder = await ensureFolder();
   const name = path.basename(file);
-  const data = fs.readFileSync(file);
+  // read from the disk as it is sent, not whole into memory
+  const data = await fs.openAsBlob(file);
   const start = await api(`${UPLOAD}/files?uploadType=resumable&fields=id,name,size,createdTime`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'application/octet-stream', 'X-Upload-Content-Length': String(data.length) },
+    headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'application/octet-stream', 'X-Upload-Content-Length': String(data.size) },
     body: JSON.stringify({ name, parents: [folder], description: 'Canon backup, encrypted with the church’s backup password' }),
   });
   const where = start.headers.get('location');
   if (!start.ok || !where) throw new DriveError(googleProblem(await start.json().catch(() => ({})), 'Google Drive did not accept the upload'));
-  const put = await api(where, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(data.length) }, body: new Uint8Array(data) });
+  const put = await api(where, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(data.size) }, body: data });
   const j = (await put.json().catch(() => ({}))) as { id?: string; name?: string; size?: string; createdTime?: string };
   if (!put.ok || !j.id) throw new DriveError(googleProblem(j, 'The upload to Google Drive did not finish'));
-  return { id: j.id, name: j.name ?? name, size: Number(j.size ?? data.length), created: j.createdTime ?? new Date().toISOString() };
+  return { id: j.id, name: j.name ?? name, size: Number(j.size ?? data.size), created: j.createdTime ?? new Date().toISOString() };
 }
 
 /** Keep the newest `keep` backups in Drive; delete older ones (only Canon's own files). */
@@ -268,13 +273,30 @@ export async function downloadFromDrive(id: string): Promise<{ name: string; dat
 }
 
 /**
+ * Sending to Google Drive is failing (since when, how many times in a row, why), or null. Also once Google has ended
+ * Canon's access, which takes the sign-in away: Disconnect and a new connection clear it (review of the 0.22.0 fixes).
+ */
+export function driveFailure(): { at: string; since: string; count: number; error: string } | null {
+  const c = driveConfig();
+  if (!c?.last || c.last.ok) return null;
+  return { at: c.last.at, since: c.last.since ?? c.last.at, count: c.last.count ?? 1, error: c.last.error ?? '' };
+}
+
+/**
  * After a backup (Settings → Backups, the schedule, or `npm run backup` noticed later): send the newest local
  * encrypted backup if it hasn't been, then keep the newest N in Drive. Never throws: the result is recorded for
  * Settings → Backups and the log.
  */
 export async function syncToDrive(newest: { name: string; path: string } | null, log: (s: string) => void = console.log): Promise<void> {
   const c = driveConfig();
-  if (config.testCopy || !c?.refresh_token || !newest || c.uploaded === newest.name) return;
+  if (config.testCopy || !c || !newest || c.uploaded === newest.name) return;
+  if (!c.refresh_token) {
+    // access ended by Google: nothing to send with until it is connected again, but each try still counts as failed
+    const was = driveFailure();
+    if (was) save({ ...c, last: { ...c.last!, at: new Date().toISOString(), since: was.since, count: was.count + 1 } });
+    return;
+  }
+  const was = driveFailure();
   try {
     const f = await uploadToDrive(newest.path);
     const removed = await pruneDrive(c.keep);
@@ -282,7 +304,8 @@ export async function syncToDrive(newest: { name: string; path: string } | null,
     log(`backup: sent ${f.name} to Google Drive${removed ? `, removed ${removed} old there` : ''}`);
   } catch (e) {
     const msg = (e as Error).message;
-    save({ ...driveConfig()!, last: { at: new Date().toISOString(), ok: false, file: newest.name, error: msg } });
+    const at = new Date().toISOString();
+    save({ ...driveConfig()!, last: { at, ok: false, file: newest.name, error: msg, since: was?.since ?? at, count: (was?.count ?? 0) + 1 } });
     log(`backup: could not send ${newest.name} to Google Drive — ${msg}`);
   }
 }

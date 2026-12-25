@@ -39,13 +39,17 @@ export function startLogFile(dir: string, version = '') {
   };
   process.on('uncaughtException', crash('an unexpected error'));
   process.on('unhandledRejection', crash('an unhandled promise rejection'));
-  // keep the last KEEP_DAYS days
-  try {
-    const cutoff = Date.now() - KEEP_DAYS * 86400_000;
-    for (const f of fs.readdirSync(dir)) {
-      const m = f.match(/^canon-(\d{4}-\d{2}-\d{2})\.log$/);
-      if (m && Date.parse(`${m[1]}T00:00:00`) < cutoff) fs.rmSync(path.join(dir, f), { force: true });
-    }
-  } catch { /* ignore */ }
+  // keep the last KEEP_DAYS days, looked at every day (Canon may run for months)
+  const tidy = () => {
+    try {
+      const cutoff = Date.now() - KEEP_DAYS * 86400_000;
+      for (const f of fs.readdirSync(dir)) {
+        const m = f.match(/^canon-(\d{4}-\d{2}-\d{2})\.log$/);
+        if (m && Date.parse(`${m[1]}T00:00:00`) < cutoff) fs.rmSync(path.join(dir, f), { force: true });
+      }
+    } catch { /* ignore */ }
+  };
+  tidy();
+  setInterval(tidy, 86400_000).unref();
   console.log(`Canon ${version} starting (log: ${dir})`.replace('  ', ' '));
 }

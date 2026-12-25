@@ -112,8 +112,9 @@ claude.ai needs a public **https** address. The compose file includes an optiona
    docker compose --profile tunnel up -d
    ```
 4. In Canon, go to **Settings → Church → Public address**. Enter `https://canon.your-church.org`, then press **Check** and **Save**.
+5. To have everyone use the https address, also in the office, put `CANON_HTTP_BIND=127.0.0.1` in `.env` and run `docker compose --profile tunnel up -d` again: port 3000 then answers only on the server itself, and the tunnel still reaches Canon.
 
-Other reverse proxies (Caddy, Nginx, Traefik) also work. Point them at port 3000 and enter the public address in Settings in the same way.
+Other reverse proxies (Caddy, Nginx, Traefik) also work. Point them at port 3000 and enter the public address in Settings in the same way. One on another computer, or on this computer but outside Docker, also needs its IP address entered there (see [ADMINISTRATION.md](ADMINISTRATION.md#a-tunnel-or-proxy-in-front-of-canon)).
 
 ## Encryption keys
 
@@ -143,3 +144,4 @@ docker compose restart canon
 - Volumes: `/app/data` for the database, Bible source files and uploaded images, and `/app/backups`.
 - A health check that calls `/api/me` every 30 seconds.
 - Optional environment variables: `CANON_PORT`, `CANON_DB`, `CANON_PUBLIC_URL` and `CANON_TRUST_PROXY`. You normally don't need any of them, because the public address is set in the UI.
+- In `.env` beside the compose file: `CANON_HTTP_PORT` (3000), `CANON_HTTP_BIND` (0.0.0.0: every network of the server) and `CANON_MEM_LIMIT` (2g: the most memory Canon may take; raise it, e.g. `4g`, to restore a very large backup).

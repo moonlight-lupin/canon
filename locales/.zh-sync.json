@@ -872,6 +872,10 @@
       "AI 助手可以和你一起处理：使用 check_library 工作步骤。",
       "AI 助手可以和你一起處理：使用 check_library 工作步驟。"
     ],
+    "An AI assistant drafted this claim for {name}. They don’t see it until someone who keeps the books has checked it.": [
+      "AI 助手为 {name} 起草了这份报销。要等管理账簿的人核对之后，对方才会看到。",
+      "AI 助手為 {name} 起草了這份報銷。要等管理賬簿的人核對之後，對方才會看到。"
+    ],
     "An Excel file with the right columns and a few example rows": [
       "含正确栏位和几行范例的 Excel 文件",
       "含正確欄位和幾行範例的 Excel 文件"
@@ -1216,6 +1220,10 @@
       "自动备份",
       "自動備份"
     ],
+    "Automatic backups have been failing since {when}.": [
+      "自动备份从 {when} 起一直失败。",
+      "自動備份從 {when} 起一直失敗。"
+    ],
     "Automatic from": [
       "自动转换自",
       "自動轉換自"
@@ -1327,6 +1335,10 @@
     "Backups contain members’ personal data. Store downloaded copies securely (PDPA).": [
       "备份内含会友的个人资料。下载的副本请安全保存（个人资料保护法）。",
       "備份內含會友的個人資料。下載的副本請安全保存（個人資料保護法）。"
+    ],
+    "Backups have not reached Google Drive since {when}.": [
+      "从 {when} 起，备份一直未能送达 Google Drive。",
+      "從 {when} 起，備份一直未能送達 Google Drive。"
     ],
     "Backups in Drive": [
       "云端硬盘中的备份",
@@ -1724,6 +1736,10 @@
       "Canon",
       "Canon"
     ],
+    "Canon believes a tunnel or proxy on this computer, or next to it in Docker, about where visitors come from. For one on another computer, enter that computer’s IP address (commas between several). It must write the visitor’s address into X-Forwarded-For itself, not pass on what the visitor sent.": [
+      "对于访客来自哪里，Canon 只相信本机上（或 Docker 中与它同一网络）的隧道或代理。如果它运行在另一台电脑上，请输入那台电脑的 IP 地址（多个用逗号分隔）。它必须自行把访客的地址写入 X-Forwarded-For，而不是转发访客送来的内容。",
+      "對於訪客來自哪裡，Canon 只相信本機上（或 Docker 中與它同一網絡）的隧道或代理。如果它運行在另一臺電腦上，請輸入那臺電腦的 IP 地址（多個用逗號分隔）。它必須自行把訪客的地址寫入 X-Forwarded-For，而不是轉發訪客送來的內容。"
+    ],
     "Canon can be connected to Claude (claude.ai) as a custom connector so an AI assistant can help plan services and rotas. You decide exactly which parts of the church’s data it may see or change. Each agent acts as the user who approved it: viewers only ever get read access.": [
       "Canon 可作为自定义连接器接入 Claude（claude.ai），让 AI 助手协助安排聚会和事奉表。由你决定 AI 能查看或修改教会的哪些资料。每个 AI 代理以批准它的用户身份运作：只读用户只会获得只读权限。",
       "Canon 可作為自定義連接器接入 Claude（claude.ai），讓 AI 助手協助安排聚會和事奉表。由你決定 AI 能查看或修改教會的哪些資料。每個 AI 代理以批准它的用戶身份運作：只讀用戶只會獲得只讀權限。"
@@ -1740,9 +1756,9 @@
       "Canon 会在这台电脑上加密教会的资料。密钥会通过这台电脑的 Windows 帐户自动打开；若这台电脑或该帐户遗失，恢复密钥就是重新打开资料的方法，也能在任何电脑上还原教会的备份。Canon 只会显示它一次。",
       "Canon 會在這臺電腦上加密教會的資料。密鑰會通過這臺電腦的 Windows 帳戶自動打開；若這臺電腦或該帳戶遺失，恢復密鑰就是重新打開資料的方法，也能在任何電腦上還原教會的備份。Canon 只會顯示它一次。"
     ],
-    "Canon first saves a copy of the current data, so you can undo this by restoring that copy. Changes made since the backup are lost. You may need to sign in again.": [
-      "Canon 会先保存一份目前资料的副本，之后可以还原那份副本来撤销。备份之后所做的修改会丢失。你可能需要重新登入。",
-      "Canon 會先保存一份目前資料的副本，之後可以還原那份副本來撤銷。備份之後所做的修改會丟失。你可能需要重新登入。"
+    "Canon first saves a copy of the current data, so you can undo this by restoring that copy. Changes made since the backup are lost. Everyone else is signed out, you may need to sign in again, and AI assistants have to be connected again.": [
+      "Canon 会先保存一份目前资料的副本，之后可以还原那份副本来撤销。备份之后所做的修改会丢失。其他人都会被登出，你可能需要重新登入，AI 助手也需要重新连接。",
+      "Canon 會先保存一份目前資料的副本，之後可以還原那份副本來撤銷。備份之後所做的修改會丟失。其他人都會被登出，你可能需要重新登入，AI 助手也需要重新連接。"
     ],
     "Canon guessed the layout: check each column below. It is remembered for next time.": [
       "Canon 猜测了格式：请检查下面每一栏。下次会记住。",
@@ -1992,6 +2008,10 @@
       "检查于 {when}。",
       "檢查於 {when}。"
     ],
+    "Checked: show it to them": [
+      "已核对：让对方看到",
+      "已核對：讓對方看到"
+    ],
     "Checking asks GitHub for the latest release; nothing about the church is sent.": [
       "检查时只向 GitHub 查询最新版本，不会传送任何教会资料。",
       "檢查時只向 GitHub 查詢最新版本，不會傳送任何教會資料。"
@@ -2167,6 +2187,10 @@
     "Claims above this amount need two different approvers. Empty = one is always enough.": [
       "超过这个金额的报销需要两位不同的审批人批准。留空 = 一位就够了。",
       "超過這個金額的報銷需要兩位不同的審批人批准。留空 = 一位就夠了。"
+    ],
+    "Claims drafted by AI, to check: {n}": [
+      "AI 起草、待核对的报销：{n}",
+      "AI 起草、待核對的報銷：{n}"
     ],
     "Claims to pay: {n}": [
       "待付款的报销：{n}",
@@ -3116,6 +3140,10 @@
       "草稿；过账前需要：",
       "草稿；過賬前需要："
     ],
+    "Drafted by AI, to check: {n}": [
+      "AI 起草，待核对：{n}",
+      "AI 起草，待核對：{n}"
+    ],
     "Drafted by an AI assistant: check every line before posting.": [
       "由 AI 助手起草：过账前请逐行检查。",
       "由 AI 助手起草：過賬前請逐行檢查。"
@@ -3356,6 +3384,10 @@
       "已加密。",
       "已加密。"
     ],
+    "Encrypting the plain copies Canon holds; {n} left. You can go on working.": [
+      "正在加密 Canon 保存的未加密副本，还剩 {n} 份。你可以继续工作。",
+      "正在加密 Canon 保存的未加密副本，還剩 {n} 份。你可以繼續工作。"
+    ],
     "Encrypting…": [
       "正在加密……",
       "正在加密……"
@@ -3432,9 +3464,9 @@
       "删除这位会友的个人资料（PDPA）",
       "刪除這位會友的個人資料（PDPA）"
     ],
-    "Erase this member’s personal data? Their name, contact details, dates, notes and church fields are cleared for good; qualifications, team places, time away, staff records and future duties are removed, and the change log forgets them. Past rotas and group histories keep an anonymous “(erased)” so counts stay right. Names typed on services and offering records (preacher, counters, signatures) are kept as church records. Export their personal data first if they asked for it.": [
-      "删除这位会友的个人资料？姓名、联系方式、日期、备注和教会栏位会永久清除；资格、团队名额、不在期间、同工记录和日后的事奉会被移除，修改记录也不再保留其资料。过去的轮值表和小组记录保留匿名的“(erased)”，统计仍然准确。聚会和奉献记录上打字写下的姓名（讲员、点算人、签名）作为教会记录保留。若本人要求取得资料，请先导出。",
-      "刪除這位會友的個人資料？姓名、聯繫方式、日期、備註和教會欄位會永久清除；資格、團隊名額、不在期間、同工記錄和日後的事奉會被移除，修改記錄也不再保留其資料。過去的輪值表和小組記錄保留匿名的“(erased)”，統計仍然準確。聚會和奉獻記錄上打字寫下的姓名（講員、點算人、簽名）作為教會記錄保留。若本人要求取得資料，請先導出。"
+    "Erase this member’s personal data? Their name, contact details, dates, notes and church fields are cleared for good; qualifications, team places, time away, staff records and future duties are removed, and the change log forgets them. Past rotas and group histories keep an anonymous “(erased)” so counts stay right. Names typed on services and offering records (preacher, counters, signatures) are kept as church records. Expense claims they submitted stay for the auditors, with their receipts and a masked name (Alan Tan: AXXX TXX), but without the drawn signature and where they were repaid; posted journals can’t be changed and keep the full name. Export their personal data first if they asked for it.": [
+      "删除这位会友的个人资料？姓名、联系方式、日期、备注和教会栏位会永久清除；资格、团队名额、不在期间、同工记录和日后的事奉会被移除，修改记录也不再保留其资料。过去的轮值表和小组记录保留匿名的“(erased)”，统计仍然准确。聚会和奉献记录上打字写下的姓名（讲员、点算人、签名）作为教会记录保留。其提交过的报销申请会为审计保留，连同收据，姓名只保留首字母（Alan Tan：AXXX TXX），并去除手写签名和收款方式；已过账的分录不能更改，会保留全名。若本人要求取得资料，请先导出。",
+      "刪除這位會友的個人資料？姓名、聯繫方式、日期、備註和教會欄位會永久清除；資格、團隊名額、不在期間、同工記錄和日後的事奉會被移除，修改記錄也不再保留其資料。過去的輪值表和小組記錄保留匿名的“(erased)”，統計仍然準確。聚會和奉獻記錄上打字寫下的姓名（講員、點算人、簽名）作為教會記錄保留。其提交過的報銷申請會為審計保留，連同收據，姓名只保留首字母（Alan Tan：AXXX TXX），並去除手寫簽名和收款方式；已過賬的分錄不能更改，會保留全名。若本人要求取得資料，請先導出。"
     ],
     "Erase visitors’ contact details after": [
       "新朋友联络资料保留多久后删除",
@@ -3567,6 +3599,10 @@
     "Expense claims": [
       "报销申请",
       "報銷申請"
+    ],
+    "Expense claims kept for the auditors, with a masked name: {n}.": [
+      "为审计保留的报销申请（姓名已遮盖）：{n} 份。",
+      "為審計保留的報銷申請（姓名已遮蓋）：{n} 份。"
     ],
     "Expenses": [
       "支出",
@@ -4315,6 +4351,10 @@
     "ID": [
       "编号",
       "編號"
+    ],
+    "IP address of the proxy": [
+      "代理的 IP 地址",
+      "代理的 IP 地址"
     ],
     "ISBN": [
       "ISBN",
@@ -6604,6 +6644,10 @@
       "打开",
       "打開"
     ],
+    "Open Backups": [
+      "打开备份设置",
+      "打開備份設置"
+    ],
     "Open Volunteers": [
       "打开事奉页面",
       "打開事奉頁面"
@@ -8004,6 +8048,14 @@
       "第 {n} 行",
       "第 {n} 行"
     ],
+    "Row {n}: “{value}” is not a clear amount": [
+      "第 {n} 行：“{value}”不是明确的金额",
+      "第 {n} 行：“{value}”不是明確的金額"
+    ],
+    "Row {n}: “{value}” is not a date": [
+      "第 {n} 行：“{value}”不是日期",
+      "第 {n} 行：“{value}”不是日期"
+    ],
     "Rules": [
       "规则",
       "規則"
@@ -9076,6 +9128,10 @@
       "不再强制要求",
       "不再強制要求"
     ],
+    "Stop using Google Drive": [
+      "停止使用 Google Drive",
+      "停止使用 Google Drive"
+    ],
     "Storage": [
       "储存空间",
       "儲存空間"
@@ -9408,6 +9464,10 @@
       "教会的礼堂、房间和其他地方。可在聚会、聚会活动或日历活动中选择场地：同一场地在同一时间被预订时，两边都会显示提醒；报表 → 场地会列出重复预订和未来几周的预订。",
       "教會的禮堂、房間和其他地方。可在聚會、聚會活動或日曆活動中選擇場地：同一場地在同一時間被預訂時，兩邊都會顯示提醒；報表 → 場地會列出重複預訂和未來幾週的預訂。"
     ],
+    "The claimant’s personal data was erased on {date} (PDPA): their name is masked, and their signature and where to repay are removed. Amounts, receipts, approvals and payment are as they were; the posted journals carry the name.": [
+      "申请人的个人资料已于 {date} 删除（PDPA）：姓名已遮盖，签名和收款方式已去除。金额、收据、批准和付款保持原样；已过账的分录仍有其姓名。",
+      "申請人的個人資料已於 {date} 刪除（PDPA）：姓名已遮蓋，簽名和收款方式已去除。金額、收據、批准和付款保持原樣；已過賬的分錄仍有其姓名。"
+    ],
     "The code expired. Press Connect for a new one.": [
       "验证码已过期。请按“连接”取得新的验证码。",
       "驗證碼已過期。請按“連接”取得新的驗證碼。"
@@ -9436,9 +9496,9 @@
       "资料已加密：恢复密钥",
       "資料已加密：恢復密鑰"
     ],
-    "The database is encrypted. Plain copies encrypted or removed: {n}.": [
-      "数据库已加密。已加密或删除的未加密副本：{n} 份。",
-      "數據庫已加密。已加密或刪除的未加密副本：{n} 份。"
+    "The database is encrypted.": [
+      "数据库已加密。",
+      "數據庫已加密。"
     ],
     "The database, the copies kept before upgrades and the archived years are encrypted on this computer. Backups are encrypted with a key of their own.": [
       "数据库、升级前保留的副本以及归档的年份，都已在这台电脑上加密。备份使用自己的密钥加密。",
@@ -9516,6 +9576,10 @@
       "文字的最大字号；较长的内容仍会缩小以放得下。",
       "文字的最大字號；較長的內容仍會縮小以放得下。"
     ],
+    "The last backup was made on {when}.": [
+      "最近一次备份：{when}。",
+      "最近一次備份：{when}。"
+    ],
     "The last check didn’t reach GitHub: {error}": [
       "上次检查未能连上 GitHub：{error}",
       "上次檢查未能連上 GitHub：{error}"
@@ -9583,6 +9647,10 @@
     "The picture must be 5 MB or smaller": [
       "图片不能超过 5 MB",
       "圖片不能超過 5 MB"
+    ],
+    "The plain copies Canon held are encrypted or removed.": [
+      "Canon 保存的未加密副本已加密或删除。",
+      "Canon 保存的未加密副本已加密或刪除。"
     ],
     "The public address doesn’t reach this Canon. Check the address, the tunnel or the reverse proxy.": [
       "公开网址连不到这个 Canon。请检查网址、隧道或反向代理。",
@@ -9680,6 +9748,10 @@
       "以简谱记下的曲调，用 jpFun 的写法输入，每节和每种语言在下面各写一行歌词：第 1 节写 L(1):，第 2 节写 L(2):……，各节通用的写 L:。休止符（0）和延长拍（-）都和音符一样各占一个字：没有歌词的写 {}。Canon 会边输入边画出简谱；投影片会在每节歌词上方显示该节的旋律，次序单则印在诗歌标题下方（两者都可在模板中关闭）。随诗歌一起保存。不出现在分享页面；只有在管理员允许时（设置 → AI / MCP），AI 助手才能使用。",
       "以簡譜記下的曲調，用 jpFun 的寫法輸入，每節和每種語言在下面各寫一行歌詞：第 1 節寫 L(1):，第 2 節寫 L(2):……，各節通用的寫 L:。休止符（0）和延長拍（-）都和音符一樣各佔一個字：沒有歌詞的寫 {}。Canon 會邊輸入邊畫出簡譜；投影片會在每節歌詞上方顯示該節的旋律，次序單則印在詩歌標題下方（兩者都可在模板中關閉）。隨詩歌一起保存。不出現在分享頁面；只有在管理員允許時（設置 → AI / MCP），AI 助手才能使用。"
     ],
+    "The tunnel or proxy runs on another computer": [
+      "隧道或代理运行在另一台电脑上",
+      "隧道或代理運行在另一臺電腦上"
+    ],
     "The two passwords differ.": [
       "两次输入的密码不同。",
       "兩次輸入的密碼不同。"
@@ -9736,9 +9808,9 @@
       "两行音符之间有其他内容。跨多行的旋律请放在 N: { … } 里面。",
       "兩行音符之間有其他內容。跨多行的旋律請放在 N: { … } 裡面。"
     ],
-    "These copies could not be encrypted: delete them yourself, or try again.": [
-      "这些副本无法加密：请自行删除，或再试一次。",
-      "這些副本無法加密：請自行刪除，或再試一次。"
+    "These copies could not be encrypted. Try again in Settings → Security & privacy, or delete them yourself.": [
+      "以下副本无法加密。请在“设置 → 安全与隐私”中重试，或自行删除。",
+      "以下副本無法加密。請在“設置 → 安全與隱私”中重試，或自行刪除。"
     ],
     "These ministries only": [
       "只限这些事工",
@@ -10015,6 +10087,10 @@
     "To change a built-in template, make a copy and edit the copy.": [
       "要修改自带模板，请先复制一份，再修改副本。",
       "要修改自帶模板，請先複製一份，再修改副本。"
+    ],
+    "To check": [
+      "待核对",
+      "待核對"
     ],
     "To check in": [
       "待登记归还",
@@ -11860,9 +11936,9 @@
       "已发送 {n} 封提醒。",
       "已發送 {n} 封提醒。"
     ],
-    "{n} row(s) without a date or amount were skipped.": [
-      "跳过了 {n} 行没有日期或金额的记录。",
-      "跳過了 {n} 行沒有日期或金額的記錄。"
+    "{n} row(s) were left out:": [
+      "有 {n} 行没有导入：",
+      "有 {n} 行沒有導入："
     ],
     "{n} sections": [
       "{n} 个部分",
@@ -12148,9 +12224,25 @@
       "操作者：{by}",
       "操作者：{by}"
     ],
+    "Canon could not make its automatic backup, twice in a row: {error}": [
+      "Canon 连续两次未能完成自动备份：{error}",
+      "Canon 連續兩次未能完成自動備份：{error}"
+    ],
+    "Canon could not send its backup to Google Drive, twice in a row: {error}": [
+      "Canon 连续两次未能把备份送到 Google Drive：{error}",
+      "Canon 連續兩次未能把備份送到 Google Drive：{error}"
+    ],
     "Canon test e-mail": [
       "Canon 测试邮件",
       "Canon 測試郵件"
+    ],
+    "Canon’s automatic backups are failing": [
+      "Canon 的自动备份失败",
+      "Canon 的自動備份失敗"
+    ],
+    "Canon’s backups are not reaching Google Drive": [
+      "Canon 的备份未能送达 Google Drive",
+      "Canon 的備份未能送達 Google Drive"
     ],
     "Change log": [
       "修改记录",
@@ -12468,6 +12560,10 @@
       "未知的应用（client_id）。",
       "未知的應用（client_id）。"
     ],
+    "Until this is put right, new work in Canon is not backed up as it should be. Open Settings → Backups: it shows where backups go, and you can try again there.": [
+      "在问题解决之前，Canon 中的新内容没有得到应有的备份。请打开“设置 → 备份”：那里显示备份保存的位置，也可以重试。",
+      "在問題解決之前，Canon 中的新內容沒有得到應有的備份。請打開“設置 → 備份”：那裡顯示備份保存的位置，也可以重試。"
+    ],
     "View Canon data in the modules listed below": [
       "查看以下所列模块中的资料",
       "查看以下所列模塊中的資料"
@@ -12594,7 +12690,7 @@
     ]
   },
   "guide": [
-    "3dab1e559ad650a3",
-    "686375c302f8242a"
+    "4e94cfb8e065cb64",
+    "dacda531259e0525"
   ]
 }

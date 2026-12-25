@@ -142,6 +142,12 @@ export function DriveCard({ encrypted, onCopied }: { encrypted: boolean; onCopie
         </div>
       )}
 
+      {s.configured && !s.connected && !editing && s.last && !s.last.ok && (
+        <div className="callout small warn">
+          {t('The last upload failed ({when}): {error}').replace('{when}', when(s.last.at)).replace('{error}', s.last.error ?? '')}{' '}
+          <button className="btn ghost sm" onClick={disconnect} disabled={busy}>{t('Stop using Google Drive')}</button>
+        </div>
+      )}
       {s.connected && !editing && (
         <div className="stack">
           <div className="small">

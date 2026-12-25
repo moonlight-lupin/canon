@@ -122,11 +122,19 @@ const copyInto = (from, to) => {
   fs.copyFileSync(from, to);
 };
 
+/** A copy that is whole or not there: rollback() must never bring back half a file. */
+const keepCopy = (from, to) => {
+  copyInto(from, `${to}.canon-new`);
+  fs.renameSync(`${to}.canon-new`, to);
+};
+
 /**
  * Write a release's files over the folder. What is replaced or removed is kept in .canon-update/previous/ first, and
  * what is new is listed, so that rollback() can put the folder back as it was. Returns that record (for pending.json).
+ * `begin` gets the list of new files before the first one is written (0.22.0): noted in pending.json, a power cut half
+ * way leaves the launcher what it needs to put the folder back.
  */
-export function applyFiles(root, files) {
+export function applyFiles(root, files, begin) {
   const prev = previousDir(root);
   fs.rmSync(prev, { recursive: true, force: true });
   fs.mkdirSync(prev, { recursive: true });
@@ -139,7 +147,8 @@ export function applyFiles(root, files) {
   })();
   if (before) fs.writeFileSync(path.join(stateDir(root), 'files.before.json'), JSON.stringify(before));
   else fs.rmSync(path.join(stateDir(root), 'files.before.json'), { force: true });
-  const record = { added: [], removed: [] };
+  const record = { added: files.map((f) => f.name).filter((n) => !KEEP.test(n) && !fs.existsSync(path.join(root, ...n.split('/')))), removed: [] };
+  begin?.(record);
   const names = [];
   try {
     for (const f of files) {
@@ -150,8 +159,8 @@ export function applyFiles(root, files) {
       const target = path.join(root, ...f.name.split('/'));
       if (fs.existsSync(target)) {
         if (fs.readFileSync(target).equals(f.data)) continue; // unchanged
-        copyInto(target, path.join(prev, ...f.name.split('/')));
-      } else record.added.push(f.name);
+        keepCopy(target, path.join(prev, ...f.name.split('/')));
+      }
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.writeFileSync(`${target}.canon-new`, f.data);
       fs.renameSync(`${target}.canon-new`, target);
@@ -164,7 +173,7 @@ export function applyFiles(root, files) {
       if (now.has(name) || KEEP.test(name)) continue;
       const target = path.join(root, ...name.split('/'));
       if (!fs.existsSync(target)) continue;
-      copyInto(target, path.join(prev, ...name.split('/')));
+      keepCopy(target, path.join(prev, ...name.split('/')));
       fs.rmSync(target, { force: true });
       record.removed.push(name);
     }
@@ -182,7 +191,7 @@ function rollbackFiles(root, record) {
   const walk = (dir) => (fs.existsSync(dir)
     ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]))
     : []);
-  for (const f of walk(prev)) copyInto(f, path.join(root, path.relative(prev, f)));
+  for (const f of walk(prev).filter((x) => !x.endsWith('.canon-new'))) copyInto(f, path.join(root, path.relative(prev, f)));
   const before = path.join(stateDir(root), 'files.before.json');
   if (fs.existsSync(before)) fs.copyFileSync(before, manifestFile(root));
   else fs.rmSync(manifestFile(root), { force: true });
@@ -208,7 +217,7 @@ export function gitProblem(root) {
 }
 
 /** Fetch the release's tag and move this copy to it (fast-forward only). Returns what rollback() needs. */
-export function applyGit(root, tag, url) {
+export function applyGit(root, tag, url, begin) {
   const problem = gitProblem(root);
   if (problem) throw new Error(problem);
   const previous = git(root, 'rev-parse', 'HEAD');
@@ -225,6 +234,7 @@ export function applyGit(root, tag, url) {
     } catch {
       throw new Error(`This copy of Canon has commits of its own that ${tag} doesn't have: update it with git yourself.`);
     }
+    begin?.({ previous, branch });
     if (branch) git(root, 'merge', '--quiet', '--ff-only', `${tag}^{commit}`);
     else git(root, 'checkout', '--quiet', '--detach', `${tag}^{commit}`);
   } catch (e) {
@@ -233,7 +243,18 @@ export function applyGit(root, tag, url) {
   return { previous, branch };
 }
 
-function rollbackGit(root, g) {
+function rollbackGit(root, g, half) {
+  if (half) {
+    // cut off part-way: git's lock is left over, and files that are neither version would stop a careful reset. The
+    // copy had no changes of its own before the update (gitProblem); whatever someone changed since goes into git's stash.
+    fs.rmSync(path.resolve(root, git(root, 'rev-parse', '--git-path', 'index.lock')), { force: true });
+    try {
+      git(root, '-c', 'user.name=Canon', '-c', 'user.email=canon@localhost', 'stash', 'push', '--quiet', '-m', 'Canon: the files as they were when an update was cut off');
+    } catch { /* git can't read what is there: only the reset helps */ }
+    if (g.branch) git(root, 'reset', '--quiet', '--hard', g.previous);
+    else git(root, 'checkout', '--quiet', '--force', '--detach', g.previous);
+    return;
+  }
   if (g.branch) git(root, 'reset', '--quiet', '--keep', g.previous);
   else git(root, 'checkout', '--quiet', '--detach', g.previous);
 }
@@ -241,7 +262,7 @@ function rollbackGit(root, g) {
 /** Put the program files back as they were before the pending update (the launcher, when preparing it failed). */
 export function rollback(root, pending = readPending(root)) {
   if (!pending) return false;
-  if (pending.git) rollbackGit(root, pending.git);
+  if (pending.git) rollbackGit(root, pending.git, pending.status === 'writing');
   if (pending.files) rollbackFiles(root, pending.files);
   return true;
 }

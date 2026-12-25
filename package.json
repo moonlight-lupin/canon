@@ -37,6 +37,7 @@
     "i18n:new": "node --disable-warning=ExperimentalWarning scripts/i18n.ts new",
     "prebuild": "npm run i18n",
     "unlock": "node --disable-warning=ExperimentalWarning scripts/unlock.ts",
+    "reset-admin": "node --disable-warning=ExperimentalWarning scripts/reset-admin.ts",
     "restore-backup": "node --disable-warning=ExperimentalWarning scripts/restore-backup.ts"
   },
   "dependencies": {

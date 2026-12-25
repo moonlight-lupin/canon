@@ -347,6 +347,39 @@ test('0.19.4: an account limited to one congregation sees that congregation’s 
   assert.throws(() => mcp(() => tool('canon_draft_claim').handler({ id: forSam.id, lines: [{ date: '2030-09-01', description: 'X', amount_cents: 100 }] }, ctx)), /someone else/);
 });
 
+test('0.22.0: a claim an AI assistant drafts for another member waits for the office; an approver is one of the account’s own members', async () => {
+  const { CLAIMS_TOOLS } = await import('../server/mcp-tools/claims.ts');
+  const draft = CLAIMS_TOOLS.find((x) => x.name === 'canon_draft_claim')!;
+  const user = get<Json>("SELECT * FROM users WHERE username = 'treasurer'")!;
+  const ctx = { auth: { user, clientId: 'test', scopes: new Set(['canon:write']), grantId: 'g' }, pii: false } as never;
+  const mcp = <T,>(fn: () => T) => asActor({ user_id: user.id, user_name: 'Test treasurer', via: 'mcp' }, fn);
+  const lines = [{ date: '2030-09-02', description: 'Craft paper', amount_cents: 1200 }];
+  const d = (await mcp(() => draft.handler({ claimant_person_id: dee, purpose: 'Sunday school', lines }, ctx))) as Json;
+  assert.equal(d.waiting_for_office, true);
+  const mine = async () => (await call(null, 'GET', '/self/claims/mine', undefined, tok(dee))).body.mine.some((c: Json) => c.id === d.id);
+  assert.equal(await mine(), false);
+  assert.equal((await call(null, 'GET', `/self/claims/${d.id}`, undefined, tok(dee))).status, 404);
+  assert.notEqual((await call(null, 'PUT', `/self/claims/${d.id}`, { lines: [] }, tok(dee))).status, 200);
+  assert.equal((await call(as.treasurer, 'GET', `/bookkeeping/claims/${d.id}`)).body.held, true);
+  const list = (await call(as.treasurer, 'GET', '/bookkeeping/claims?status=open')).body;
+  assert.ok(list.counts.to_check >= 1 && list.claims.some((x: Json) => x.id === d.id && x.held), 'the office is shown it without looking for it');
+  assert.equal((await call(as.treasurer, 'POST', `/bookkeeping/claims/${d.id}/release`)).body.held, false);
+  assert.equal(await mine(), true);
+  assert.equal((await call(null, 'GET', `/self/claims/${d.id}`, undefined, tok(dee))).status, 200);
+  // changed by the assistant again: looked at again
+  await mcp(() => draft.handler({ id: d.id, purpose: 'Changed', lines }, ctx));
+  assert.equal(await mine(), false);
+
+  // an account limited to one congregation can't look a member up by making them an approver
+  const nb = await login('northbooks');
+  const sam = get<{ id: number }>("SELECT id FROM people WHERE first_name = 'Sam'")!.id;
+  const nora = get<{ id: number }>("SELECT id FROM people WHERE first_name = 'Nora'")!.id;
+  const refused = await call(nb, 'POST', '/bookkeeping/claim-approvers', { person_id: sam });
+  assert.equal(refused.status, 404);
+  assert.ok(!refused.text.includes('sam@'));
+  assert.equal((await call(nb, 'POST', '/bookkeeping/claim-approvers', { person_id: nora })).status, 200);
+});
+
 test('0.19.4: approvers are told when the office typed in where to repay, not the claimant', async () => {
   // a paper claim: the office types everything in
   const paper = (await call(as.treasurer, 'POST', '/bookkeeping/claims', { person_id: ann, pay_to: 'Bank 111-111 (fictional)', lines: [{ date: '2030-10-01', description: 'Paper', payee: 'A shop', amount: 900 }] })).body;
@@ -376,4 +409,119 @@ test('0.19.4: approvers are told when the office typed in where to repay, not th
   const r = (await asActor({ user_id: tr.id, user_name: 'Test treasurer', via: 'mcp' }, () => CLAIMS_TOOLS.find((x) => x.name === 'canon_claims')!.handler({ id: paper.id }, ctx))) as Json;
   assert.equal(r.repay_to_entered_by_office, true);
   assert.ok(!JSON.stringify(r).includes('111-111'));
+});
+
+test('0.22.0 audit: a member’s claims are in their personal data; erasing waits for unpaid ones, then takes their details out', async () => {
+  const { personalData, erasePerson } = await import('../server/repo/pdpa.ts');
+  const { maskName } = await import('../server/repo/pdpa.ts');
+  assert.equal(maskName('Alan Tan'), 'AXXX TXX');
+  assert.equal(maskName('陈以诺'), '陈XX');
+  const eve = person('Eve', 'Claimant', 'eve@example.org');
+  const mk = (status: string, n: number) => {
+    const id = Number(run("INSERT INTO bk_claims (number, person_id, claimant, purpose, pay_to, status, signature) VALUES (?,?,'Eve Claimant','Craft paper','Test Bank 000-111-222',?,'{\"name\":\"Eve Claimant\"}')", `T-${n}`, eve, status).lastInsertRowid);
+    run("INSERT INTO bk_claim_lines (claim_id, description, amount) VALUES (?, 'Paper', 1500)", id);
+    const f = Number(run("INSERT INTO bk_claim_files (claim_id, name, mime, size) VALUES (?, 'receipt.jpg', 'image/jpeg', 3)", id).lastInsertRowid);
+    run("INSERT INTO assets (key, mime, data, updated_at) VALUES (?, 'image/jpeg', ?, datetime('now'))", `claim-file-${f}`, Buffer.from('abc'));
+    return { id, f };
+  };
+  const paid = mk('paid', 901);
+  const draft = mk('draft', 902);
+  const waiting = mk('submitted', 903);
+  run('UPDATE bk_claims SET number = NULL WHERE id = ?', draft.id);
+  run("UPDATE bk_claims SET signature = ? WHERE id = ?", JSON.stringify({ name: 'Eve Claimant', image: 'data:image/png;base64,AAAA', signed_at: '2030-02-01T00:00:00Z', hash: 'h1', via: 'device', by: 'Eve Claimant' }), paid.id);
+  run('INSERT INTO bk_claim_approvers (person_id) VALUES (?)', eve);
+  const data = personalData(eve) as Json;
+  assert.equal(data.expense_claims.length, 3);
+  assert.equal(data.expense_claims[0].pay_to, 'Test Bank 000-111-222');
+  assert.equal(data.expense_claims[0].receipts[0].name, 'receipt.jpg');
+  assert.ok(data.approves_claims);
+  assert.throws(() => web(() => erasePerson(eve, 'Eve Claimant')), /not yet settled \(T-903\)/);
+  run("UPDATE bk_claims SET status = 'rejected' WHERE id = ?", waiting.id);
+  run("INSERT INTO email_log (person_id, to_addr, subject, kind, ok) VALUES (NULL, 'approver@example.org', 'Expense claim to approve: T-901 (Eve Claimant, S$15.00)', 'claim', 1)");
+  assert.equal(web(() => erasePerson(eve, 'Eve Claimant')).kept.claims, 2);
+  assert.ok(get("SELECT 1 FROM email_log WHERE subject LIKE '%T-901 (EXX CXXXXXXX,%'") && !get("SELECT 1 FROM email_log WHERE subject LIKE '%Eve Claimant%'"), 'the approver’s e-mail in the log');
+  const left = get<Json>('SELECT claimant, pay_to, signature FROM bk_claims WHERE id = ?', paid.id)!;
+  assert.deepEqual({ claimant: left.claimant, pay_to: left.pay_to }, { claimant: 'EXX CXXXXXXX', pay_to: null });
+  // what an auditor needs: when and how it was signed, and the claim says why the name is masked
+  assert.deepEqual(JSON.parse(left.signature), { name: 'EXX CXXXXXXX', image: '', signed_at: '2030-02-01T00:00:00Z', hash: 'h1', via: 'device', by: 'EXX CXXXXXXX' });
+  const { getClaim } = await import('../server/repo/bk-claims.ts');
+  assert.ok(getClaim(paid.id).claimant_erased_at);
+  assert.equal(getClaim(paid.id).total, 1500);
+  assert.ok(get("SELECT 1 FROM change_log WHERE entity = 'bk_claims' AND entity_id = ? AND summary LIKE '%personal data was erased%'", paid.id));
+  assert.equal(get('SELECT 1 FROM change_log WHERE changes LIKE ? OR summary LIKE ?', '%Eve Claimant%', '%Eve Claimant%'), undefined);
+  const has = (sql: string, id: number | string) => !!get(sql, id);
+  assert.ok(has('SELECT 1 FROM assets WHERE key = ?', `claim-file-${paid.f}`), 'a paid claim’s receipt stays with the books');
+  const refused = getClaim(waiting.id);
+  assert.deepEqual([refused.number, refused.status, refused.claimant], ['T-903', 'rejected', 'EXX CXXXXXXX'], 'a rejected claim leaves no hole in the numbers');
+  assert.ok(!has('SELECT 1 FROM bk_claims WHERE id = ?', draft.id), 'one never submitted goes');
+  assert.ok(!has('SELECT 1 FROM assets WHERE key = ?', `claim-file-${draft.f}`));
+  assert.ok(!has('SELECT 1 FROM bk_claim_approvers WHERE person_id = ?', eve));
+});
+
+test('review of 0.22.0: erasing a member masks the history of their own claims, and leaves a member of the same name alone', async () => {
+  const { erasePerson } = await import('../server/repo/pdpa.ts');
+  const A = await import('../server/repo/archive.ts');
+  const claimOf = (pid: number, claimant: string, number: string) => {
+    const id = Number(run("INSERT INTO bk_claims (number, person_id, claimant, status, pay_to) VALUES (?,?,?,'paid','PayNow')", number, pid, claimant).lastInsertRowid);
+    const j = Number(run("INSERT INTO bk_journals (date, memo, claim_id) VALUES ('2030-01-05', ?, ?)", `Claim ${number}: ${claimant}`, id).lastInsertRowid);
+    const log = (entity: string, eid: number, user: string | null, name: string) => run("INSERT INTO change_log (user_id, user_name, via, client, entity, entity_id, action, name, summary, changes) VALUES (NULL,?,'web',?,?,?,'update',?,?,?)",
+      user ?? 'Office', user ? 'phone' : null, entity, eid, name, `${number} saved`, JSON.stringify({ title: [null, `${number} ${claimant}`] }));
+    log('bk_claims', id, claimant, `${number} ${claimant}`);
+    log('bk_journals', j, null, `Claim ${number}: ${claimant}`);
+    log('bk_journals', 990000 + id, null, `Claim ${number} paid: ${claimant}`); // a draft deleted since
+    run("INSERT INTO email_log (to_addr, subject, kind, ok) VALUES ('approver@example.org', ?, 'claim', 1)", `Expense claim to approve: ${number} (${claimant}, S$1.00)`);
+    return { id, j, number };
+  };
+  const about = (c: { id: number; j: number; number: string }) => JSON.stringify([
+    all("SELECT user_name, name, summary, changes FROM change_log WHERE (entity = 'bk_claims' AND entity_id = ?) OR (entity = 'bk_journals' AND entity_id IN (?, ?)) ORDER BY id", c.id, c.j, 990000 + c.id),
+    all('SELECT memo FROM bk_journals WHERE id = ?', c.j), all('SELECT subject FROM email_log WHERE subject LIKE ?', `%${c.number}%`),
+  ]);
+  const first = person('Dupli', 'Cate', 'cate@example.org');
+  const second = person('Dupli', 'Cate', 'cate@example.org');
+  const mary = person('Mary Dupli', 'Cate', 'mary.cate@example.org');
+  const mine = claimOf(first, 'Dupli Cate', 'T-921');
+  const old = claimOf(first, 'Sukarnoputra', 'T-922'); // claimed under another, single name
+  const same = claimOf(second, 'Dupli Cate', 'T-923');
+  const holds = claimOf(mary, 'Mary Dupli Cate', 'T-924');
+  run("INSERT INTO change_log (user_name, via, entity, action, name) VALUES ('Office', 'web', 'bk_journals', 'update', 'Offering by PayNow')");
+  const before = [about(same), about(holds)];
+
+  // a payment not posted could be deleted, and the claim would be to pay again
+  run('UPDATE bk_claims SET payment_journal_id = ? WHERE id = ?', mine.j, mine.id);
+  assert.throws(() => web(() => erasePerson(first, 'Dupli Cate')), /T-921.*payments posted/);
+  run('UPDATE bk_claims SET payment_journal_id = NULL WHERE id = ?', mine.id);
+
+  // an archived year that can't be opened: nothing erased yet, so it can be done again
+  const bad = path.join(A.archiveDir(), 'canon-archive-2009.db');
+  fs.mkdirSync(A.archiveDir(), { recursive: true });
+  fs.writeFileSync(bad, 'not a database, whatever its name says');
+  assert.throws(() => web(() => erasePerson(first, 'Dupli Cate')), /has not been erased/);
+  assert.equal(get<Json>('SELECT erased_at FROM people WHERE id = ?', first)!.erased_at, null);
+  fs.rmSync(bad);
+
+  web(() => erasePerson(first, 'Dupli Cate'));
+  for (const c of [mine, old]) assert.doesNotMatch(about(c), /Dupli|Cate|Sukarnoputra/, c.number);
+  assert.match(about(mine), /DXXXX CXXX/);
+  assert.deepEqual([about(same), about(holds)], before, 'the others’ history is as it was');
+  assert.ok(get("SELECT 1 FROM change_log WHERE name = 'Offering by PayNow'"));
+});
+
+test('review of 0.22.0: an assistant that names the claimant doesn’t pass for them, and held drafts don’t use up the member’s own', async () => {
+  const { CLAIMS_TOOLS } = await import('../server/mcp-tools/claims.ts');
+  const { createClaim, updateClaim } = await import('../server/repo/bk-claims.ts');
+  const draft = CLAIMS_TOOLS.find((x) => x.name === 'canon_draft_claim')!;
+  const user = get<Json>("SELECT * FROM users WHERE username = 'treasurer'")!;
+  const ctxFor = (u: Json) => ({ auth: { user: u, clientId: 'test', scopes: new Set(['canon:write']), grantId: 'g' }, pii: false }) as never;
+  const mcp = <T,>(fn: () => T) => asActor({ user_id: user.id, user_name: 'Test treasurer', via: 'mcp' }, fn);
+  const pia = person('Pia', 'Ownhand', 'pia@example.org');
+  const lines = [{ date: '2030-09-02', description: 'Snacks', amount_cents: 700 }];
+  const typed = web(() => createClaim(pia, { lines: [] }, { as: 'claimant', person_id: pia, name: 'Pia Ownhand' }));
+  assert.throws(() => mcp(() => draft.handler({ id: typed.id, claimant_person_id: pia, lines }, ctxFor(user))), /someone else/);
+  // a book-keeper whose account isn't linked to a member may still replace the draft made for someone
+  const made = mcp(() => draft.handler({ claimant_person_id: pia, lines }, ctxFor({ ...user, person_id: null }))) as Json;
+  assert.equal((mcp(() => draft.handler({ id: made.id, lines }, ctxFor({ ...user, person_id: null }))) as Json).waiting_for_office, true);
+  for (let i = 0; i < 19; i++) mcp(() => draft.handler({ claimant_person_id: pia, lines }, ctxFor(user)));
+  assert.throws(() => mcp(() => draft.handler({ claimant_person_id: pia, lines }, ctxFor(user))), /wait for the office/);
+  assert.ok(web(() => createClaim(pia, { lines: [] }, { as: 'claimant', person_id: pia, name: 'Pia Ownhand' })).id);
+  assert.ok(web(() => updateClaim(typed.id, { purpose: 'Mine', lines: [] }, { as: 'claimant', person_id: pia, name: 'Pia Ownhand' })).id);
 });

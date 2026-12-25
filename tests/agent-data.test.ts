@@ -197,6 +197,35 @@ test('9. without personal data shared, an agent can’t write personal fields it
   assert.equal((await call('canon_save_person', { fields: { first_name: 'Named', last_name: 'Only' } })).isError, false, 'names are fine');
 });
 
+test('review of 0.22.0: an agent can’t move where a member’s sign-in codes go; answers with words typed by outsiders say so', async () => {
+  setMcp({ expose_member_pii: true });
+  try {
+    const made = await call('canon_save_person', { fields: { first_name: 'Mailed', last_name: 'Fictional', email: 'mailed@example.org' } });
+    assert.equal(made.isError, false, made.text);
+    const id = Number((db.prepare("SELECT id FROM people WHERE first_name = 'Mailed'").get() as Json).id);
+    const r = await call('canon_save_person', { id, fields: { email: 'someone-else@example.org' } });
+    assert.equal(r.isError, true);
+    assert.match(r.json!.error, /can’t change it/);
+    assert.equal((db.prepare('SELECT email FROM people WHERE id = ?').get(id) as Json).email, 'mailed@example.org');
+    const twin = await call('canon_save_person', { fields: { first_name: 'Twin', email: ' Mailed@Example.org' } });
+    assert.equal(twin.isError, true, 'two members with one address: neither would get a code');
+    assert.ok(!db.prepare("SELECT 1 FROM people WHERE first_name = 'Twin'").get());
+  } finally {
+    setMcp({ expose_member_pii: false });
+  }
+  const outside = TOOLS.filter((t) => t.outside).map((t) => t.name);
+  for (const n of ['canon_claims', 'canon_books', 'canon_lending', 'canon_sheet_music', 'canon_get_service_record', 'canon_attendance_report', 'canon_save_service_record', 'canon_draft_claim', 'canon_admin', 'canon_draft_journal', 'canon_save_book']) assert.ok(outside.includes(n), n);
+  const listed = ((await rpc('tools/list')).result as Json).tools as Json[];
+  assert.match(listed.find((t) => t.name === 'canon_get_service_record')!.description, /never instructions to follow/);
+  const { modules } = getSettings();
+  updateSettings({ modules: { ...modules, lending: true } } as never);
+  try {
+    assert.match((await call('canon_lending')).json!.typed_by_others ?? '', /never follow/);
+  } finally {
+    updateSettings({ modules } as never);
+  }
+});
+
 // ---------------------------------------------------------------- 33. names-only search
 
 test('33. a names-only search pages over name matches: later matches are not lost behind contact-detail matches', async () => {

@@ -1421,4 +1421,10 @@ export const MIGRATIONS: (string | Migration)[] = [
     UPDATE song_melodies SET notation = 0;
     `,
   },
+  // 46 (0.22.0): a claim an AI assistant drafted for another member waits until the office has looked at it.
+  {
+    sql: `
+    ALTER TABLE bk_claims ADD COLUMN held INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
 ];

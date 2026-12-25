@@ -131,12 +131,11 @@ export async function requestCode(email: string, purpose: CodePurpose = 'library
   const text = langs.map((l) => `${w(l).body.replace('{code}', code)}\n\n${w(l).ignore}`).join('\n\n— — —\n\n');
   const html = wrapHtml(langs.map((l) => `<p>${esc(w(l).body.replace('{code}', code))}</p><p style="font-size:28px;letter-spacing:6px;font-weight:700">${code}</p><p style="color:#666">${esc(w(l).ignore)}</p>`).join('<hr>'), langs[0]);
   const kind = purpose === 'library' ? 'library_code' : 'claims_code';
-  try {
-    await sendMail({ to: p.email, subject, text, html });
-    logEmail({ person_id: p.id, to_addr: p.email, subject: subject.replace(code, '••••••'), kind, ok: true });
-  } catch (e) {
-    logEmail({ person_id: p.id, to_addr: p.email, subject: subject.replace(code, '••••••'), kind, ok: false, error: (e as Error).message });
-  }
+  // the e-mail goes on its own: waiting for it would tell, by the time the answer takes, whose address Canon knows
+  const log = { person_id: p.id, to_addr: p.email, subject: subject.replace(code, '••••••'), kind };
+  void sendMail({ to: p.email, subject, text, html })
+    .then(() => logEmail({ ...log, ok: true }), (e: Error) => logEmail({ ...log, ok: false, error: e.message }))
+    .catch((e: Error) => console.error('A sign-in code’s e-mail could not be noted:', e.message));
 }
 
 /** Check a code; a right one gives a sign-in token for a couple of hours. */

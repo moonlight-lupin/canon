@@ -7,15 +7,10 @@ import { requireAdmin } from '../auth.ts';
 import * as P from '../repo/presentation.ts';
 import { exportBulletinTemplate, exportSlideTemplate, importTemplateFile, templateFileName } from '../repo/template-files.ts';
 import { magicOk as rasterOk } from './design.ts';
-import { h } from './helpers.ts';
+import { h, apiRouter, id } from './helpers.ts';
 
-export const presentationRoutes = express.Router();
+export const presentationRoutes = apiRouter();
 
-const id = (req: Request) => {
-  const n = Number(req.params.id);
-  if (!Number.isInteger(n) || n <= 0) throw Object.assign(new Error('Bad id'), { status: 400 });
-  return n;
-};
 const fail = (status: number, message: string) => Object.assign(new Error(message), { status });
 
 // Vars and options are normalised field by field in the repo; here we only check the outer shape.

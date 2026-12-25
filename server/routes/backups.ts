@@ -3,23 +3,25 @@ import fs from 'node:fs';
 import { dbEncrypted } from '../db.ts';
 import { isEncryptedBackupData, scratch } from '../lib/backup-file.ts';
 import { config } from '../config.ts';
+import { apiRouter } from './helpers.ts';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { seed } from '../seed/index.ts';
 import { z } from 'zod';
 import { getSettings, updateSettings } from '../repo/settings.ts';
 import {
-  DEFAULT_BACKUP_DIR, backupDir, backupPath, checkFolder, createBackup, deleteBackup, lastBackupAt, lastRestore, listBackups, nextDue, prune,
+  DEFAULT_BACKUP_DIR, backupDir, backupPath, backupTrouble, checkFolder, createBackupAside, deleteBackup, lastBackupAt, lastRestore, listBackups, nextDue, prune,
   newestEncrypted, restoreBackup, saveUpload,
 } from '../repo/backups.ts';
 import path from 'node:path';
 import { isAdmin } from '../lib/permissions.ts';
+import { sessionHash } from '../auth.ts';
 import { backupKeyState, clearBackupPassword, setBackupPassword } from '../lib/backup-crypto.ts';
 import { logChange } from '../repo/changelog.ts';
 import {
   DriveError, disconnectDrive, downloadFromDrive, driveStatus, listDriveBackups, pollDriveConnect, setDriveClient, setDriveKeep, startDriveConnect, syncToDrive,
 } from '../lib/gdrive.ts';
 
-export const backupRoutes = express.Router();
+export const backupRoutes = apiRouter();
 
 const adminOnly = (req: Request, res: Response, next: NextFunction) => {
   if (!isAdmin(req.user)) return res.status(403).json({ error: 'Administrators only' });
@@ -44,11 +46,14 @@ const encryptionStatus = () => {
 
 backupRoutes.get('/backups', adminOnly, (_req, res) => res.json(status()));
 
-backupRoutes.post('/backups', adminOnly, (_req, res, next) => {
+/** Automatic backups or copies to Google Drive failing: shown to administrators on every page. */
+backupRoutes.get('/backups/trouble', adminOnly, (_req, res) => res.json(backupTrouble()));
+
+backupRoutes.post('/backups', adminOnly, async (_req, res, next) => {
   try {
     const problem = checkFolder(backupDir());
     if (problem) return res.status(400).json({ error: problem });
-    const b = createBackup();
+    const b = await createBackupAside();
     const removed = prune(getSettings().backup.keep);
     // to Google Drive in the background when connected (the result shows in Settings → Backups)
     if (b.name.endsWith('.db.enc')) void syncToDrive({ name: b.name, path: b.path });
@@ -91,7 +96,7 @@ backupRoutes.post('/backups/:name/restore', adminOnly, async (req, res, next) =>
   try {
     const p = backupPath(String(req.params.name));
     if (!p) return res.status(404).json({ error: 'Backup not found' });
-    const r = await restoreBackup(p, typeof req.body?.password === 'string' ? req.body.password : null);
+    const r = await restoreBackup(p, typeof req.body?.password === 'string' ? req.body.password : null, sessionHash(req));
     await seed();
     res.json({ ...r, ...status() });
   } catch (e) {
@@ -115,7 +120,7 @@ backupRoutes.post('/backups/restore-upload', adminOnly, express.raw({ type: () =
       const tmp = scratch(path.dirname(config.dbPath), 'upload');
       fs.writeFileSync(tmp, data);
       try {
-        const r = await restoreBackup(tmp, password);
+        const r = await restoreBackup(tmp, password, sessionHash(req));
         await seed();
         return res.json({ ...r, ...status() });
       } finally {
@@ -126,7 +131,7 @@ backupRoutes.post('/backups/restore-upload', adminOnly, express.raw({ type: () =
     let r: Awaited<ReturnType<typeof restoreBackup>>;
     try {
       // checked before anything changes; a file that isn't a Canon backup (or needs its password or recovery key) is not kept
-      r = await restoreBackup(file, password);
+      r = await restoreBackup(file, password, sessionHash(req));
     } catch (e) {
       deleteBackup(file.split(/[\\/]/).pop()!);
       throw e;

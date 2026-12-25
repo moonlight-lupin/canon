@@ -4,6 +4,7 @@
 import type { Lang } from '../../shared/types.ts';
 import { all, get, run } from '../db.ts';
 import { st } from '../lib/server-text.ts';
+import { isAdmin } from '../lib/permissions.ts';
 import { sendMail, smtpConfigured } from '../lib/mailer.ts';
 import { config } from '../config.ts';
 import { getSettings } from './settings.ts';
@@ -88,5 +89,34 @@ async function emailNotice(userId: number, kind: NoticeKind, d: NoticeDetail) {
     logEmail({ user_id: userId, person_id: who.person_id, to_addr: to, subject, kind: `account_${kind}`, ok: true });
   } catch (e) {
     logEmail({ user_id: userId, person_id: who.person_id, to_addr: to, subject, kind: `account_${kind}`, ok: false, error: (e as Error).message });
+  }
+}
+
+const ADMIN_WORDS = {
+  backup_failing: { subject: 'Canon’s automatic backups are failing', what: 'Canon could not make its automatic backup, twice in a row: {error}' },
+  drive_failing: { subject: 'Canon’s backups are not reaching Google Drive', what: 'Canon could not send its backup to Google Drive, twice in a row: {error}' },
+} as const;
+const ADMIN_DO = 'Until this is put right, new work in Canon is not backed up as it should be. Open Settings → Backups: it shows where backups go, and you can try again there.';
+
+/** An e-mail to every administrator whose member record has an address (something of Canon’s own needs them). */
+export async function emailAdmins(kind: keyof typeof ADMIN_WORDS, error: string) {
+  if (config.testCopy || !smtpConfigured()) return;
+  const admins = all<{ id: number; role: string; display_name: string; lang: string; person_id: number | null; email: string | null }>(
+    'SELECT u.id, u.role, u.display_name, u.lang, u.person_id, p.email FROM users u JOIN people p ON p.id = u.person_id AND p.erased_at IS NULL',
+  ).filter((u) => isAdmin(u) && u.email?.trim());
+  for (const u of admins) {
+    const langs = messageLangs(u.lang, getSettings().languages);
+    const lines = (l: Lang) => [st(WORDS.hello, l).replace('{name}', u.display_name), st(ADMIN_WORDS[kind].what, l).replace('{error}', () => error), st(ADMIN_DO, l)];
+    const subject = [...new Set(langs.map((l) => st(ADMIN_WORDS[kind].subject, l)))].join(' / ');
+    const log = { user_id: u.id, person_id: u.person_id, to_addr: u.email!.trim(), subject, kind };
+    try {
+      await sendMail({
+        to: u.email!.trim(), subject, text: langs.map((l) => lines(l).join('\n\n')).join('\n\n— — —\n\n'),
+        html: wrapHtml(langs.map((l) => lines(l).map((p) => `<p>${esc(p)}</p>`).join('')).join('<hr>'), langs[0]),
+      });
+      logEmail({ ...log, ok: true });
+    } catch (e) {
+      logEmail({ ...log, ok: false, error: (e as Error).message });
+    }
   }
 }

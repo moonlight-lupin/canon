@@ -188,8 +188,18 @@ function unlockOnMachine(f: KeyFile): Keys {
 
 // ---------------------------------------------------------------- the key file
 
+/** keys.json can't be read as Canon's key file (cut short, edited): the message says the way out. */
+export class KeysDamagedError extends Error {}
+
 function readFile(): KeyFile {
-  return JSON.parse(fs.readFileSync(keysFile(), 'utf8')) as KeyFile;
+  const text = fs.readFileSync(keysFile(), 'utf8');
+  try {
+    const f = JSON.parse(text) as KeyFile;
+    if (!f || typeof f !== 'object' || !f.machine) throw new Error('incomplete');
+    return f;
+  } catch {
+    throw new KeysDamagedError(`Canon's key file (${keysFile()}) is damaged, so the database can't be opened. Put back a good copy of it if you have one. Otherwise move the damaged file somewhere else and restore the newest backup with its recovery key: npm run restore-backup -- <backup file> <recovery key> (docs/ADMINISTRATION.md, "Encryption").`);
+  }
 }
 function writeFile(f: KeyFile) {
   const file = keysFile();
@@ -367,7 +377,9 @@ export function unlockWithRecovery(typed: string): Keys {
 }
 
 /** For a backup's header: its backup key locked with the current recovery key (null when there is no recovery key). */
-export function backupKeyForRecovery(): { id: string; sealed: string } | null {
+/** The backup key locked with the recovery key, and that key's ID (goes into every backup's header). */
+export interface SealedRecovery { id: string; sealed: string }
+export function backupKeyForRecovery(): SealedRecovery | null {
   const rec = keysExist() ? readFile().recovery : null;
   return rec ? { id: rec.id, sealed: rec.backup } : null;
 }

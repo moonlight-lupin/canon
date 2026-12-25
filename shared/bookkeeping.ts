@@ -185,6 +185,8 @@ export interface Claim {
   number: string | null;
   person_id: number | null;
   claimant: string;
+  /** the claimant's personal data was erased then (PDPA): their name here is masked (0.22.0) */
+  claimant_erased_at?: string | null;
   purpose: string | null;
   ministry_id: number | null;
   project_id: number | null;
@@ -208,6 +210,8 @@ export interface Claim {
   approver_paid: boolean;
   created_via: string;
   created_by: string | null;
+  /** drafted by an AI assistant for this member at someone else's request: not shown to them until the office has looked (0.22.0) */
+  held: boolean;
   created_at: string;
   updated_at: string;
   revision: number;

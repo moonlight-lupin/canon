@@ -14,14 +14,14 @@ import {
   bibleTemplateCsv, deleteTranslation, exportTranslationCsv, readMeta, translationRow, translationUsage, uploadBible,
 } from '../repo/bible-upload.ts';
 import { uiLang } from './csv.ts';
-import { h } from './helpers.ts';
+import { h, apiRouter } from './helpers.ts';
 import { z } from 'zod';
 import { setTranslationRights } from '../repo/bible.ts';
 import { BIBLE_USES } from '../../shared/bible-rights.ts';
 import { logChange } from '../repo/changelog.ts';
 import { churchToday } from '../lib/dates.ts';
 
-export const bibleRoutes = express.Router();
+export const bibleRoutes = apiRouter();
 
 const flag = (v: unknown) => v === '1' || v === 'true';
 const query = (req: Request) =>

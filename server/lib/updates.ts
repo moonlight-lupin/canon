@@ -11,7 +11,7 @@ import path from 'node:path';
 import type { Server } from 'node:http';
 import { config } from '../config.ts';
 import { getMeta, setMeta } from '../repo/settings.ts';
-import { createBackup } from '../repo/backups.ts';
+import { createBackupAside } from '../repo/backups.ts';
 import { logChange } from '../repo/changelog.ts';
 import { stop } from './control.ts';
 import * as U from '../../scripts/updater.mjs';
@@ -136,7 +136,7 @@ export async function installUpdate(by: string, expected?: string) {
     // 1. a backup, as the update instructions ask (an update that can't make one doesn't start)
     let backup: string;
     try {
-      backup = path.basename(createBackup().path);
+      backup = path.basename((await createBackupAside()).path);
     } catch (e) {
       throw Object.assign(new Error(`Canon couldn’t make a backup first, so it didn’t update: ${(e as Error).message}`), { status: 409 });
     }
@@ -144,7 +144,7 @@ export async function installUpdate(by: string, expected?: string) {
     const tag = `v${latest.version}`;
     const pending: U.Pending = { from: current, to: latest.version, kind, at: new Date().toISOString(), by, status: 'installing' };
     if (kind === 'git') {
-      pending.git = U.applyGit(config.root, tag, GIT_URL());
+      pending.git = U.applyGit(config.root, tag, GIT_URL(), (g) => U.writePending(config.root, { ...pending, status: 'writing', git: g }));
     } else {
       const r = await fetch(latest.tarball, { headers: { 'User-Agent': `Canon/${current}` }, signal: AbortSignal.timeout(300_000) });
       if (!r.ok) throw Object.assign(new Error(`The release couldn’t be downloaded (GitHub answered ${r.status}).`), { status: 502 });
@@ -152,7 +152,7 @@ export async function installUpdate(by: string, expected?: string) {
       const pkg = files.find((f) => f.name === 'package.json');
       const v = (JSON.parse(pkg!.data.toString('utf8')) as { version?: string }).version;
       if (v !== latest.version) throw Object.assign(new Error(`The downloaded release is ${v}, not ${latest.version}: nothing was changed.`), { status: 502 });
-      pending.files = U.applyFiles(config.root, files);
+      pending.files = U.applyFiles(config.root, files, (record) => U.writePending(config.root, { ...pending, status: 'writing', files: record }));
     }
     U.writePending(config.root, pending);
     logChange({ entity: 'settings', entity_id: null, action: 'update', summary: `Updating Canon from ${current} to ${latest.version} (backup ${backup} made first)` });
@@ -164,6 +164,7 @@ export async function installUpdate(by: string, expected?: string) {
     }, 500);
     return { installing: true, from: current, to: latest.version, backup };
   } catch (e) {
+    U.clearPending(config.root); // the files are as they were
     installing = false;
     throw e;
   }
@@ -173,6 +174,8 @@ export async function installUpdate(by: string, expected?: string) {
 export function noteUpdateResult() {
   const p = U.readPending(config.root);
   if (!p) return;
+  // files half written: the launcher puts the version before back; the note is how it knows
+  if (p.status === 'writing') return console.warn(`The update to Canon ${p.to} was interrupted. Start Canon with its launcher, which goes back to Canon ${p.from}.`);
   const now = currentVersion();
   const ok = p.status !== 'rolled-back' && U.compareVersions(now, p.to) >= 0;
   const result: LastUpdate = { from: p.from, to: p.to, at: new Date().toISOString(), ok, error: ok ? null : (p.error ?? `Canon is still ${now}.`) };

@@ -114,6 +114,12 @@ function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (state
       </select>
     </Field>
   );
+  /** "row 4: “1.234” is not a clear amount", in the screen's language. */
+  const leftOut = (line: string) => {
+    const m = line.match(/^row (\d+): “(.*)” is not a (date|clear amount)$/);
+    if (!m) return line;
+    return (m[3] === 'date' ? t('Row {n}: “{value}” is not a date') : t('Row {n}: “{value}” is not a clear amount')).replace('{n}', m[1]).replace('{value}', m[2]);
+  };
   const go = async () => {
     if (!file || !layout || !account) return;
     const l: BankCsvLayout = split ? { ...layout, amount: undefined } : { ...layout, debit: undefined, credit: undefined };
@@ -121,7 +127,7 @@ function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (state
       account_id: account, file: file.data, file_name: file.name, layout: l, opening_balance: haveBal ? opening : null, closing_balance: haveBal ? closing : null,
     }));
     if (r) {
-      window.alert(t('{n} new line(s) imported.').replace('{n}', String(r.lines)) + (r.already ? ' ' + t('{n} were already imported before.').replace('{n}', String(r.already)) : '') + (r.skipped.length ? ' ' + t('{n} row(s) without a date or amount were skipped.').replace('{n}', String(r.skipped.length)) : ''));
+      window.alert(t('{n} new line(s) imported.').replace('{n}', String(r.lines)) + (r.already ? ' ' + t('{n} were already imported before.').replace('{n}', String(r.already)) : '') + (r.skipped.length ? `\n\n${t('{n} row(s) were left out:').replace('{n}', String(r.skipped.length))}\n${r.skipped.slice(0, 12).map(leftOut).join('\n')}${r.skipped.length > 12 ? '\n…' : ''}` : ''));
       b.reload();
       onDone(r.statement_id);
     }

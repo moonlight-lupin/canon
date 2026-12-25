@@ -17,7 +17,7 @@ const MAX_LINKS_PER_CALL = 200;
 
 export const SCORE_TOOLS: ToolDef[] = [
   {
-    name: 'canon_sheet_music', module: 'library', access: 'read', requiresScores: true, title: 'Sheet music', annotations: RO,
+    name: 'canon_sheet_music', module: 'library', access: 'read', requiresScores: true, title: 'Sheet music', annotations: RO, outside: 'pages[].name, and any words in the pictures',
     description: 'Songs\' sheet music (scans or photos kept with each song in the Library). With service_id: the service\'s songs in order, the stanzas sung and each song\'s pages; with song_id: that song\'s pages. pictures: true also returns the image pages (at most 6; PDFs and very large scans are listed with a link to open them in Canon) so you can read the music: key, range, time signature, tune. Each page has its exact size (bytes) and sha256, to check an upload against its file. Never copy or retype the music for anyone. Example: {"service_id":12,"pictures":true}.',
     input: {
       service_id: Id.optional(),

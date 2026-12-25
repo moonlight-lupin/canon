@@ -43,6 +43,11 @@ async function call(method: string, url: string, body?: unknown) {
 const MARKER = 'Zebediah Fictional-Member';
 const plainIn = (file: string) => fs.readFileSync(file).includes(Buffer.from(MARKER));
 
+async function signIn() {
+  const r = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'admin', password: 'correct-horse-7' }) });
+  admin = { cookie: r.headers.getSetCookie().map((c) => c.split(';')[0]).join('; '), csrf: ((await r.json()) as Json).csrf };
+}
+
 before(async () => {
   await seed();
   updateSettings({ backup: { ...getSettings().backup, dir: backups } });
@@ -53,8 +58,7 @@ before(async () => {
   server.keepAliveTimeout = 120_000;
   await new Promise((r) => server.once('listening', r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const r = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'admin', password: 'correct-horse-7' }) });
-  admin = { cookie: r.headers.getSetCookie().map((c) => c.split(';')[0]).join('; '), csrf: ((await r.json()) as Json).csrf };
+  await signIn();
 });
 after(() => {
   server.close();
@@ -125,6 +129,9 @@ test('backups: encrypted with their own key; restore here by themselves, and on 
   assert.equal(D.dbEncrypted(), true);
   D.db.pragma('wal_checkpoint(TRUNCATE)');
   assert.equal(plainIn(process.env.CANON_DB!), false);
+  // a restore signs everyone out
+  assert.equal((await call('GET', '/security/encryption')).status, 401);
+  await signIn();
   // the safety backup made before restoring is encrypted too
   assert.ok(B.listBackups().every((x) => x.name.endsWith('.db.enc')));
 });

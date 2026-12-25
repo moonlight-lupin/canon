@@ -174,6 +174,15 @@ test('a git copy: the release’s tag checked out (fast-forward), back on failur
   U.rollback(copy, { from: '1.0.0', to: '1.1.0', kind: 'git', at: '', status: 'installing', git: rec });
   assert.equal(g(copy, 'rev-parse', 'HEAD'), before);
   assert.equal(read(copy, 'package.json'), pkg('1.0.0'));
+  // cut off in the middle: git's lock left over, one file already new
+  U.applyGit(copy, 'v1.1.0', origin);
+  write(copy, '.git/index.lock', '');
+  write(copy, 'package.json', 'half');
+  U.rollback(copy, { from: '1.0.0', to: '1.1.0', kind: 'git', at: '', status: 'writing', git: rec });
+  assert.equal(g(copy, 'rev-parse', 'HEAD'), before);
+  assert.equal(read(copy, 'package.json'), pkg('1.0.0'));
+  assert.equal(g(copy, 'status', '--porcelain'), '');
+  assert.match(g(copy, 'stash', 'list'), /an update was cut off/, 'what was in the files is kept');
   // changes of its own: refused, nothing changed
   write(copy, 'package.json', pkg('1.0.0-mine'));
   assert.match(U.gitProblem(copy)!, /changes of its own/);
@@ -219,6 +228,53 @@ test('the launcher: an update that can’t be prepared is rolled back, and the p
   const p = U.readPending(root)!;
   assert.equal(p.status, 'rolled-back', 'Canon tells administrators when it starts');
   assert.ok(p.error);
+});
+
+test('the launcher: an update cut off while its files were written goes back to the previous version (0.22.0)', () => {
+  const root = path.join(tmp, 'launcher-cut-off');
+  fs.mkdirSync(path.join(root, 'scripts'), { recursive: true });
+  for (const f of ['launcher.mjs', 'updater.mjs']) fs.copyFileSync(path.join(import.meta.dirname, '..', 'scripts', f), path.join(root, 'scripts', f));
+  write(root, 'package.json', pkg('1.0.0'));
+  write(root, 'check.mjs', 'process.exit(0);');
+  write(root, 'canon.mjs', "import fs from 'node:fs'; fs.writeFileSync('ran.txt', fs.readFileSync('package.json', 'utf8')); process.exit(0);");
+  // another program, killed as the third file is written: as a power cut would leave it
+  write(root, 'cut.mjs', `import fs from 'node:fs'; import * as U from './scripts/updater.mjs';
+    const real = fs.writeFileSync; let n = 0;
+    const files = [['package.json', ${JSON.stringify(pkg('1.1.0'))}], ['new.txt', 'new'], ['canon.mjs', 'process.exit(9)']].map(([name, d]) => ({ name, data: Buffer.from(d), mode: 0o644 }));
+    fs.writeFileSync = (f, ...a) => { if (String(f).endsWith('canon.mjs.canon-new') && !String(f).includes('previous')) process.kill(process.pid, 'SIGKILL'); return real(f, ...a); };
+    U.applyFiles(process.cwd(), files, (record) => U.writePending(process.cwd(), { from: '1.0.0', to: '1.1.0', kind: 'download', at: 'x', status: 'writing', files: record }));`);
+  spawnSync(process.execPath, ['cut.mjs'], { cwd: root, timeout: 30_000 });
+  assert.equal(read(root, 'package.json'), pkg('1.1.0'), 'half of the update is in place');
+  assert.equal(U.readPending(root)?.status, 'writing');
+  const r = spawnSync(process.execPath, ['scripts/launcher.mjs'], {
+    cwd: root, encoding: 'utf8', timeout: 60_000,
+    env: { ...process.env, CANON_LAUNCHER_SERVER: 'canon.mjs', CANON_LAUNCHER_CHECK: 'check.mjs', CANON_DB: path.join(root, 'data', 'canon.db'), CANON_BACKGROUND: '1' },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(read(root, 'ran.txt'), pkg('1.0.0'), 'the previous version was started');
+  assert.equal(read(root, 'new.txt'), null);
+  assert.equal(U.readPending(root)!.status, 'rolled-back');
+});
+
+test('the launcher: Canon itself stopping while it writes an update goes back too, before starting again', () => {
+  const root = path.join(tmp, 'launcher-stopped-writing');
+  fs.mkdirSync(path.join(root, 'scripts'), { recursive: true });
+  for (const f of ['launcher.mjs', 'updater.mjs']) fs.copyFileSync(path.join(import.meta.dirname, '..', 'scripts', f), path.join(root, 'scripts', f));
+  write(root, 'package.json', pkg('1.0.0'));
+  write(root, 'check.mjs', 'process.exit(0);');
+  // the first run writes half an update and dies; the second says which version it is
+  write(root, 'canon.mjs', `import fs from 'node:fs'; import * as U from './scripts/updater.mjs';
+    if (fs.existsSync('died.txt')) { fs.writeFileSync('ran.txt', fs.readFileSync('package.json', 'utf8')); process.exit(0); }
+    fs.writeFileSync('died.txt', 'x');
+    U.applyFiles(process.cwd(), [{ name: 'package.json', data: Buffer.from(${JSON.stringify(pkg('1.1.0'))}), mode: 0o644 }], (record) => U.writePending(process.cwd(), { from: '1.0.0', to: '1.1.0', kind: 'download', at: 'x', status: 'writing', files: record }));
+    process.exit(1);`);
+  const r = spawnSync(process.execPath, ['scripts/launcher.mjs'], {
+    cwd: root, encoding: 'utf8', timeout: 60_000,
+    env: { ...process.env, CANON_LAUNCHER_SERVER: 'canon.mjs', CANON_LAUNCHER_CHECK: 'check.mjs', CANON_LAUNCHER_PAUSE: '10', CANON_DB: path.join(root, 'data', 'canon.db'), CANON_BACKGROUND: '1' },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(read(root, 'ran.txt'), pkg('1.0.0'));
+  assert.equal(U.readPending(root)!.status, 'rolled-back');
 });
 
 test('About Canon for administrators: the latest release from GitHub, and why this Canon can’t install it itself', async () => {

@@ -6,15 +6,16 @@
 // An SVG logo uploaded before keeps showing (the app only shows the logo through <img>, where SVG can't run script);
 // it is served as an attachment with a sandboxing Content-Security-Policy, so opened on its own it runs nothing.
 import crypto from 'node:crypto';
+import { apiRouter } from './helpers.ts';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { get, run } from '../db.ts';
+import { get, onDbReplaced, run } from '../db.ts';
 import { requireAdmin } from '../auth.ts';
 
 /** Mounted before authentication: e.g. GET /assets/logo for the login and share pages. */
-export const publicDesignRoutes = express.Router();
+export const publicDesignRoutes = apiRouter();
 
 /** Mounted after authentication. */
-export const designRoutes = express.Router();
+export const designRoutes = apiRouter();
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
@@ -36,6 +37,7 @@ function logo() {
 export const forgetLogo = () => {
   cached = undefined;
 };
+onDbReplaced(forgetLogo);
 
 const fail = (status: number, message: string) => Object.assign(new Error(message), { status });
 

@@ -6,7 +6,7 @@ import { useI18n } from '../../i18n.tsx';
 import { useAction } from '../../components/ui.tsx';
 import type { Lang } from '../../types-client.ts';
 /** The public address and how it is set (GET /public-address). */
-export interface PublicAddressInfo { public_url_set: boolean; public_url: string; trust_proxy: boolean; env_override: boolean }
+export interface PublicAddressInfo { public_url_set: boolean; public_url: string; trust_proxy: boolean; trusted_proxies: string; env_override: boolean }
 import '../people.css';
 
 /** SQLite "YYYY-MM-DD HH:MM:SS" (UTC) or ISO → local date-time. */
@@ -23,10 +23,11 @@ export function PublicUrlField({ info, onSaved }: { info: PublicAddressInfo; onS
   const { run, busy } = useAction();
   const [url, setUrl] = useState(info.public_url);
   const [proxy, setProxy] = useState(info.trust_proxy);
+  const [proxies, setProxies] = useState(info.trusted_proxies);
   const [check, setCheck] = useState<{ ok: boolean; message: string } | null>(null);
-  const dirty = url.trim().replace(/\/+$/, '') !== info.public_url || proxy !== info.trust_proxy;
+  const dirty = url.trim().replace(/\/+$/, '') !== info.public_url || proxy !== info.trust_proxy || proxies.trim() !== info.trusted_proxies;
   const save = () => run(async () => {
-    await api.put('/public-address', { public_url: url, trust_proxy: proxy });
+    await api.put('/public-address', { public_url: url, trust_proxy: proxy, trusted_proxies: proxies });
     setCheck(null);
     onSaved();
   }, t('Saved.'));
@@ -49,6 +50,18 @@ export function PublicUrlField({ info, onSaved }: { info: PublicAddressInfo; onS
           <label className="check small"><input type="checkbox" checked={proxy || !!url.trim()} disabled={!!url.trim()} onChange={(e) => setProxy(e.target.checked)} />
             {t('Canon is reached through a tunnel or proxy')} <span className="muted">({t('automatic when a public address is set')})</span></label>
         </>
+      )}
+      {(proxy || info.trust_proxy || info.env_override || !!url.trim()) && (
+        <details className="small" open={!!info.trusted_proxies}>
+          <summary>{t('The tunnel or proxy runs on another computer')}</summary>
+          <div className="stack tight" style={{ marginTop: 6 }}>
+            <div className="muted">{t('Canon believes a tunnel or proxy on this computer, or next to it in Docker, about where visitors come from. For one on another computer, enter that computer’s IP address (commas between several). It must write the visitor’s address into X-Forwarded-For itself, not pass on what the visitor sent.')}</div>
+            <div className="row" style={{ flexWrap: 'nowrap' }}>
+              <input className="grow" style={{ width: 'auto' }} value={proxies} onChange={(e) => setProxies(e.target.value)} placeholder="192.168.1.5" spellCheck={false} aria-label={t('IP address of the proxy')} />
+              {info.env_override && <button className="btn primary" onClick={save} disabled={busy || !dirty}>{t('Save')}</button>}
+            </div>
+          </div>
+        </details>
       )}
       {check && <div className={`callout small ${check.ok ? 'lapis' : 'warn'}`}>{check.ok ? '✓ ' : ''}{check.message}</div>}
     </div>

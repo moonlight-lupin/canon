@@ -10,7 +10,8 @@ export interface Pending {
   kind: 'git' | 'download';
   at: string;
   by?: string;
-  status: 'installing' | 'rolled-back';
+  /** writing: its files are being put in place (interrupted, the launcher puts the previous ones back) */
+  status: 'writing' | 'installing' | 'rolled-back';
   git?: GitRecord;
   files?: FilesRecord;
   error?: string;
@@ -24,7 +25,7 @@ export function readPending(root: string): Pending | null;
 export function writePending(root: string, p: Pending): void;
 export function clearPending(root: string): void;
 export function readTarGz(gz: Buffer): ReleaseFile[];
-export function applyFiles(root: string, files: ReleaseFile[]): FilesRecord;
+export function applyFiles(root: string, files: ReleaseFile[], begin?: (record: FilesRecord) => void): FilesRecord;
 export function gitProblem(root: string): string | null;
-export function applyGit(root: string, tag: string, url: string): GitRecord;
+export function applyGit(root: string, tag: string, url: string, begin?: (g: GitRecord) => void): GitRecord;
 export function rollback(root: string, pending?: Pending | null): boolean;

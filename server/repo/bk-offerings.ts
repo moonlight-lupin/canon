@@ -25,7 +25,7 @@ const firstOfKind = (kind: string) => get<{ id: number }>('SELECT id FROM bk_acc
 const firstIncome = () => get<{ id: number }>("SELECT id FROM bk_accounts WHERE type = 'income' AND active = 1 ORDER BY code")?.id ?? null;
 
 /** The lines the books should have for a verified record (before netting what is already posted). */
-function targetLines(r: ServiceRecord, congregationId: number | null): { lines: Target[]; notes: string[] } {
+export function targetLines(r: ServiceRecord, congregationId: number | null): { lines: Target[]; notes: string[] } {
   const s = bkSettings();
   const notes: string[] = [];
   const debits = new Map<string, Target>();
@@ -33,6 +33,8 @@ function targetLines(r: ServiceRecord, congregationId: number | null): { lines: 
   // what each foreign currency was worth once exchanged, shared out over its offering lines
   const foreignTotal = new Map<string, number>();
   for (const o of r.offerings) if (o.currency && o.currency !== r.currency) foreignTotal.set(o.currency, (foreignTotal.get(o.currency) ?? 0) + o.amount);
+  // what a currency is worth is shared out over its lines; the last one takes the odd cents, so they add up to it
+  const foreignLeft = new Map<string, { amount: number; worth: number }>();
   for (const o of r.offerings) {
     if (!o.amount) continue;
     const map = s.fund_map[o.fund];
@@ -47,7 +49,9 @@ function targetLines(r: ServiceRecord, congregationId: number | null): { lines: 
     if (foreign) {
       const conv = r.foreign_cash?.[o.currency!]?.converted;
       const total = foreignTotal.get(o.currency!) ?? 0;
-      amount = conv != null && total ? Math.round((conv * o.amount) / total) : 0;
+      const left = foreignLeft.get(o.currency!) ?? { amount: total, worth: conv ?? 0 };
+      amount = conv != null && left.amount ? Math.round((left.worth * o.amount) / left.amount) : 0;
+      foreignLeft.set(o.currency!, { amount: left.amount - o.amount, worth: left.worth - amount });
       orig = { orig_currency: o.currency!, orig_amount: o.amount };
       if (o.method === 'cash') debitAccount = firstOfKind('foreign_cash') ?? debitAccount;
       if (conv == null) notes.push(`${o.currency} ${(o.amount / 100).toFixed(2)}: enter what it is worth in ${r.currency} on the line before posting.`);

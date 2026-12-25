@@ -6,13 +6,13 @@ import { all } from '../db.ts';
 import * as E from '../repo/equipment.ts';
 import { qrSvg } from '../repo/presentation.ts';
 import { BadRequest } from '../lib/table.ts';
-import { h, id, str } from './helpers.ts';
+import { h, id, str, apiRouter } from './helpers.ts';
 import { sendXlsx } from '../lib/xlsx-export.ts';
 import { uiLang } from './csv.ts';
 import { addressForOthers } from '../lib/lan.ts';
 import { churchToday } from '../lib/dates.ts';
 
-export const equipmentRoutes = express.Router();
+export const equipmentRoutes = apiRouter();
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const text = (max: number) => z.string().max(max).nullable().optional();
@@ -74,11 +74,11 @@ equipmentRoutes.post('/equipment/items/:id/files', express.raw({ type: () => tru
 }));
 equipmentRoutes.get('/equipment/files/:id', (req, res, next) => {
   try {
-    const { file, data } = E.fileData(Number(req.params.id));
+    const { file, data } = E.fileData(id(req));
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.setHeader('Cache-Control', 'private, no-cache');
     const inline = req.query.download !== '1';
     res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="${file.name.replace(/[^\w.() -]+/g, '_')}"`);
     res.type(file.mime).send(data);

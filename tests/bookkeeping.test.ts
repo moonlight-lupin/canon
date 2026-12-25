@@ -657,12 +657,43 @@ test('review: a posted journal keeps who posted it, when, and what reversed it â
 });
 
 test('review: amounts written with a decimal comma read right, in bank statements and journal imports', () => {
-  const cases: [string, number | null][] = [['12,50', 1250], ['1.234,50', 123450], ['1,234.50', 123450], ['1,234', 123400], ['12.345,6', 1234560], ['1.234.567', 123456700], ['(12.00)', -1200], ['-0', 0], ['abc', null]];
+  const cases: [string, number | null][] = [['12,50', 1250], ['1.234,50', 123450], ['1,234.50', 123450], ['1,234', 123400], ['12.345,6', 1234560], ['1.234.567', 123456700], ['(12.00)', -1200], ['-0', 0], ['abc', null],
+    // one dot before three digits may be thousands or decimals: never guessed at (0.22.0 audit: 50.375 read as 50,375.00)
+    ['50.375', null], ['1.234', null], ['(50.375)', null], ['0.375', 38], ['1234.567', 123457], ['50.3750', 5038], ['12.345.678', 1234567800]];
   for (const [s, cents] of cases) assert.equal(Bank.parseBankAmount(s), cents, s);
+  // the other amounts of a statement settle it: rupiah, say, written without decimals
+  assert.equal(Bank.dotsAreThousands(['750.000', '1.500.000']), true);
+  assert.equal(Bank.dotsAreThousands(['750.000', '1.234,50']), true);
+  assert.equal(Bank.dotsAreThousands(['750.000', '50.375']), false, 'nothing says so');
+  assert.equal(Bank.dotsAreThousands(['1.500.000', '12.50']), false, 'they contradict each other');
+  assert.equal(Bank.parseBankAmount('750.000', true), 75000000);
 });
 
 test('review: journal numbers go on past 9999 in a year', () => {
   run("INSERT INTO bk_journals (date, memo, status, kind, number, posted_by, posted_at) VALUES ('2034-06-01', 'Numbering (fictional)', 'posted', 'manual', '2034-9999', 'Test', '2034-06-01')");
   assert.equal(post('2034-06-02', 100).number, '2034-10000');
   assert.equal(post('2034-06-02', 100).number, '2034-10001');
+});
+
+test('0.22.0 audit: a journal fileâ€™s dates are all read one way, and an unclear amount stops its journal', async () => {
+  const { readJournalFile } = await import('../server/repo/bk-import.ts');
+  const account = get<{ code: string }>('SELECT code FROM bk_accounts WHERE active = 1 LIMIT 1')!.code;
+  const fund = get<{ code: string }>('SELECT code FROM bk_funds LIMIT 1')!.code;
+  const file = (rows: string[]) => Buffer.from(['Journal,Date,Account code,Fund,Debit,Credit', ...rows].join('\n'));
+  const pair = (ref: string, date: string, amount: string) => [`${ref},${date},${account},${fund},${amount},`, `${ref},${date},${account},${fund},,${amount}`];
+  const us = readJournalFile(file([...pair('A', '03/04/2033', '10.00'), ...pair('B', '12/25/2033', '10.00')]));
+  assert.deepEqual(us.journals.map((j) => j.date), ['2033-03-04', '2033-12-25'], 'the second date shows the month comes first');
+  const uk = readJournalFile(file([...pair('A', '03/04/2033', '10.00'), ...pair('B', '25/12/2033', '10.00')]));
+  assert.deepEqual(uk.journals.map((j) => j.date), ['2033-04-03', '2033-12-25']);
+  const odd = readJournalFile(file(pair('A', '2033-04-03', '50.375')));
+  assert.match(odd.journals[0].errors[0], /50\.375.*two decimals/);
+});
+
+test('0.22.0 audit: what foreign cash is worth is shared over its lines to the cent', async () => {
+  const { targetLines } = await import('../server/repo/bk-offerings.ts');
+  // three equal gifts worth 100.00 together: 33.33 + 33.33 + 33.34, not 99.99
+  const offerings = ['a', 'b', 'c'].map((fund) => ({ fund, method: 'cash', currency: 'MYR', amount: 10000 }));
+  const { lines } = targetLines({ currency: 'SGD', offerings, foreign_cash: { MYR: { converted: 10000 } } } as never, null);
+  assert.equal(lines.reduce((n, l) => n + l.debit, 0), 10000);
+  assert.equal(lines.reduce((n, l) => n + l.credit, 0), 10000);
 });

@@ -19,11 +19,11 @@ import { getSettings, updateSettings } from '../repo/settings.ts';
 import { serviceDocx } from '../export/docx.ts';
 import { freeshowProject } from '../export/freeshow.ts';
 import { buildFile } from '../repo/downloads.ts';
-import { h, id, sendFile, str } from './helpers.ts';
+import { h, id, sendFile, str, apiRouter } from './helpers.ts';
 import { BIBLE_USES, withRights } from '../../shared/bible-rights.ts';
 import { rightsWarnings } from '../repo/bible-rights.ts';
 
-export const serviceRoutes = express.Router();
+export const serviceRoutes = apiRouter();
 
 // ---------------------------------------------------------------- templates
 

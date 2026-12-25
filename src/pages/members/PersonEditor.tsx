@@ -124,15 +124,16 @@ export function PersonEditor({ id, households, onClose, onSaved }: { id: number 
   const erase = async () => {
     if (!id || !detail.data) return;
     const name = fullName(detail.data);
-    const typed = window.prompt(`${t('Erase this member’s personal data? Their name, contact details, dates, notes and church fields are cleared for good; qualifications, team places, time away, staff records and future duties are removed, and the change log forgets them. Past rotas and group histories keep an anonymous “(erased)” so counts stay right. Names typed on services and offering records (preacher, counters, signatures) are kept as church records. Export their personal data first if they asked for it.')}
+    const typed = window.prompt(`${t('Erase this member’s personal data? Their name, contact details, dates, notes and church fields are cleared for good; qualifications, team places, time away, staff records and future duties are removed, and the change log forgets them. Past rotas and group histories keep an anonymous “(erased)” so counts stay right. Names typed on services and offering records (preacher, counters, signatures) are kept as church records. Expense claims they submitted stay for the auditors, with their receipts and a masked name (Alan Tan: AXXX TXX), but without the drawn signature and where they were repaid; posted journals can’t be changed and keep the full name. Export their personal data first if they asked for it.')}
 
 ${t('Type the member’s name to confirm:')} ${name}`);
     if (typed === null) return;
-    const r = await run(() => api.post<{ kept: { services: number; records: number; items: number } }>(`/people/${id}/erase`, { confirm: typed }));
+    const r = await run(() => api.post<{ kept: { services: number; records: number; items: number; claims: number } }>(`/people/${id}/erase`, { confirm: typed }));
     if (r) {
       const kept = r.kept.services + r.kept.records + r.kept.items;
       window.alert(`${t('Personal data erased.')}${kept ? `
-${t('Their name is still typed on {n} services or records (kept as church records; listed in the export).').replace('{n}', String(kept))}` : ''}`);
+${t('Their name is still typed on {n} services or records (kept as church records; listed in the export).').replace('{n}', String(kept))}` : ''}${r.kept.claims ? `
+${t('Expense claims kept for the auditors, with a masked name: {n}.').replace('{n}', String(r.kept.claims))}` : ''}`);
       onSaved();
       onClose();
     }
