@@ -8,9 +8,10 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { seed } from '../seed/index.ts';
 import { z } from 'zod';
 import { getSettings, updateSettings } from '../repo/settings.ts';
+import { S3Error, connectS3, disconnectS3, listS3Backups, s3Status, syncToS3 } from '../lib/s3.ts';
 import {
-  DEFAULT_BACKUP_DIR, backupDir, backupPath, backupTrouble, checkFolder, createBackupAside, deleteBackup, lastBackupAt, lastRestore, listBackups, nextDue, prune,
-  newestEncrypted, restoreBackup, saveUpload,
+  DEFAULT_BACKUP_DIR, backupDir, backupPath, backupTrouble, checkFolder, copyFromS3, createBackupAside, deleteBackup, lastBackupAt, lastRestore, listBackups, nextDue, prune,
+  newestEncrypted, restoreBackup, saveUpload, testS3Restore,
 } from '../repo/backups.ts';
 import path from 'node:path';
 import { isAdmin } from '../lib/permissions.ts';
@@ -46,7 +47,7 @@ const encryptionStatus = () => {
 
 backupRoutes.get('/backups', adminOnly, (_req, res) => res.json(status()));
 
-/** Automatic backups or copies to Google Drive failing: shown to administrators on every page. */
+/** Automatic backups, or copies to Google Drive or the backup storage, failing: shown to administrators on every page. */
 backupRoutes.get('/backups/trouble', adminOnly, (_req, res) => res.json(backupTrouble()));
 
 backupRoutes.post('/backups', adminOnly, async (_req, res, next) => {
@@ -55,8 +56,11 @@ backupRoutes.post('/backups', adminOnly, async (_req, res, next) => {
     if (problem) return res.status(400).json({ error: problem });
     const b = await createBackupAside();
     const removed = prune(getSettings().backup.keep);
-    // to Google Drive in the background when connected (the result shows in Settings → Backups)
-    if (b.name.endsWith('.db.enc')) void syncToDrive({ name: b.name, path: b.path });
+    // to Google Drive and the backup storage in the background when connected (the result shows in Settings → Backups)
+    if (b.name.endsWith('.db.enc')) {
+      void syncToDrive({ name: b.name, path: b.path });
+      void syncToS3({ name: b.name, path: b.path });
+    }
     res.json({ created: b.name, size: b.size, removed, ...status() });
   } catch (e) {
     next(e);
@@ -218,3 +222,51 @@ backupRoutes.post('/backups/drive/files/:id/copy', adminOnly, drive(async (req) 
   logChange({ entity: 'backups', entity_id: null, action: 'update', summary: `Copied ${f.name} from Google Drive to this computer` });
   return { copied: path.basename(file), from: f.name, ...status() };
 }));
+
+// ---------------------------------------------------------------- S3-type storage (0.23.0)
+
+const s3 = (fn: (req: Request) => unknown) => async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.json(await fn(req));
+  } catch (e) {
+    if (e instanceof S3Error) return res.status(e.status).json({ error: e.message });
+    next(e);
+  }
+};
+const s3Log = (summary: string) => logChange({ entity: 'backups', entity_id: null, action: 'update', summary });
+
+backupRoutes.get('/backups/s3', adminOnly, s3(() => s3Status()));
+/** Connect, or change the settings: kept only once the storage has answered with them. */
+backupRoutes.post('/backups/s3/connect', adminOnly, s3(async (req) => {
+  const text = (max: number) => z.string().max(max).default('');
+  await connectS3(z.object({ endpoint: text(300), region: text(60), bucket: text(100), folder: text(200), access_key_id: text(200), secret_access_key: text(300) }).parse(req.body));
+  const c = s3Status();
+  s3Log(`Backup storage connected: ${c.bucket}${c.folder ? `/${c.folder}` : ''} at ${c.endpoint}`);
+  return c;
+}));
+backupRoutes.post('/backups/s3/disconnect', adminOnly, s3(() => {
+  disconnectS3();
+  s3Log('Backup storage disconnected');
+  return s3Status();
+}));
+/** Send the newest backup now, even if it was sent before. */
+backupRoutes.post('/backups/s3/upload', adminOnly, s3(async () => {
+  if (!s3Status().connected) throw new S3Error('The backup storage is not connected.');
+  if (!dbEncrypted()) throw new S3Error('Canon only sends backups of an encrypted Canon to the storage. Press Encrypt now first (Settings → Security & privacy).');
+  const b = newestEncrypted();
+  if (!b) throw new S3Error('There is no encrypted backup to send yet. Press Back up now.');
+  await syncToS3(b, () => undefined, true);
+  const after = s3Status();
+  if (after.last && !after.last.ok) throw new S3Error(after.last.error ?? 'The upload did not finish.');
+  return after;
+}));
+backupRoutes.get('/backups/s3/files', adminOnly, s3(async () => ({ files: await listS3Backups() })));
+/** Copy a backup from the storage into this computer's backup folder; restore it from the list as usual. */
+backupRoutes.post('/backups/s3/files/:name/copy', adminOnly, s3(async (req) => {
+  const from = String(req.params.name);
+  const file = await copyFromS3(from);
+  s3Log(`Copied ${from} from the backup storage to this computer`);
+  return { copied: path.basename(file), from, ...status() };
+}));
+/** Fetch the newest copy, open it and read it through; nothing of the church's data is touched. */
+backupRoutes.post('/backups/s3/test', adminOnly, s3(async () => ({ result: await testS3Restore(), status: s3Status() })));

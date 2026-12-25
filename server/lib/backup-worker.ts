@@ -11,8 +11,8 @@ const revive = (v: unknown): unknown => {
 };
 
 try {
-  runBackupJob(revive(workerData) as BackupJob);
-  parentPort!.postMessage({ ok: true });
+  const result = runBackupJob(revive(workerData) as BackupJob);
+  parentPort!.postMessage({ ok: true, result });
 } catch (e) {
   parentPort!.postMessage({ ok: false, error: (e as Error).message, code: (e as { code?: string }).code });
 }

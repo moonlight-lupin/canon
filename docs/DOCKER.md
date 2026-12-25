@@ -51,6 +51,8 @@ Canon runs as an unprivileged user (uid 1000) inside the container. When it star
 
 Backups can also go to the church's Google Drive (Settings → Backups → Google Drive). The sign-in uses a code at google.com/device, so it works from the container with no public address or port. The container only needs outbound HTTPS. See the user guide, "Backups to Google Drive".
 
+They can go to an S3 bucket as well, or instead (Settings → Backups → Backup storage), also one on the same NAS or in the same Docker network, e.g. `http://minio:9000`. A bucket on the NAS itself is lost with the NAS, so keep another copy elsewhere. See the user guide, "Backups to a storage bucket".
+
 ## Updates
 
 About Canon → **Updates** tells administrators when a newer version is out (Canon asks GitHub once a day; turn that off there). Canon can't replace its own image: update on the server with
@@ -94,9 +96,9 @@ Anything entered since the upgrade is not in that copy.
 
 ## A test copy of the church's data
 
-To try a new version on the church's real data (for example on a NAS, away from the office PC), restore a backup in the test Canon with **Settings → Backups → Restore from a file…** rather than copying the database by hand: the restore keeps the test Canon's own Google Drive connection, so it can't upload into, or tidy up, the church's Drive folder.
+To try a new version on the church's real data (for example on a NAS, away from the office PC), restore a backup in the test Canon with **Settings → Backups → Restore from a file…** rather than copying the database by hand: the restore keeps the test Canon's own connections to Google Drive and a backup storage, so it can't send to, or tidy up, the church's.
 
-Then start the test copy with `CANON_TEST_COPY=1` (in `.env` next to `docker-compose.yml`, or `environment:` in the compose file). A test copy sends no e-mail (no loan reminders, codes, rotas or notices to real members) and doesn't touch Google Drive; a banner says it is a test copy.
+Then start the test copy with `CANON_TEST_COPY=1` (in `.env` next to `docker-compose.yml`, or `environment:` in the compose file). A test copy sends no e-mail (no loan reminders, codes, rotas or notices to real members) and doesn't touch Google Drive or the backup storage; a banner says it is a test copy.
 
 ## Connecting claude.ai (optional)
 

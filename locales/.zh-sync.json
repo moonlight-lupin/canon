@@ -336,6 +336,10 @@
       "权限",
       "權限"
     ],
+    "Access key ID": [
+      "访问密钥 ID",
+      "訪問密鑰 ID"
+    ],
     "Access was not allowed in Google. Press Connect to try again.": [
       "Google 中未允许访问。请按“连接”再试一次。",
       "Google 中未允許訪問。請按“連接”再試一次。"
@@ -852,6 +856,10 @@
       "也把他们排进事奉表：下一堂聚会，以及一周后其副本（只填空缺）",
       "也把他們排進事奉表：下一堂聚會，以及一週後其副本（只填空缺）"
     ],
+    "Also send every backup to a bucket: Amazon S3, Cloudflare R2, Backblaze B2, DigitalOcean Spaces, or the church’s own S3 server. Use it beside Google Drive, or instead of it. Canon only adds backups there and never deletes any: the storage’s own rule removes old ones.": [
+      "把每份备份也送到一个存储桶：Amazon S3、Cloudflare R2、Backblaze B2、DigitalOcean Spaces，或教会自己的 S3 服务器。可与 Google 云端硬盘并用，也可取代它。Canon 只在那里新增备份，从不删除：旧备份由存储本身的规则清除。",
+      "把每份備份也送到一個存儲桶：Amazon S3、Cloudflare R2、Backblaze B2、DigitalOcean Spaces，或教會自己的 S3 服務器。可與 Google 雲端硬盤並用，也可取代它。Canon 只在那裡新增備份，從不刪除：舊備份由存儲本身的規則清除。"
+    ],
     "Also send every backup to a “Canon backups” folder in the church’s Google Drive, keeping the newest ones. Canon sees only the files it puts there. It uses your church’s own Google sign-in client — the guide shows how to make one (about 10 minutes, once).": [
       "也把每份备份传到教会 Google 云端硬盘的“Canon backups”文件夹，并保留最新的几份。Canon 只能看到它放进去的文件。它使用教会自己的 Google 登录客户端——指南说明如何建立（只需一次，约 10 分钟）。",
       "也把每份備份傳到教會 Google 雲端硬盤的“Canon backups”文件夾，並保留最新的幾份。Canon 只能看到它放進去的文件。它使用教會自己的 Google 登錄客戶端——指南說明如何建立（只需一次，約 10 分鐘）。"
@@ -1328,6 +1336,14 @@
       "备份已保存。",
       "備份已保存。"
     ],
+    "Backup storage (S3)": [
+      "备份存储（S3）",
+      "備份存儲（S3）"
+    ],
+    "Backup storage disconnected.": [
+      "备份存储已断开。",
+      "備份存儲已斷開。"
+    ],
     "Backups": [
       "备份",
       "備份"
@@ -1356,9 +1372,17 @@
       "从 {when} 起，备份一直未能送达 Google Drive。",
       "從 {when} 起，備份一直未能送達 Google Drive。"
     ],
+    "Backups have not reached the backup storage since {when}.": [
+      "备份自 {when} 起未能送达备份存储。",
+      "備份自 {when} 起未能送達備份存儲。"
+    ],
     "Backups in Drive": [
       "云端硬盘中的备份",
       "雲端硬盤中的備份"
+    ],
+    "Backups in the storage": [
+      "存储中的备份",
+      "存儲中的備份"
     ],
     "Balance": [
       "余额",
@@ -1611,6 +1635,10 @@
     "Brought forward": [
       "承前页",
       "承前頁"
+    ],
+    "Bucket": [
+      "存储桶",
+      "存儲桶"
     ],
     "Built-in": [
       "内置",
@@ -2436,21 +2464,37 @@
       "各堂",
       "各堂"
     ],
+    "Connect": [
+      "连接",
+      "連接"
+    ],
     "Connect Google Drive": [
       "连接 Google 云端硬盘",
       "連接 Google 雲端硬盤"
     ],
+    "Connect a storage": [
+      "连接存储",
+      "連接存儲"
+    ],
     "Connected": [
-      "连接时间",
-      "連接時間"
+      "已连接",
+      "已連接"
     ],
     "Connected agents": [
       "已连接的 AI",
       "已連接的 AI"
     ],
+    "Connected on": [
+      "连接时间",
+      "連接時間"
+    ],
     "Connected to": [
       "已连接到",
       "已連接到"
+    ],
+    "Connected: the storage answered. Now send a backup.": [
+      "已连接：存储已回应。现在请传送一份备份。",
+      "已連接：存儲已回應。現在請傳送一份備份。"
     ],
     "Connector URL": [
       "连接器网址",
@@ -3408,6 +3452,10 @@
       "立即加密它们",
       "立即加密它們"
     ],
+    "Encrypt this Canon first (Settings → Security & privacy): only the backups of an encrypted Canon are sent here.": [
+      "请先加密这个 Canon（设置 → 安全与隐私）：只有已加密的 Canon 所做的备份才会送到这里。",
+      "請先加密這個 Canon（設置 → 安全與隱私）：只有已加密的 Canon 所做的備份才會送到這裡。"
+    ],
     "Encrypted": [
       "已加密",
       "已加密"
@@ -3716,6 +3764,10 @@
       "女",
       "女"
     ],
+    "Fetches the newest backup from the storage, opens it and reads it through. Canon’s data isn’t touched.": [
+      "从存储取回最新的备份，打开并通读一遍。不会动到 Canon 的资料。",
+      "從存儲取回最新的備份，打開並通讀一遍。不會動到 Canon 的資料。"
+    ],
     "File": [
       "文件",
       "文件"
@@ -3812,6 +3864,10 @@
       "收起此部分",
       "收起此部分"
     ],
+    "Folder in the bucket": [
+      "存储桶内的文件夹",
+      "存儲桶內的文件夾"
+    ],
     "Follow-up": [
       "跟进",
       "跟進"
@@ -3851,6 +3907,10 @@
     "For every reading in this service; a reading can choose its own.": [
       "用于本堂聚会的所有读经；个别读经可另选译本。",
       "用於本堂聚會的所有讀經；個別讀經可另選譯本。"
+    ],
+    "For example eu-west-1. Leave it empty when the storage doesn’t name one.": [
+      "例如 eu-west-1。存储没有注明区域时请留空。",
+      "例如 eu-west-1。存儲沒有註明區域時請留空。"
     ],
     "For example: interested in the Christian faith, a believer not yet baptised, a baptised Christian, visiting. Visitors may choose one or none. Remove them all to leave the question out. Kept as private as contact details.": [
       "例如：慕道友、已信主未受洗、已受洗的基督徒、路过或旅行中。新朋友可选一项或不选。全部删除即不问这一题。与联络资料一样保密。",
@@ -3927,6 +3987,10 @@
     "From the register": [
       "从名册选择",
       "從名冊選擇"
+    ],
+    "From the storage’s page, without the bucket. For Amazon, leave it empty and enter the region.": [
+      "来自存储服务的页面，不含存储桶名称。使用 Amazon 时请留空，填写区域即可。",
+      "來自存儲服務的頁面，不含存儲桶名稱。使用 Amazon 時請留空，填寫區域即可。"
     ],
     "Full screen": [
       "全屏",
@@ -4900,6 +4964,10 @@
       "在任期间请留空",
       "在任期間請留空"
     ],
+    "Leave empty to keep the one there is.": [
+      "留空则保留现有的密钥。",
+      "留空則保留現有的密鑰。"
+    ],
     "Leave empty to use": [
       "留空则使用",
       "留空則使用"
@@ -5124,6 +5192,10 @@
       "歌词：{n} 张",
       "歌詞：{n} 張"
     ],
+    "Made {when}. Members: {members}. Services: {services}. Archived years: {archives}.": [
+      "做于 {when}。会友：{members}。聚会：{services}。已归档的年份：{archives}。",
+      "做於 {when}。會友：{members}。聚會：{services}。已歸檔的年份：{archives}。"
+    ],
     "Main language": [
       "主要语言",
       "主要語言"
@@ -5163,6 +5235,10 @@
     "Make and model": [
       "品牌型号",
       "品牌型號"
+    ],
+    "Make it at the storage first; keep it private.": [
+      "请先在存储服务建立，并保持私有。",
+      "請先在存儲服務建立，並保持私有。"
     ],
     "Make one in Library → QR codes & notes": [
       "在「资料库 → 二维码与短句」中制作",
@@ -5811,6 +5887,10 @@
     "No backups in Drive yet.": [
       "云端硬盘中还没有备份。",
       "雲端硬盤中還沒有備份。"
+    ],
+    "No backups in the storage yet.": [
+      "存储中还没有备份。",
+      "存儲中還沒有備份。"
     ],
     "No backups yet. Press Back up now.": [
       "还没有备份。请按「立即备份」。",
@@ -7700,6 +7780,10 @@
       "刷新",
       "刷新"
     ],
+    "Region": [
+      "区域",
+      "區域"
+    ],
     "Regular": [
       "常来聚会",
       "常來聚會"
@@ -7967,6 +8051,10 @@
     "Restore from a file…": [
       "从文件还原…",
       "從文件還原…"
+    ],
+    "Restore tested {when}: {file} was fetched, opened and read through.": [
+      "已测试还原（{when}）：已取回、打开并通读 {file}。",
+      "已測試還原（{when}）：已取回、打開並通讀 {file}。"
     ],
     "Restored.": [
       "已恢复。",
@@ -8328,6 +8416,10 @@
       "节期颜色",
       "節期顏色"
     ],
+    "Secret access key": [
+      "秘密访问密钥",
+      "秘密訪問密鑰"
+    ],
     "Section": [
       "段落",
       "段落"
@@ -8459,6 +8551,10 @@
     "Sent to Google Drive.": [
       "已传送到 Google 云端硬盘。",
       "已傳送到 Google 雲端硬盤。"
+    ],
+    "Sent to the backup storage.": [
+      "已传送到备份存储。",
+      "已傳送到備份存儲。"
     ],
     "Separate money-out and money-in columns": [
       "支出和存入分两栏",
@@ -9176,9 +9272,17 @@
       "停止使用 Google Drive",
       "停止使用 Google Drive"
     ],
+    "Stop using this storage? Canon forgets its key and sends no more backups there; the backups already in it stay.": [
+      "停止使用这个存储？Canon 会删除它的密钥，不再把备份送到那里；已在其中的备份会保留。",
+      "停止使用這個存儲？Canon 會刪除它的密鑰，不再把備份送到那裡；已在其中的備份會保留。"
+    ],
     "Storage": [
       "储存空间",
       "儲存空間"
+    ],
+    "Storage address": [
+      "存储地址",
+      "存儲地址"
     ],
     "Stored only in your Canon database and never shown again.": [
       "只保存在您的 Canon 数据库中，保存后不再显示。",
@@ -9336,13 +9440,21 @@
       "测试",
       "測試"
     ],
-    "Test copy: Canon sends no e-mail here and leaves Google Drive alone.": [
-      "测试副本：这里的 Canon 不会寄出电邮，也不会动用 Google Drive。",
-      "測試副本：這裡的 Canon 不會寄出電郵，也不會動用 Google Drive。"
+    "Test a restore": [
+      "测试还原",
+      "測試還原"
+    ],
+    "Test copy: Canon sends no e-mail here, and leaves Google Drive and the backup storage alone.": [
+      "测试副本：这里的 Canon 不会寄出电邮，也不会动用 Google 云端硬盘和备份存储。",
+      "測試副本：這裡的 Canon 不會寄出電郵，也不會動用 Google 雲端硬盤和備份存儲。"
     ],
     "Test e-mail sent. Check the inbox (and the spam folder).": [
       "测试邮件已发出。请查看收件箱（以及垃圾邮件夹）。",
       "測試郵件已發出。請查看收件箱（以及垃圾郵件夾）。"
+    ],
+    "Testing…": [
+      "测试中…",
+      "測試中…"
     ],
     "Text": [
       "内容",
@@ -9731,6 +9843,10 @@
     "The rest of the page, under the section before it": [
       "前一部分下方的余下版面",
       "前一部分下方的餘下版面"
+    ],
+    "The restore test failed ({when}): {error}": [
+      "还原测试失败（{when}）：{error}",
+      "還原測試失敗（{when}）：{error}"
     ],
     "The reversing draft is ready: check it, then post it.": [
       "冲销草稿已准备好：请检查后再过账。",
@@ -10495,6 +10611,10 @@
     "Upper right": [
       "右上角",
       "右上角"
+    ],
+    "Use a key for this bucket only that may list, read and write. It doesn’t need to delete, and is safer without.": [
+      "请使用只限这个存储桶、可列出、读取和写入的密钥。它不需要删除权限，没有更安全。",
+      "請使用只限這個存儲桶、可列出、讀取和寫入的密鑰。它不需要刪除權限，沒有更安全。"
     ],
     "Use a translation your church has permission to use: ask the publisher or Bible society (e.g. Crossway for ESV, the Hong Kong Bible Society for 和合本修订版, the Indonesian Bible Society for Alkitab) for a licensed text file.": [
       "请使用本教会已获授权的译本：向出版社或圣经公会（如 ESV 的 Crossway、和合本修订版的香港圣经公会、Alkitab 的印尼圣经公会）索取授权的经文文件。",
@@ -12292,6 +12412,10 @@
       "Canon 连续两次未能把备份送到 Google Drive：{error}",
       "Canon 連續兩次未能把備份送到 Google Drive：{error}"
     ],
+    "Canon could not send its backup to the backup storage, twice in a row: {error}": [
+      "Canon 连续两次未能把备份送到备份存储：{error}",
+      "Canon 連續兩次未能把備份送到備份存儲：{error}"
+    ],
     "Canon test e-mail": [
       "Canon 测试邮件",
       "Canon 測試郵件"
@@ -12303,6 +12427,10 @@
     "Canon’s backups are not reaching Google Drive": [
       "Canon 的备份未能送达 Google Drive",
       "Canon 的備份未能送達 Google Drive"
+    ],
+    "Canon’s backups are not reaching the backup storage": [
+      "Canon 的备份未能送达备份存储",
+      "Canon 的備份未能送達備份存儲"
     ],
     "Change log": [
       "修改记录",
@@ -12750,7 +12878,7 @@
     ]
   },
   "guide": [
-    "78312b3de60cfcae",
-    "a4473793acb14dfa"
+    "a966df3c444a876a",
+    "91c687180bbb0222"
   ]
 }

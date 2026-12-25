@@ -95,6 +95,7 @@ async function emailNotice(userId: number, kind: NoticeKind, d: NoticeDetail) {
 const ADMIN_WORDS = {
   backup_failing: { subject: 'Canon’s automatic backups are failing', what: 'Canon could not make its automatic backup, twice in a row: {error}' },
   drive_failing: { subject: 'Canon’s backups are not reaching Google Drive', what: 'Canon could not send its backup to Google Drive, twice in a row: {error}' },
+  s3_failing: { subject: 'Canon’s backups are not reaching the backup storage', what: 'Canon could not send its backup to the backup storage, twice in a row: {error}' },
 } as const;
 const ADMIN_DO = 'Until this is put right, new work in Canon is not backed up as it should be. Open Settings → Backups: it shows where backups go, and you can try again there.';
 

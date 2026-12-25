@@ -14,6 +14,11 @@ What changed in each version: [CHANGELOG.md](../CHANGELOG.md).
 
 Tests run on Windows, macOS and Linux, on Node.js 24, for every change ([CI](../.github/workflows/ci.yml)); the Docker image is built and started for every change too, with a backup, `docker stop` and a restore ([Docker check](../.github/workflows/docker-check.yml)).
 
+## Upgrading to 0.23.0
+
+- Nothing changes until an administrator connects a storage in Settings → Backups. The database doesn't change.
+- **Before going back to an older version,** nothing is needed: it ignores the connection and sends nothing there.
+
 ## Upgrading to 0.22.1
 
 - Every account keeps the role it has. The database doesn't change.

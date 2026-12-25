@@ -10,6 +10,8 @@ import { firstAdminId, memberLinkProblem } from '../auth.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { unlistedProxy } from '../lib/proxies.ts';
+import { driveConfig } from '../lib/gdrive.ts';
+import { s3Config } from '../lib/s3.ts';
 import { all, dbEncrypted, get, onDbReplaced, run, type SqlValue } from '../db.ts';
 import { config } from '../config.ts';
 import { getMeta, getSettings, setMeta } from './settings.ts';
@@ -192,7 +194,10 @@ export function securityChecklist(): CheckItem[] {
   const enc = backupKeyState(s.backup.encrypted);
   const dir = backupDir();
   const inside = path.resolve(dir).toLowerCase().startsWith(path.resolve(config.root).toLowerCase());
-  items.push(SYNCED.test(dir)
+  const sent = [driveConfig()?.last?.ok ? 'Google Drive' : '', s3Config()?.last?.ok ? 'the backup storage' : ''].filter(Boolean).join(' and ');
+  items.push(sent
+    ? { key: 'backup_place', status: 'ok', title: 'Where backups are kept', detail: `Backups go to ${dir}, and encrypted copies to ${sent}.`, link: '/settings?tab=backups' }
+    : SYNCED.test(dir)
     ? { key: 'backup_place', status: 'info', title: 'Where backups are kept', detail: `Backups go to a folder synced to a cloud account (${dir}): a good copy away from this computer, as long as the account is the church’s and only the people who need it can open it${dbEncrypted() || enc.encrypted ? '. The files are encrypted.' : ' — the files are full, unencrypted copies of the database.'}`, link: '/settings?tab=backups' }
     : inside
       ? { key: 'backup_place', status: 'warn', title: 'Where backups are kept', detail: `Backups are in Canon’s own folder (${dir}), on the same drive as the database. If that drive fails, both are lost: copy them regularly to a USB drive or another computer the office controls.`, link: '/settings?tab=backups' }

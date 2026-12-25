@@ -2,6 +2,7 @@
 import { dateLocale } from '../../../shared/languages.ts';
 import { StorageCard } from './SecurityTab.tsx';
 import { DriveCard } from './DriveCard.tsx';
+import { StorageBackupCard } from './StorageBackupCard.tsx';
 import '../reports.css';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, api, useApi } from '../../api.ts';
@@ -186,6 +187,7 @@ export default function BackupsTab() {
       </section>
 
       <DriveCard encrypted={s.encrypted} onCopied={() => st.reload()} />
+      <StorageBackupCard dbEncrypted={!!s.db_encrypted} onCopied={() => st.reload()} />
 
       <section className="card flush">
         <div className="card-head" style={{ padding: '14px 18px 0' }}>

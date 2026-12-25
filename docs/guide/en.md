@@ -714,15 +714,15 @@ Claude looks at your past services first: the same Sunday last year, the same se
 
 ## Backups and moving to Docker
 
-- **Back up**: [Settings → Backups](/settings?tab=backups). Press **Back up now**, or turn on **Automatic backups** (daily or weekly; older ones are removed). Set the **Backup folder** to a USB drive or a synced folder (OneDrive, Dropbox) on an account the church controls, and press **Check** — or let Canon send each backup to the church's Google Drive itself: see [Backups to Google Drive](#google-drive). Backups are full copies with personal data — keep them where only the office can open them.
+- **Back up**: [Settings → Backups](/settings?tab=backups). Press **Back up now**, or turn on **Automatic backups** (daily or weekly; older ones are removed). Set the **Backup folder** to a USB drive or a synced folder (OneDrive, Dropbox) on an account the church controls, and press **Check** — or let Canon send each backup to the church's Google Drive itself: see [Backups to Google Drive](#google-drive), or to an S3 bucket: see [Backups to a storage bucket](#backup-storage). Backups are full copies with personal data — keep them where only the office can open them.
 - **Encryption**: backups are always encrypted (`.db.enc`), with a key of their own — not the database's. On this computer they restore by themselves. On another computer (a new office PC, Docker on a server), or for a backup made before the recovery key was replaced, Canon asks for the **recovery key** with the ID it names when you restore.
-- **One file holds everything** (since 0.19.3): each backup of an encrypted Canon contains the database **and every archived year**, so that one file — on a USB drive or in Google Drive — brings back all the church's data. Restoring it puts its archived years back as well; the archived years Canon had before are set aside in `data/pre-restore/`, not deleted. A backup that was damaged or cut short on the way is refused, and nothing changes.
+- **One file holds everything** (since 0.19.3): each backup of an encrypted Canon contains the database **and every archived year**, so that one file — on a USB drive, in Google Drive or in a storage bucket — brings back all the church's data. Restoring it puts its archived years back as well; the archived years Canon had before are set aside in `data/pre-restore/`, not deleted. A backup that was damaged or cut short on the way is refused, and nothing changes.
 - **A Canon from before 0.19.0** isn't encrypted until an administrator presses **Encrypt now…** in the red banner (or in Settings → Security & privacy → Encryption) and enters their password. Canon makes a backup, encrypts the database, shows the recovery key once, then encrypts the plain copies it holds — backups, the copies kept before upgrades and the archived years — and removes the plain originals. That last part goes on in the background while you work, and Settings → Security & privacy → Encryption shows how many are left. Database files it didn't make (a copy you saved yourself) are listed and left as they are. Copies it couldn't encrypt then (a drive unplugged) stay listed in Settings → Security & privacy → Encryption: **Encrypt them now** when the drive is back. Deleted files can stay readable on the disk until they're overwritten, so keep disk encryption (BitLocker) on too.
 - **Canon locked**: if Canon starts under another Windows account, or the data is moved to a new computer, its keys can't open by themselves. Canon then shows one page, **Canon is locked**, on the computer it runs on (other computers are told to go there): type the recovery key and Canon starts as usual — and opens by itself from then on.
 - **Before 0.19.0, backups were encrypted with a backup password** (Settings → Backups, while the database isn't encrypted): those still restore with their password.
 - **Backup password (a Canon not encrypted yet)**: on the Backups tab, set a **backup password** (at least 10 characters) and press **Encrypt backups**. From then on every backup, and the archive copies made with it, is encrypted (`.db.enc`), so a lost USB drive or a shared cloud folder doesn't expose members' data. This computer remembers the key: automatic backups need no one, and its own backups restore without the password. On another computer, or for a backup made before you changed the password, Canon asks for the password when you restore. Keep the password with the church's records: without it, an encrypted backup can't be opened by anyone. **Stop encrypting** makes new backups plain copies again. If this computer's key file goes missing or is damaged while encryption is on, backups stop and the tab says so — they are never made unencrypted instead: set the backup password again, or press **Stop encrypting**.
 - **Storage** (top of the Backups tab): how big the database is, what uses the space (Bible texts, pictures, records, logs…), the backups folder, the free space on the drive and how fast Canon grows (measured from one reading a day), with a warning well before space runs out.
-- **When backups fail**: if an automatic backup, or sending it to Google Drive, fails, administrators see a red banner on every page saying since when and why, with **Open Backups**; after the second failure in a row Canon also e-mails the administrators whose member record has an address (when e-mail is set up). Canon keeps trying by itself, and the banner goes when it works again. If Google has ended Canon's access, connect again in Settings → Backups, or press **Stop using Google Drive** there.
+- **When backups fail**: if an automatic backup, or sending it to Google Drive or the backup storage, fails, administrators see a red banner on every page saying since when and why, with **Open Backups**; after the second failure in a row Canon also e-mails the administrators whose member record has an address (when e-mail is set up). Canon keeps trying by itself, and the banner goes when it works again. If Google has ended Canon's access, connect again in Settings → Backups, or press **Stop using Google Drive** there.
 - **Restore**: press **Restore** next to a saved backup, or **Restore from a file…** to use a backup file from this computer (a USB drive, another Canon). Canon first saves a copy of the current data, so a restore can be undone by restoring that copy; changes made since the backup are lost. Everyone else is signed out, you may need to sign in again, and AI assistants have to be connected again. If the backup can't be used, nothing changes. If Canon will not start at all, the page also lists the steps to restore by hand.
 - **Updating from inside Canon** (administrators; Windows PC or Mac): **About Canon** (bottom of the sidebar) has an **Updates** card. Canon asks GitHub once a day whether there is a newer version (**Check once a day**; **Check now** asks at once; nothing about the church is sent), and the sidebar shows **Canon … is available** when there is. **Update now…** makes a backup, gets the new version and restarts Canon: it is unavailable for a minute or two while it installs what it needs and rebuilds, and the page reloads by itself. If the new version can't be prepared, Canon goes back to the version you had and says so on the card. This works when Canon was started with `start-canon.bat` / `start-canon.command` (also in the background); a git copy with changes of its own is left for you to update with git. In Docker, Canon only says that there is a new version: update it on the server with `docker compose pull`, then `docker compose up -d`.
 - **Updating Canon by hand**: make a backup, close the Canon window (in the background: right-click Canon's icon → **Exit**), put the new version's files over the old ones (or `git pull`), then start `start-canon.bat` again (in the background: open **Canon** from the Start menu). It installs and rebuilds what changed. The database is upgraded on the first start, and a copy of it from before the upgrade is kept in `data/pre-upgrade/` (the newest three). If the new version has a problem, that copy lets you go back: see `docs/UPGRADING.md`. An older Canon refuses to open a database that a newer Canon has upgraded, so it cannot damage it. What changed in each version: `CHANGELOG.md`.
@@ -732,9 +732,9 @@ Claude looks at your past services first: the same Sunday last year, the same se
 
 ```flow
 [Every day] Canon makes a backup: one encrypted file with the database and every archived year
-It goes to the backup folder (a USB drive, a synced folder) | And to the church's Google Drive, when connected
+It goes to the backup folder (a USB drive, a synced folder) | And to the church's Google Drive or storage bucket, when connected
 [New computer] Install Canon (or Docker) and start it: it is empty, with keys of its own
-**Copy to this computer** from Google Drive | Or **Restore from a file…** from the USB drive
+**Copy to this computer** from Google Drive or the storage bucket | Or **Restore from a file…** from the USB drive
 **Restore**, typing the **recovery key** the backup names
 The church's data is back — members, records, the books and the archived years
 ```
@@ -814,6 +814,43 @@ Use the church's Google account, not someone's personal one, so the backups stay
 - *The code expired*: you have about 30 minutes to enter it. Press **Connect Google Drive** for a new one.
 - *The Drive is full*: free some space there, or lower **Keep the newest in Drive**.
 - *Someone deleted the "Canon backups" folder*: Canon makes a new one at the next upload.
+
+### Backups to a storage bucket (S3) {#backup-storage}
+
+Canon can also send every backup to a **bucket** at a storage service: Amazon S3, Cloudflare R2, Backblaze B2, DigitalOcean Spaces, or the church's own S3 server (such as MinIO). Use it beside Google Drive, or instead of it. It suits a church whose IT helper already has such an account; otherwise Google Drive is simpler.
+- Canon sends only the backups of an **encrypted** Canon, just as they are. The storage never has the keys, so it can't read them.
+- Each backup is complete: one copy and the **recovery key** bring everything back.
+- Canon only **adds** backups there. It never deletes any, so its key doesn't need that right: someone who breaks into Canon's computer then can't delete the copies too.
+
+**Setting it up**
+
+1. At the storage service, make a **private bucket**, for example `church-backups`.
+2. Add a rule there (often called a **lifecycle rule**) that deletes files after, say, 180 days. Canon doesn't remove old copies there. Choose a time much longer than the time between backups.
+3. If the service offers **versioning** or a **lock** on files, turn it on: a file that is replaced or deleted can then still be recovered.
+4. Make an **access key** for this bucket only, which may list, read and write files. Leave out deleting if the service lets you.
+5. In Canon, open [Settings → Backups](/settings?tab=backups) → **Backup storage (S3)** → **Connect a storage**. Enter the **Storage address** (for Amazon, only the **Region**), the **Bucket**, the **Access key ID** and the **Secret access key**, and press **Connect**. Canon asks the storage before it saves anything, and says what is wrong if it doesn't answer.
+6. Press **Send the newest backup now**, then **Test a restore**.
+
+From then on every backup, made by hand or automatically, is sent by itself.
+
+**Test a restore** fetches the newest copy, opens it and reads it through, then says when it was made and how many members and services it holds. The church's data isn't touched. Do it now and then: a backup that has never been opened is only a hope.
+
+**Restoring**
+
+1. On a new computer, start Canon and connect the same storage, as in step 5.
+2. Press **Backups in the storage**, then **Copy to this computer** next to the one you want.
+3. It is now in **Saved backups**: press **Restore**. On another computer than the one that made it, Canon asks for the **recovery key**.
+
+Canon never restores by itself.
+
+**Good to know**
+
+- **Disconnect** makes Canon forget the key. The copies stay; remove the key at the storage service too.
+- **Restoring an older backup** keeps the connection, as it keeps the backup folder.
+- Keep the storage's sign-in with the church's records, but **apart from the recovery key**: whoever has both can read the church's data.
+- *"The storage does not accept this key"*: copy the ID and the secret again; the secret is often shown only once, so you may need a new key.
+- *"The bucket is in another region or at another address"*: enter the region the message names, or the address on the bucket's own page.
+- *"The storage does not let this key do that"*: the key must be allowed to list the bucket, and to read and write files in it.
 
 ## FAQ and troubleshooting
 

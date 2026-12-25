@@ -9,7 +9,7 @@ What CI already checks for every change, so it needn't be repeated by hand to kn
 - the Docker image built and started on **amd64 and arm64** (0.22.0): healthy, a backup made inside it and encrypted,
   `docker stop` in normal use and during start-up exits cleanly, the backup restored by hand, and a melody with Chinese
   words drawn inside the container ([Docker check](../.github/workflows/docker-check.yml));
-- a backup restored alone onto an empty computer with the recovery key, and through Google Drive (`tests/`).
+- a backup restored alone onto an empty computer with the recovery key, and through Google Drive and S3-type storage, both stand-ins (`tests/`).
 
 How to record a result: one row per run, with the date, the Canon version (About Canon), the machine, **Pass** or
 **Fail**, and anything unexpected. A failure goes to an issue; the row links it. Write only fictional data into an
@@ -32,6 +32,21 @@ Set up as in [DOCKER.md](DOCKER.md). Use a **test copy** for A7 (below), never t
 | A9 | A new NAS, or a new volume: start Canon empty, then restore a backup by hand with the recovery key (DOCKER.md, "Restoring a backup") | Canon starts with that backup's data; a new recovery key is shown once |
 
 | Date | Version | Machine (model, processor) | A1–A9 | Notes |
+|---|---|---|---|---|
+| | | | | |
+
+## S3. One real storage bucket (0.23.0)
+
+Needed once, before 0.23.0 is released. Use a bucket and a key made for this test, and remove both afterwards. A test Canon with made-up members will do; not one with `CANON_TEST_COPY=1`, which sends nothing.
+
+| # | Do | Expect |
+|---|---|---|
+| S1 | Settings → Backups → **Backup storage (S3)** → **Connect a storage**, with a key that can't delete if the provider offers one | **Connected**; the same with a wrong secret key says that the storage doesn't accept it |
+| S2 | **Back up now** | Within a minute **Last sent** names the backup, and the file is in the bucket |
+| S3 | **Test a restore** | The number of members and services of that backup |
+| S4 | On another, empty Canon: connect the same bucket, **Backups in the storage** → **Copy to this computer** → **Restore** | It asks for the recovery key, then holds the first Canon's data |
+
+| Date | Version | Storage (provider, region) | S1–S4 | Notes |
 |---|---|---|---|---|
 | | | | | |
 

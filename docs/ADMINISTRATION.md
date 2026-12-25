@@ -15,7 +15,7 @@ Environment variables are optional overrides:
 | `CANON_TRUST_PROXY` | — | Honours `X-Forwarded-*` from a proxy on this computer, or beside Canon in Docker (Cloudflare Tunnel, Caddy). Automatic once a public address is set. A proxy on another computer: see [Proxies](#a-tunnel-or-proxy-in-front-of-canon). |
 | `CANON_KEY_FILE` | — | A file (at least 32 bytes, e.g. a Docker secret) that locks Canon's encryption keys, kept outside the data folder. See [Encryption](#encryption). |
 | `CANON_ENCRYPT` | — | `0` keeps a **new** database plain (not recommended). An existing database is never changed by it. |
-| `CANON_TEST_COPY` | — | `1` for a test copy of the church's data: no e-mail is sent and Google Drive is left alone; a banner says so. See [DOCKER.md](DOCKER.md#a-test-copy-of-the-churchs-data). |
+| `CANON_TEST_COPY` | — | `1` for a test copy of the church's data: no e-mail is sent, and Google Drive and the backup storage are left alone; a banner says so. See [DOCKER.md](DOCKER.md#a-test-copy-of-the-churchs-data). |
 
 **Security headers.** Canon sends a Content-Security-Policy with every page (0.20.1): scripts run only from Canon itself (never inline or from another site), nothing is loaded from elsewhere, and another site can't show Canon inside a frame of its page. A proxy in front of Canon (Cloudflare, Caddy, nginx) should pass it on unchanged, not replace it with one of its own. The visitor form, the AI sign-in page and uploaded files keep stricter policies of their own.
 
@@ -168,6 +168,30 @@ How it works:
 - **Restores:** the connection is kept across restores, like the backup folder.
 - **What is stored:** the client secret and Google's refresh token are in the database (settings key `_gdrive`).
 - **Network:** Canon needs outbound HTTPS to `oauth2.googleapis.com` and `www.googleapis.com`.
+
+### Backup storage (S3)
+
+Canon can also send each backup of an encrypted Canon to a bucket (0.23.0): Amazon S3, Cloudflare R2, Backblaze B2, DigitalOcean Spaces, or an own server such as MinIO. The steps are in the user guide, under "Backups to a storage bucket" (`docs/guide/en.md#backup-storage`).
+
+- **The key** needs three rights on this one bucket: list it, read files, write files. Canon never sends a delete. For Amazon, a policy for an IAM user (put your own bucket's name in):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::church-backups" },
+    { "Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject"], "Resource": "arn:aws:s3:::church-backups/canon/*" }
+  ]
+}
+```
+
+- **Writing can also replace a file.** Turn on versioning, or an object lock, so that a stolen key can't spoil the copies there. If the provider's keys can always delete, this matters more.
+- **Old copies** are removed by the storage's own lifecycle rule. With versioning on, let the rule remove old versions too.
+- **Names:** `canon-<date>-<time>-<8 characters>.db.enc`, where the last part comes from the file's SHA-256. Two Canons sharing a folder never overwrite each other's copies, but give each its own folder all the same: "the newest" may otherwise be the other one's.
+- **When:** after **Back up now** and automatic backups. A backup made with `npm run backup`, or one that didn't arrive, is sent at a later half-hourly check. One file goes in one request, up to 5 GB.
+- **Address:** `https://` only, except for a server on the church's own network (a private address, or a name such as `minio` or `nas.local`). Canon signs its requests (AWS Signature Version 4), so the secret key is never sent, and it follows no redirects.
+- **What is stored:** the address, bucket, key ID and secret key are in the database; the secret key is also sealed with Canon's own keys. The connection belongs to the computer and is kept when a backup is restored.
+- **Restoring without Canon running:** download the file from the storage, then `npm run restore-backup -- <file> <recovery key>`.
 
 ## Connecting Claude (MCP)
 

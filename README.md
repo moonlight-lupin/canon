@@ -55,7 +55,7 @@ https://github.com/user-attachments/assets/b7a61902-bf0a-46b3-9207-0d46c07c2f66
   - worship languages side by side (Chinese Simplified ↔ Traditional automatic); the interface is in English, 简体 and 繁體;
   - Excel import and export;
   - a change log;
-  - backups (encrypted, also to Google Drive) and archives;
+  - backups (encrypted, also to Google Drive or an S3 bucket) and archives;
   - roles a church can adjust, congregation walls and optional modules;
   - an audit-logged MCP server for AI agents, following the same roles. Claude can read the books and draft journals and expense claims (from photos of receipts); a person always posts and approves.
 

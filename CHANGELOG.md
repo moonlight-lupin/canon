@@ -4,6 +4,15 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 
 "Database" lines say when a version upgrades the database. Canon does this by itself on start and keeps a copy of the database from before (from 0.11.0).
 
+## 0.23.0 — Off-site backups to S3-type storage (not released yet)
+
+- **Backups can also go to a storage bucket:** Amazon S3, Cloudflare R2, Backblaze B2, DigitalOcean Spaces, or the church's own S3 server. Set it up in Settings → Backups, beside Google Drive or instead of it. Only the backups of an encrypted Canon are sent.
+- **Canon only adds copies there, never deletes.** Its key doesn't need that right, so someone who takes over Canon's computer can't delete them; the storage's own rule removes old ones.
+- **Test a restore** fetches the newest copy, opens it and reads it through, without touching the church's data.
+- Failures show in the same banner and e-mail as other failing backups. The banner now names every place that fails, not only the first.
+- **Fixed:** a backup brought in from Google Drive or from a file was sent to Google Drive again, as if it were the newest one.
+- The security checklist counts copies that reach Google Drive or the storage as kept away from this computer.
+
 ## 0.22.1 — Several roles for one account (not released yet)
 
 - **An account can have several roles**, e.g. Treasurer and Librarian: it may do whatever any of them allows, and so may its AI assistant. External guest stays on its own. Existing accounts keep their role.
