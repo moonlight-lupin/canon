@@ -87,6 +87,9 @@ export async function fakeS3(region = 'us-east-1'): Promise<FakeS3> {
       say(403, xml('AccessDenied'));
     });
   });
+  // a test that makes a large backup holds this process, and the server in it, for longer than the usual five seconds:
+  // the connection it kept would be dropped just as the next request takes it (seen on a slow Windows machine)
+  server.keepAliveTimeout = 60_000;
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   s.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   s.close = () => new Promise((r) => {
