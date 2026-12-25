@@ -511,7 +511,7 @@ export function personLinkProblem(personId: number, uid: number | null): string 
 export function firstAdminId(): number | null {
   const m = Number(getMeta('first_admin_id'));
   if (m && get('SELECT 1 FROM users WHERE id = ?', m)) return m;
-  return get<{ id: number }>("SELECT MIN(id) AS id FROM users WHERE role = 'admin'")?.id ?? null;
+  return all<{ id: number; role: string }>('SELECT id, role FROM users ORDER BY id').find(isAdmin)?.id ?? null;
 }
 
 // ---- sign-in throttling (per address, in memory) ---------------------------------------

@@ -185,7 +185,7 @@ export function TwoStepCard({ forced }: { forced?: boolean }) {
 }
 
 function ProfileCard() {
-  const { t, lang, setLang } = useI18n();
+  const { t, lt, lang, setLang } = useI18n();
   const { user, refresh } = useSession();
   const { run, busy } = useAction();
   const [name, setName] = useState(user.display_name);
@@ -217,7 +217,7 @@ function ProfileCard() {
     <div className="card">
       <div className="card-head">
         <h2>{t('My profile')}</h2>
-        <span className="muted small">{user.username} · {t(user.role[0].toUpperCase() + user.role.slice(1))}</span>
+        <span className="muted small">{user.username} · {lt(user.role_def?.name) || user.role}</span>
       </div>
       <div className="grid cols-2">
         <div className="stack">

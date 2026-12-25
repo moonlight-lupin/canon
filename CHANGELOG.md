@@ -4,6 +4,13 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 
 "Database" lines say when a version upgrades the database. Canon does this by itself on start and keeps a copy of the database from before (from 0.11.0).
 
+## 0.22.1 — Several roles for one account (not released yet)
+
+- **An account can have several roles**, e.g. Treasurer and Librarian: it may do whatever any of them allows, and so may its AI assistant. External guest stays on its own. Existing accounts keep their role.
+- Combinations that let one person do what is safer done by two are pointed out, not refused.
+- **User accounts shows who approves expense claims**, with their limits, and how many approvers have no account.
+- **Removing an approver's account** asks whether they stop approving too. Before, they went on approving on their phone without a word.
+
 ## 0.22.0 — Backups that say when they fail, safer restores and upgrades, and stricter doors (not released yet)
 
 From a review of the whole of Canon.

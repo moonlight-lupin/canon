@@ -348,6 +348,10 @@
       "科目明细账",
       "科目明細賬"
     ],
+    "Account roles": [
+      "帐户角色",
+      "帳戶角色"
+    ],
     "Accounts": [
       "帐户",
       "帳戶"
@@ -675,6 +679,10 @@
     "Address": [
       "地址",
       "地址"
+    ],
+    "Adds members and pays claims: a claim could be paid to someone who isn’t there.": [
+      "既可添加会友又可支付报销：款项可能付给并不存在的人。",
+      "既可添加會友又可支付報銷：款項可能付給並不存在的人。"
     ],
     "Adds the picture as an item of its own, on the slides only. To show pictures after an item instead, open the item: Pictures on slides.": [
       "把图片加为一个独立的项目，只在投影中出现。若要在某个项目之后显示图片，请打开该项目：投影图片。",
@@ -1031,6 +1039,14 @@
     "Approvers and settings": [
       "审批人与设置",
       "審批人與設置"
+    ],
+    "Approves claims": [
+      "审批报销",
+      "審批報銷"
+    ],
+    "Approves claims and pays them: have someone else pay, or look over what was paid.": [
+      "既审批报销又付款：请由另一人付款，或由另一人复核已付的款项。",
+      "既審批報銷又付款：請由另一人付款，或由另一人複核已付的款項。"
     ],
     "Approving keeps a copy of the bulletin and slides as they are now — the words, order, people and templates — so that version can be printed or projected again exactly, even after the service changes. Pictures are not copied.": [
       "核准会保存次序单和投影目前的副本——文字、次序、人员和模板——即使聚会之后有所更改，也能原样再次打印或投影那个版本。图片不会复制。",
@@ -1932,6 +1948,10 @@
       "更改参考代码…",
       "更改參考代碼…"
     ],
+    "Change roles": [
+      "更改角色",
+      "更改角色"
+    ],
     "Changed": [
       "修改",
       "修改"
@@ -2096,6 +2116,10 @@
       "请为经文选择其他译本、贴上获许可的经文，或在 设置 → 语言 中记录许可。",
       "請為經文選擇其他譯本、貼上獲許可的經文，或在 設置 → 語言 中記錄許可。"
     ],
+    "Choose at least one role.": [
+      "请至少选择一个角色。",
+      "請至少選擇一個角色。"
+    ],
     "Choose dates…": [
       "自选日期…",
       "自選日期…"
@@ -2191,6 +2215,10 @@
     "Claims drafted by AI, to check: {n}": [
       "AI 起草、待核对的报销：{n}",
       "AI 起草、待核對的報銷：{n}"
+    ],
+    "Claims they approved that wait for a second approval: {n}. If they stop approving, their approval no longer counts and someone else has to approve.": [
+      "对方已批准、正等待第二位审批的报销：{n} 份。若停止审批，对方的批准便不再计算，须由别人批准。",
+      "對方已批准、正等待第二位審批的報銷：{n} 份。若停止審批，對方的批准便不再計算，須由別人批准。"
     ],
     "Claims to pay: {n}": [
       "待付款的报销：{n}",
@@ -2575,6 +2603,10 @@
     "Counters’ signatures": [
       "点算同工签名",
       "點算同工簽名"
+    ],
+    "Counts the offerings and keeps the books: a difference between them may go unnoticed.": [
+      "既点算奉献又管理账簿：两者若有出入，可能没有人发现。",
+      "既點算奉獻又管理賬簿：兩者若有出入，可能沒有人發現。"
     ],
     "Cover": [
       "封面",
@@ -7000,6 +7032,10 @@
       "事奉人数",
       "事奉人數"
     ],
+    "People who approve claims without an account here: {n}.": [
+      "审批报销但没有帐户的人：{n} 位。",
+      "審批報銷但沒有帳戶的人：{n} 位。"
+    ],
     "People, not a role: anyone on the member list, with or without a Canon account. They approve on their phone (signing in with a code by e-mail, or from My claims in Canon). Nobody approves their own claim.": [
       "是指定的人，不是角色：会友名单上的任何人，有没有 Canon 帐户都可以。他们用手机审批（以电邮验证码登录，或在 Canon 的“我的报销”中）。任何人都不能审批自己的报销。",
       "是指定的人，不是角色：會友名單上的任何人，有沒有 Canon 帳戶都可以。他們用手機審批（以電郵驗證碼登錄，或在 Canon 的“我的報銷”中）。任何人都不能審批自己的報銷。"
@@ -7723,6 +7759,14 @@
     "Remove sample data": [
       "移除示例数据",
       "移除示例數據"
+    ],
+    "Remove the account and stop approving": [
+      "移除帐户并停止审批",
+      "移除帳戶並停止審批"
+    ],
+    "Remove the account only": [
+      "只移除帐户",
+      "只移除帳戶"
     ],
     "Remove the church logo?": [
       "要移除教会标志吗？",
@@ -10924,6 +10968,10 @@
       "有问题",
       "有問題"
     ],
+    "With several roles, an account may do whatever any of them allows. External guest can’t be combined.": [
+      "帐户有多个角色时，任何一个角色允许的事都可以做。外部访客不能与其他角色合用。",
+      "帳戶有多個角色時，任何一個角色允許的事都可以做。外部訪客不能與其他角色合用。"
+    ],
     "Withdraw": [
       "撤回",
       "撤回"
@@ -11003,6 +11051,10 @@
     "You can look at this template, but only editors can change it.": [
       "你可以查看这个模板，但只有编辑者可以修改。",
       "你可以查看這個模板，但只有編輯者可以修改。"
+    ],
+    "You can’t take this away from yourself.": [
+      "你不能取消自己的这个角色。",
+      "你不能取消自己的這個角色。"
     ],
     "You have no recovery codes left. Make new ones (with your password).": [
       "你已没有恢复码。请（用你的密码）产生新的恢复码。",
@@ -11696,6 +11748,10 @@
       "没有变动",
       "沒有變動"
     ],
+    "up to {amount}": [
+      "最多 {amount}",
+      "最多 {amount}"
+    ],
     "updated": [
       "已更新",
       "已更新"
@@ -11755,6 +11811,10 @@
     "{m} of {n} in your library": [
       "资料库中已有 {m}／{n}",
       "資料庫中已有 {m}／{n}"
+    ],
+    "{name} approves expense claims. Without an account they can still approve on their phone, with a code sent by e-mail.": [
+      "{name} 负责审批报销。没有帐户时，对方仍可用手机审批（以电邮收到的验证码登录）。",
+      "{name} 負責審批報銷。沒有帳戶時，對方仍可用手機審批（以電郵收到的驗證碼登錄）。"
     ],
     "{name} family": [
       "{name}家",
@@ -12690,7 +12750,7 @@
     ]
   },
   "guide": [
-    "4e94cfb8e065cb64",
-    "dacda531259e0525"
+    "78312b3de60cfcae",
+    "a4473793acb14dfa"
   ]
 }

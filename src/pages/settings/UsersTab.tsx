@@ -1,22 +1,24 @@
-// Settings → Users: accounts, roles and passwords.
+// Settings → Users: accounts, their roles (one or several) and passwords; who approves expense claims.
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api, useApi } from '../../api.ts';
 import { useI18n } from '../../i18n.tsx';
 import { ErrorBox, Field, Loading, Modal, confirmAction, useAction, useSession } from '../../components/ui.tsx';
 import { Icon } from '../../components/icons.tsx';
-import type { Lang, Role } from '../../types-client.ts';
+import type { L10n, Lang, Role } from '../../types-client.ts';
 import { fmtStamp } from './common.tsx';
 import { useRoles } from './RolesCard.tsx';
 import { useCongregations } from '../../components/Congregations.tsx';
-import type { RoleDef } from '../../../shared/permissions.ts';
+import { GUEST_ROLE, dutiesTogether, roleKeys, type RoleDef } from '../../../shared/permissions.ts';
+import { fmtMoney } from '../bookkeeping/common.tsx';
 import { Combo, type ComboOption } from '../../components/Combo.tsx';
 import { InfoTip } from '../../components/InfoTip.tsx';
 import '../people.css';
 
 export type UserRow = { id: number; username: string; display_name: string; role: Role; lang: Lang; created_at: string; person_id?: number | null; person_name?: string | null; congregation_id?: number | null; totp_enabled?: number | boolean; locked?: number | boolean; first_admin?: boolean; needs_member?: boolean; must_change_password?: number | boolean; unknown_role?: boolean };
 
-/** The external guest role (an auditor, say): read-only, and the only accounts not linked to a member. */
-export const GUEST_ROLE = 'guest';
+/** Someone who approves expense claims: a named person with their own limits, not a role. */
+type Approver = { person_id: number; name: string; max_amount: number | null; ministries: L10n[] | null; waiting: number };
 
 export function UsersTab() {
   const { t, lang, lt } = useI18n();
@@ -26,6 +28,13 @@ export function UsersTab() {
   const { run, busy } = useAction();
   const [adding, setAdding] = useState(false);
   const [resetting, setResetting] = useState<UserRow | null>(null);
+  const [changing, setChanging] = useState<UserRow | null>(null);
+  const [removing, setRemoving] = useState<{ user: UserRow; approver: Approver } | null>(null);
+  const claims = useApi<{ on: boolean; approvers: Approver[] }>('/users/approvers');
+  const approverOf = (u: UserRow) => claims.data?.approvers.find((a) => a.person_id === u.person_id);
+  const limits = (a: Approver) => [a.ministries?.map((m) => lt(m)).join(', '), a.max_amount != null ? t('up to {amount}').replace('{amount}', fmtMoney(a.max_amount)) : ''].filter(Boolean).join(' · ');
+  const roleNames = (role: string) => roleKeys(role).map((k) => { const r = roles.data?.roles.find((x) => x.key === k); return r ? lt(r.name) : k; }).join(lang.startsWith('zh') ? '、' : ', ');
+  const withoutAccount = claims.data?.approvers.filter((a) => !data?.some((u) => u.person_id === a.person_id)).length ?? 0;
 
   // the member each account belongs to: leaders record the meetings they lead with it
   const people = useApi<{ rows: { id: number; first_name: string; last_name: string; preferred_name: string | null; native_name: string | null }[] }>('/people?limit=5000');
@@ -44,15 +53,22 @@ export function UsersTab() {
     if (!await confirmAction(t('Turn off two-step sign-in for {name}? They are signed out everywhere and their AI assistants are disconnected; they sign in with their password and can set it up again.').replace('{name}', u.display_name))) return;
     if (await run(() => api.patch(`/users/${u.id}`, { reset_two_step: true }), t('Saved.'))) reload();
   };
-  const setRole = async (u: UserRow, role: Role) => {
-    if (await run(() => api.patch(`/users/${u.id}`, { role }), t('Saved.'))) reload();
-  };
   const letIn = async (u: UserRow) => {
     if (await run(() => api.patch(`/users/${u.id}`, { let_in: true }), t('They can sign in now.'))) reload();
   };
   const remove = async (u: UserRow) => {
+    // an approver could go on approving on their phone: ask
+    const approver = approverOf(u);
+    if (approver) return setRemoving({ user: u, approver });
     if (!await confirmAction(`${t('Delete user')} ${u.username}?`)) return;
     if (await run(() => api.del(`/users/${u.id}`), t('Deleted.'))) reload();
+  };
+  const removeApprover = async (stop: boolean) => {
+    const ok = await run(() => api.del(`/users/${removing!.user.id}${stop ? '?stop_approving=1' : ''}`), t('Deleted.'));
+    if (!ok) return;
+    setRemoving(null);
+    reload();
+    claims.reload();
   };
 
   return (
@@ -79,10 +95,16 @@ export function UsersTab() {
                   </td>
                   <td className="nowrap"><span className="code">{u.username}</span></td>
                   <td>
-                    <select className="mini" value={u.role} disabled={u.id === me.id || busy} onChange={(e) => setRole(u, e.target.value as Role)} aria-label={t('Role')}>
-                      {(roles.data?.roles ?? []).filter((r) => !r.archived || r.key === u.role).map((r) => <option key={r.key} value={r.key}>{lt(r.name)}</option>)}
-                      {!roles.data?.roles.some((r) => r.key === u.role) && <option value={u.role}>{u.role}</option>}
-                    </select>
+                    <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                      <span>{roleNames(u.role)}</span>
+                      <button type="button" className="btn ghost sm" disabled={busy || !roles.data} onClick={() => setChanging(u)} aria-label={`${t('Change roles')}: ${u.display_name}`}>{t('Change')}</button>
+                    </span>
+                    {approverOf(u) && (
+                      <div style={{ marginTop: 3 }}>
+                        <Link className="badge lapis" to="/bookkeeping?tab=claims&approvers" title={t('Approvers and settings')}>{t('Approves claims')}</Link>
+                        {limits(approverOf(u)!) && <span className="small muted"> {limits(approverOf(u)!)}</span>}
+                      </div>
+                    )}
                     {u.unknown_role && <div className="small" style={{ color: 'var(--warn)', marginTop: 3 }}>{t('Canon doesn’t know this role: the account has no access until you choose one.')}</div>}
                   </td>
                   {congs.length > 0 && (
@@ -94,7 +116,7 @@ export function UsersTab() {
                     </td>
                   )}
                   <td style={{ minWidth: 200 }}>
-                    {u.role === GUEST_ROLE && !u.person_id
+                    {roleKeys(u.role).includes(GUEST_ROLE) && !u.person_id
                       ? <span className="small muted">{t('External guest: no member')}</span>
                       : <Combo value={u.person_id ? String(u.person_id) : ''} options={personOptions} noneLabel="—" ariaLabel={t('Member')} disabled={busy}
                         onChange={(v) => setPerson(u, v ? Number(v) : null)} />}
@@ -114,22 +136,74 @@ export function UsersTab() {
         </div>
       )}
       <p className="small muted" style={{ margin: 0 }}>{t('What each role may see and change is set in')} <a href="/settings?tab=roles">{t('Roles & permissions')}</a>.</p>
+      {withoutAccount > 0 && <p className="small muted" style={{ margin: 0 }}>{t('People who approve claims without an account here: {n}.').replace('{n}', String(withoutAccount))} <Link to="/bookkeeping?tab=claims&approvers">{t('Approvers and settings')}</Link></p>}
+      {changing && <RolesModal user={changing} roles={roles.data?.roles ?? []} approver={!!approverOf(changing)} onClose={() => setChanging(null)} onSaved={() => { reload(); roles.reload(); }} />}
+      {removing && (
+        <Modal title={`${t('Delete user')} · ${removing.user.display_name}`} onClose={() => setRemoving(null)}
+          footer={<><button className="btn" onClick={() => setRemoving(null)}>{t('Cancel')}</button><button className="btn" disabled={busy} onClick={() => removeApprover(false)}>{t('Remove the account only')}</button><button className="btn danger" disabled={busy} onClick={() => removeApprover(true)}>{t('Remove the account and stop approving')}</button></>}>
+          <p>{t('{name} approves expense claims. Without an account they can still approve on their phone, with a code sent by e-mail.').replace('{name}', removing.approver.name)}</p>
+          {removing.approver.waiting > 0 && <div className="callout warn">{t('Claims they approved that wait for a second approval: {n}. If they stop approving, their approval no longer counts and someone else has to approve.').replace('{n}', String(removing.approver.waiting))}</div>}
+        </Modal>
+      )}
       {adding && <AddUserModal roles={(roles.data?.roles ?? []).filter((r) => !r.archived)} people={personOptions} onClose={() => setAdding(false)} onSaved={() => { reload(); roles.reload(); }} />}
       {resetting && <ResetPasswordModal user={resetting} onClose={() => setResetting(null)} />}
     </div>
   );
 }
 
-export function AddUserModal({ roles, people, onClose, onSaved }: { roles: RoleDef[]; people: ComboOption[]; onClose: () => void; onSaved: () => void }) {
+/** The roles an account has: one or several, except External guest, which stands alone. */
+function RolePicker({ roles, value, onChange, locked, approver }: { roles: RoleDef[]; value: string[]; onChange: (keys: string[]) => void; locked?: string; approver?: boolean }) {
   const { t, lt } = useI18n();
+  const guest = value.includes(GUEST_ROLE);
+  const chosen = roles.filter((r) => value.includes(r.key));
+  const warnings = dutiesTogether(chosen, approver);
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      {warnings.map((w) => <div key={w} className="callout warn small" role="status">{t(w)}</div>)}
+      {roles.filter((r) => !r.archived || value.includes(r.key)).map((r) => (
+        <label key={r.key} className="check" style={{ alignItems: 'flex-start' }}>
+          <input type="checkbox" style={{ flex: 'none', marginTop: 3 }} checked={value.includes(r.key)} disabled={r.key === locked || (r.key === GUEST_ROLE ? value.length > 0 && !guest : guest)}
+            onChange={(e) => onChange(e.target.checked ? [...value, r.key] : value.filter((k) => k !== r.key))} />
+          <span>{lt(r.name)}{r.key === locked && <span className="small muted"> · {t('You can’t take this away from yourself.')}</span>}<br /><span className="small muted">{lt(r.description)}</span></span>
+        </label>
+      ))}
+      <p className="small muted" style={{ margin: 0 }}>{t('With several roles, an account may do whatever any of them allows. External guest can’t be combined.')}</p>
+    </div>
+  );
+}
+
+function RolesModal({ user, roles, approver, onClose, onSaved }: { user: UserRow; roles: RoleDef[]; approver: boolean; onClose: () => void; onSaved: () => void }) {
+  const { t } = useI18n();
+  const { user: me } = useSession();
   const { run, busy } = useAction();
-  const [d, setD] = useState({ username: '', display_name: '', password: '', role: 'editor' as Role, person_id: null as number | null });
-  const guest = d.role === GUEST_ROLE;
+  // a role Canon doesn't know is left out: it gives nothing
+  const [keys, setKeys] = useState(() => roleKeys(user.role).filter((k) => roles.some((r) => r.key === k)));
+  const save = async () => {
+    if (await run(() => api.patch(`/users/${user.id}`, { role: keys.join('+') }), t('Saved.'))) {
+      onSaved();
+      onClose();
+    }
+  };
+  return (
+    <Modal title={`${t('Account roles')} · ${user.display_name}`} onClose={onClose}
+      footer={<><button className="btn" onClick={onClose}>{t('Cancel')}</button><button className="btn primary" onClick={save} disabled={busy || !keys.length}>{t('Save')}</button></>}>
+      <RolePicker roles={roles} value={keys} onChange={setKeys} locked={user.id === me.id ? 'admin' : undefined} approver={approver} />
+    </Modal>
+  );
+}
+
+export function AddUserModal({ roles, people, onClose, onSaved }: { roles: RoleDef[]; people: ComboOption[]; onClose: () => void; onSaved: () => void }) {
+  const { t } = useI18n();
+  const { run, busy } = useAction();
+  const [d, setD] = useState({ username: '', display_name: '', password: '', roles: ['editor'] as Role[], person_id: null as number | null });
+  const guest = d.roles.includes(GUEST_ROLE);
   const save = async () => {
     const ok = await run(async () => {
       if (!guest && !d.person_id) throw new Error(t('Choose the member this account belongs to (only an external guest account is without one).'));
       if (d.password.length < 8) throw new Error(t('The password needs at least 8 characters.'));
-      return api.post('/users', { ...d, person_id: guest ? null : d.person_id, username: d.username.trim(), display_name: d.display_name.trim() });
+      if (!d.roles.length) throw new Error(t('Choose at least one role.'));
+      const { roles: chosen, ...rest } = d;
+      return api.post('/users', { ...rest, role: chosen.join('+'), person_id: guest ? null : d.person_id, username: d.username.trim(), display_name: d.display_name.trim() });
     }, t('Saved.'));
     if (ok) {
       onSaved();
@@ -140,11 +214,6 @@ export function AddUserModal({ roles, people, onClose, onSaved }: { roles: RoleD
     <Modal title={t('Add user')} onClose={onClose}
       footer={<><button className="btn" onClick={onClose}>{t('Cancel')}</button><button className="btn primary" onClick={save} disabled={busy}>{t('Save')}</button></>}>
       <div className="form-grid">
-        <Field label={t('Role')} hint={lt(roles.find((r) => r.key === d.role)?.description ?? {})}>
-          <select value={d.role} onChange={(e) => setD({ ...d, role: e.target.value as Role })}>
-            {roles.map((r) => <option key={r.key} value={r.key}>{lt(r.name)}</option>)}
-          </select>
-        </Field>
         {guest
           ? <Field label={t('Member')} hint={t('An external guest (an auditor, say) is not a church member.')}><div className="small muted" style={{ paddingTop: 8 }}>{t('External guest: no member')}</div></Field>
           : (
@@ -162,6 +231,8 @@ export function AddUserModal({ roles, people, onClose, onSaved }: { roles: RoleD
           <input type="password" autoComplete="new-password" value={d.password} onChange={(e) => setD({ ...d, password: e.target.value })} />
         </Field>
       </div>
+      <h3 style={{ margin: '14px 0 8px' }}>{t('Account roles')}</h3>
+      <RolePicker roles={roles} value={d.roles} onChange={(keys) => setD({ ...d, roles: keys })} />
     </Modal>
   );
 }

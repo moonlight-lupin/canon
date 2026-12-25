@@ -91,6 +91,43 @@ export const BUILTIN_ROLES: Omit<RoleDef, 'builtin'>[] = [
 /** The external guest role: read-only, and the only role whose accounts are not linked to a member. */
 export const GUEST_ROLE = 'guest';
 
+// ---- several roles for one account (0.22.1) ----
+// An account's role is one key ("treasurer") or several joined by + ("treasurer+librarian"); a key never has a +.
+export const roleKeys = (role: string | null | undefined): string[] => [...new Set((role ?? '').split('+').filter(Boolean))];
+
+/** What several roles allow together: for each part of Canon the highest access, and every power any of them has. */
+export function combineRoles(key: string, roles: RoleDef[]): RoleDef {
+  // a role Canon doesn't know adds nothing
+  const known = roles.filter((r) => !r.unknown);
+  const texts = (pick: (r: RoleDef) => L10n, sep: (lang: string) => string) => {
+    const langs = [...new Set(roles.flatMap((r) => Object.keys(pick(r))))] as (keyof L10n & string)[];
+    return Object.fromEntries(langs.map((l) => [l, roles.map((r) => pick(r)[l] || pick(r).en || '').filter(Boolean).join(sep(l))])) as L10n;
+  };
+  const cjk = (l: string) => /^(zh|ja)/.test(l);
+  return {
+    key, name: texts((r) => r.name, (l) => (cjk(l) ? '、' : ', ')), description: texts((r) => r.description, (l) => (cjk(l) ? '' : ' ')),
+    builtin: false, admin: known.some((r) => r.admin),
+    access: Object.fromEntries(PERM_MODULES.map((m) => [m, known.reduce<Access>((a, r) => (rank(r.access[m]) > rank(a) ? r.access[m] : a), 'none')])) as Record<PermModule, Access>,
+    member_details: known.some((r) => r.member_details), sensitive_fields: known.some((r) => r.sensitive_fields), reopen_counts: known.some((r) => r.reopen_counts),
+    sort: Math.min(...roles.map((r) => r.sort)), ...(known.length ? {} : { unknown: true }),
+  };
+}
+
+/**
+ * Work that is safer done by two people, and that these roles put in one person's hands only by being combined (or by
+ * the person approving claims too). Pointed out to the administrator, never refused: a small church may have no choice.
+ */
+export function dutiesTogether(roles: RoleDef[], approver = false): string[] {
+  if (roles.some((r) => r.admin)) return [];
+  const edits = (m: PermModule) => roles.some((r) => r.access[m] === 'edit');
+  const oneRoleHas = (a: PermModule, b: PermModule) => roles.some((r) => r.access[a] === 'edit' && r.access[b] === 'edit');
+  const out: string[] = [];
+  if (edits('contributions') && edits('bookkeeping') && !oneRoleHas('contributions', 'bookkeeping')) out.push('Counts the offerings and keeps the books: a difference between them may go unnoticed.');
+  if (edits('members') && edits('bookkeeping') && !oneRoleHas('members', 'bookkeeping')) out.push('Adds members and pays claims: a claim could be paid to someone who isn’t there.');
+  if (approver && edits('bookkeeping')) out.push('Approves claims and pays them: have someone else pay, or look over what was paid.');
+  return out;
+}
+
 export const rank = (a: Access) => (a === 'edit' ? 2 : a === 'read' ? 1 : 0);
 /** Does this role give at least this access to this module? */
 export const allows = (r: Pick<RoleDef, 'admin' | 'access'> | null | undefined, m: PermModule, need: Access) =>
