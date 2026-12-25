@@ -62,7 +62,9 @@ With an AI app that supports the MCP Skills extension, signed in, and connected 
 
 | Date | AI app and version | S4.1–S4.3 | Notes |
 |---|---|---|---|
-| | | | |
+| 2026-12-25 | Claude Code 2.1.355, made-up data | S4.1 partly, S4.2 read but not loaded, S4.3 partly | S4.1: it named the skill from Canon's instructions, but the skill was not in its own list of skills. S4.2: told to read the skill over the connection, it read `skill://canon-church-assistant/SKILL.md` and quoted "Canon church assistant"; it could not load it as a skill. S4.3: it made the new template and gave the link, and every other template was unchanged, but it did not ask first. |
+
+Claude Code connected with MCP version 2025-11-25, the newest Canon speaks, and never sent `skills/list`. Its program text says that it sends this only over version 2026-07-28 or later. A small test server that speaks the newer version wasn't asked either, so the newer version alone may not be enough. Until an app loads the skill by itself, install the folder (`skills/README.md`).
 
 ## B. Windows, in the background
 

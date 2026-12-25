@@ -52,7 +52,7 @@ What is planned for Canon after v0.17. Plans change: each release is scoped in d
 | 0.22.1 | Several roles for one account; claims approvers shown in User accounts — done, not released (below) |
 | 0.23.0 | Off-site backups to S3-type storage, beside Google Drive — built, not released; one real bucket still to be tried (below) |
 | 0.23.1 | AI assistants read sheet music kept as PDFs, page by page as pictures — built, not released |
-| 0.24.0 | AI assistants: bulletin and slide templates customised through the connection, and Canon's skill delivered by it — built, not released; the skill still to be read by a real AI app (below) |
+| 0.24.0 | AI assistants: bulletin and slide templates customised through the connection, and Canon's skill delivered by it — built, not released; Claude Code reads the skill when told to, but doesn't load it by itself (below) |
 
 **Scope:** Canon stays focused on worship and church records — planning services, the library, the rota, service records and the church's own administration. It is not meant to become a full church CRM: there is no per-person giving (pledges, envelopes, giving statements), and churches that use a CRM can bring their member list in by CSV.
 
@@ -315,7 +315,7 @@ Decided (2026-12-25), after 0.23.0.
 
 **The skill.** `skills/canon` is installed by hand today, and an installed copy grows old. Canon offers the same skill over the connection, always the version that fits this Canon, to AI apps that can take skills that way. The prompts, the handbook and the installable folder stay for the others.
 
-*Built (2026-12-25)*; the skill has been read, digests checked, by the official MCP client library. Still to do: a real AI app (`docs/ACCEPTANCE.md`, section S4).
+*Built (2026-12-25)*; the skill has been read, digests checked, by the official MCP client library. A real AI app, Claude Code 2.1.355, read it over the connection on 2026-12-25 when told to, but does not load it as a skill by itself (`docs/ACCEPTANCE.md`, section S4).
 
 *Done when* an assistant has made a copy of a template, changed it and given its preview link in a test, the built-in and default templates are shown to be refused, and the skill has been read over the connection by a real AI app.
 
