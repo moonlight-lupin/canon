@@ -87,6 +87,13 @@ test('the recovery key: made once and shown once (QR code too); a new one needs 
   const first = (await call('POST', '/security/recovery-key', {})).body;
   assert.match(first.key, /^([0-9A-Z]{5}-){7}[0-9A-Z]{5}$/);
   assert.match(first.qr, /^data:image\/png;base64,/);
+  // the sheet to print draws the QR code in the page: a picture isn't always read when the window prints (an empty box)
+  const { recoverySheet } = await import('../src/components/recovery-sheet.ts');
+  const sheet = recoverySheet(first as { key: string; id: string; qr_svg: string }, 'Grace & <Truth> Church', '1 January 2026', (s) => s);
+  assert.match(sheet, /<svg[^>]*>.*<path [^>]*stroke="#000000"/s);
+  assert.ok(!sheet.includes('<img'), 'nothing left to load when it prints');
+  for (const g of first.key.split('-')) assert.ok(sheet.includes(g));
+  assert.ok(sheet.includes('Grace &amp; &lt;Truth&gt; Church'));
   st = (await call('GET', '/security/encryption')).body;
   assert.equal(st.recovery.id, first.id);
   assert.ok(!JSON.stringify(st).includes(first.key), 'never shown again');

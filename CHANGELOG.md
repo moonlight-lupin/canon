@@ -10,6 +10,7 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 - **Never the church's own:** an assistant changes only templates it made. Canon's own, the ones people made, the church default and any that a coming service or a service template uses are refused.
 - `canon_get_templates` now gives a slide or bulletin template's settings and what each one takes.
 - **Canon's skill over the connection:** AI apps that support the MCP Skills extension take the skill from Canon itself, always the one for this version. The installable folder, the prompts and the handbook stay for the others.
+- **The recovery key's printed sheet has its QR code every time:** it could print as an empty box, mostly the first time the sheet was opened. If yours did, the key printed in letters works the same: there is no need for a new one.
 
 ## 0.23.1 — AI assistants can read sheet music in PDFs (not released yet)
 

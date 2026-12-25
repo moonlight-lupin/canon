@@ -2,6 +2,7 @@
 // (tests/fixtures/fake-s3.ts). Fictional data.
 import { test, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -190,6 +191,24 @@ test('a result that comes after disconnecting doesn’t bring the connection bac
   s3.setS3Fetch(null);
   assert.equal(s3.s3Status().connected, false);
   assert.equal(S.getMeta('s3'), undefined);
+});
+
+test('a backup over 30 MB, whose time limit depends on its size, goes there and comes back', async () => {
+  // random, so it doesn't get smaller when packed
+  D.db.exec('CREATE TABLE big_test (data BLOB)');
+  D.run('INSERT INTO big_test (data) VALUES (?)', crypto.randomBytes(33_000_000));
+  try {
+    const b = B.createBackup();
+    const { size } = fs.statSync(b.path);
+    assert.ok(size > 30_000_000 && size % 50 !== 0, `the size must give a fraction (${size})`);
+    await s3.connectS3(form);
+    const name = await s3.uploadToS3(b.path);
+    const back = path.join(tmp, 'back.db.enc');
+    await s3.downloadFromS3(name, back);
+    assert.ok(fs.readFileSync(back).equals(fs.readFileSync(b.path)));
+  } finally {
+    D.db.exec('DROP TABLE big_test');
+  }
 });
 
 test('Canon never asked the storage to delete anything', () => {
