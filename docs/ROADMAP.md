@@ -48,11 +48,12 @@ What is planned for Canon after v0.17. Plans change: each release is scoped in d
 | 0.21.7 | Sheet music upload by an AI assistant with a script: links for many songs in one call, the upload format in the answer, each file's size and SHA-256 to check — done |
 | 0.21.8 | Melodies in the downloads draw on any Linux computer: Canon picks the fonts it has — done |
 | 0.21.9 | Fixes from a review of 0.21.8: melodies on two pages, Chinese words on a Linux server without a Chinese font, bulk upload links after uploads — done |
-| 0.22.0 | Recovery and operational acceptance: real-machine write-ups (a NAS, Windows) and a pilot cycle with a church (below) |
-| 0.22.1 | Several roles for one account; claims approvers shown in User accounts — done, not released (below) |
-| 0.23.0 | Off-site backups to S3-type storage, beside Google Drive — built, not released; one real bucket still to be tried (below) |
-| 0.23.1 | AI assistants read sheet music kept as PDFs, page by page as pictures — built, not released |
-| 0.24.0 | AI assistants: bulletin and slide templates customised through the connection, and Canon's skill delivered by it — built, not released; Claude Code reads the skill when told to, but doesn't load it by itself (below) |
+| 0.22.0 | Recovery and operational acceptance: real-machine write-ups (a NAS, Windows) and a pilot cycle with a church — fixes released in 0.24.1; the write-ups are still open (below) |
+| 0.22.1 | Several roles for one account; claims approvers shown in User accounts — done, released in 0.24.1 (below) |
+| 0.23.0 | Off-site backups to S3-type storage, beside Google Drive — done, released in 0.24.1; one real bucket still to be tried (below) |
+| 0.23.1 | AI assistants read sheet music kept as PDFs, page by page as pictures — done, released in 0.24.1 |
+| 0.24.0 | AI assistants: bulletin and slide templates customised through the connection, and Canon's skill delivered by it — done, released in 0.24.1; Claude Code reads the skill when told to, but doesn't load it by itself (below) |
+| 0.24.1 | Backups over 30 MB reach S3-type storage; the recovery key prints with its QR code. The first release since 0.21.9 — done |
 | 0.25.0 | AI connection: the newer MCP version (2026-07-28), beside today's — planned (below) |
 
 **Scope:** Canon stays focused on worship and church records — planning services, the library, the rota, service records and the church's own administration. It is not meant to become a full church CRM: there is no per-person giving (pledges, envelopes, giving statements), and churches that use a CRM can bring their member list in by CSV.
@@ -259,7 +260,7 @@ Items 1 and 2 shipped in 0.17.4. Canon's books can now be a church's main books 
 
 Reports carry each year's surplus into its fund; there is no posted year-end closing journal (none is needed).
 
-## 0.22.0 — Recovery and operational acceptance (next)
+## 0.22.0 — Recovery and operational acceptance
 
 Planned as 0.20.0, before the code study's fixes took that number, then as 0.21.0, before melodies in numbered notation took that.
 

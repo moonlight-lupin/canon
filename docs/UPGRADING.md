@@ -14,6 +14,11 @@ What changed in each version: [CHANGELOG.md](../CHANGELOG.md).
 
 Tests run on Windows, macOS and Linux, on Node.js 24, for every change ([CI](../.github/workflows/ci.yml)); the Docker image is built and started for every change too, with a backup, `docker stop` and a restore ([Docker check](../.github/workflows/docker-check.yml)).
 
+## Upgrading to 0.24.1
+
+- **From 0.21.9 or older:** 0.22.0 to 0.24.0 were not released on their own, so read the parts for 0.22.0 to 0.24.0 below as well. On Docker, take the new `docker-compose.yml` too.
+- If a backup over 30 MB didn't reach your S3-type storage, press **Back up now** after updating. The database doesn't change after 0.24.0.
+
 ## Upgrading to 0.24.0
 
 - **If Templates is at Read & write for AI assistants** (Settings → AI / MCP), they can now also make slide and bulletin templates; they can't change yours. Set it to Read only if you don't want that.
