@@ -399,7 +399,7 @@ test('24. merged tools (0.21.5): the settings screen and what an agent is offere
       for (const n of [...e.read, ...e.write]) assert.ok(names.includes(n), `${n} with ${m} write`);
     }
     const cat = toolCatalog();
-    assert.equal(cat.length, 47, 'the catalogue the screen counts');
+    assert.equal(cat.length, 48, 'the catalogue the screen counts');
     for (const gone of ['canon_admin_overview', 'canon_books_report', 'canon_draft_reversal', 'canon_update_team_members', 'canon_set_unavailability', 'canon_update_group_members', 'canon_song_report']) assert.ok(!cat.some((t) => t.name === gone), gone);
     assert.equal(cat.find((t) => t.name === 'canon_worship_report')!.module, 'services');
 

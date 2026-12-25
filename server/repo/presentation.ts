@@ -50,6 +50,22 @@ export function builtins(): Builtins {
 export const setBuiltins = (b: Builtins) => setMeta('presentation_builtins', JSON.stringify(b));
 const keyOf = (kind: keyof Builtins, id: number) => Object.entries(builtins()[kind]).find(([, v]) => v === id)?.[0] ?? null;
 
+/** The templates AI assistants made (repo/assistant-templates.ts): the only ones they may change. */
+export function assistantMade(kind: keyof Builtins): number[] {
+  try {
+    const m = JSON.parse(getMeta('assistant_templates') ?? '{}') as Partial<Record<keyof Builtins, number[]>>;
+    return m[kind] ?? [];
+  } catch {
+    return [];
+  }
+}
+export const setAssistantMade = (kind: keyof Builtins, list: number[]) =>
+  setMeta('assistant_templates', JSON.stringify({ slide: assistantMade('slide'), bulletin: assistantMade('bulletin'), [kind]: list }));
+const forgetAssistantMade = (kind: keyof Builtins, id: number) => {
+  const list = assistantMade(kind);
+  if (list.includes(id)) setAssistantMade(kind, list.filter((x) => x !== id));
+};
+
 const hasText = (l?: L10n) => !!l && Object.values(l).some((v) => v?.trim());
 const nextSort = (tbl: string) => Math.max(0, get<{ s: number | null }>(`SELECT MAX(sort) s FROM ${tbl}`)?.s ?? 0) + 1;
 const copyName = (n: L10n): L10n =>
@@ -134,6 +150,7 @@ export function deleteTheme(id: number) {
   tx(() => {
     slideThemes.remove(id);
     run('DELETE FROM assets WHERE key = ?', themeBgKey(id));
+    forgetAssistantMade('slide', id);
   });
   if (getSettings().default_slide_theme_id === id) updateSettings({ default_slide_theme_id: null });
 }
@@ -235,6 +252,7 @@ export function deleteTemplate(id: number) {
   if (cur.builtin) throw new BadRequest("Built-in templates can't be deleted. Archive it instead.");
   if (!cur.hidden) throw new BadRequest('Archive the template first; archived templates can then be deleted.');
   bulletinTemplates.remove(id);
+  forgetAssistantMade('bulletin', id);
   if (getSettings().default_bulletin_template_id === id) updateSettings({ default_bulletin_template_id: null });
 }
 

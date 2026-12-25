@@ -15,6 +15,7 @@ import { listBlocks } from '../repo/presentation.ts';
 import { similarServices } from '../repo/history.ts';
 import { findCongregation, listCongregations } from '../repo/congregations.ts';
 import { get as dbGet } from '../db.ts';
+import { lookDetail, previewPath, saveLook } from '../repo/assistant-templates.ts';
 import { calendarItems } from '../repo/calendar.ts';
 
 const bgName = (id: number) => dbGet<{ name: string }>('SELECT name FROM slide_backgrounds WHERE id = ?', id)?.name ?? '';
@@ -400,14 +401,14 @@ export const SERVICE_TOOLS: ToolDef[] = [
   // ======================================================== templates
   {
     name: 'canon_get_templates', module: 'templates', access: 'read', title: 'Get service templates', annotations: RO,
-    description: 'Templates, by kind: "service" (default: standard orders of worship, e.g. Lord\'s Day morning, Lord\'s Supper), "slide" (projector slide templates) or "bulletin" (bulletin / order-of-service templates). Without id: the active ones with id, ref (the church\'s own reference, e.g. "EN-001"), name, church_default; a service template also shows its congregation and the slide / bulletin templates its services start with. With id (an id or a reference) and kind "service": the template with its items (kind, title, song_key / text_key, stanzas = the stanzas or catechism questions a service starts with, scripture_ref, duration, role). Pass a template id or reference to canon_create_service; slide / bulletin templates to canon_create_service or canon_update_service. Example: {"kind":"service","id":"CN-10pmService"}.',
+    description: 'Templates, by kind: "service" (default: standard orders of worship, e.g. Lord\'s Day morning, Lord\'s Supper), "slide" (projector slide templates) or "bulletin" (bulletin / order-of-service templates). Without id: the active ones with id, ref (the church\'s own reference, e.g. "EN-001"), name, church_default; a service template also shows its congregation and the slide / bulletin templates its services start with. With id (an id or a reference) and kind "service": the template with its items (kind, title, song_key / text_key, stanzas = the stanzas or catechism questions a service starts with, scripture_ref, duration, role). With id and kind "slide" or "bulletin": all its settings, what each one takes (choices), a preview link, and whether you may change it (can_change). Pass a template id or reference to canon_create_service; slide / bulletin templates to canon_create_service or canon_update_service. Example: {"kind":"service","id":"CN-10pmService"}.',
     input: { kind: z.enum(['service', 'slide', 'bulletin']).default('service'), id: IdOrRef.optional().describe('template id or reference') },
-    handler: (a) => {
+    handler: (a, ctx) => {
       if (a.kind !== 'service') {
         const list = presentationSummary(a.kind);
         if (a.id == null) return list;
         const tid = resolveRef(a.kind === 'slide' ? 'slide_template' : 'bulletin_template', a.id);
-        return (a.kind === 'slide' ? P.listThemes() : P.listTemplates()).filter((x) => x.id === tid).map((x) => ({ id: x.id, ref: x.ref ?? undefined, name: x.name, archived: x.hidden || undefined, built_in: !!x.builtin || undefined }))[0];
+        return { ...lookDetail(a.kind, tid), preview: `${ctx.base}${previewPath(a.kind, tid)}` };
       }
       return a.id != null ? svc.templates.get(resolveRef('service_template', a.id)) : svc.templates.list('hidden = 0', [], 'id').map(templateSummary);
     },
@@ -417,6 +418,20 @@ export const SERVICE_TOOLS: ToolDef[] = [
     description: 'Save the current order of an existing service as a new reusable template. name is L10n {lang: text}. Returns the template summary.',
     input: { service_id: Id, name: S.L10nSchema },
     handler: (a) => templateSummary(svc.saveAsTemplate(a.service_id, a.name)),
+  },
+  {
+    name: 'canon_save_template', module: 'templates', access: 'write', title: 'Make a slide or bulletin template', annotations: WRITE,
+    description: 'How the slides or the printed bulletin look: make a new template, or change one made with this tool. New: name, and copy_from (an id or reference; without it, the church default is copied), with the settings to change. Change: id, with only the settings to change. Settings: read them first with canon_get_templates {"kind":"slide","id":…}, which lists every setting and what it takes; anything it can\'t take is refused and nothing is saved. page_layout (bulletin) is replaced whole. Canon\'s own templates, the church\'s, the church default and any in use by a coming service are never changed: make a copy. The answer has a preview link: give it to the user, and let them choose the template for a service (canon_update_service with slide_template / bulletin_template) after they have looked. Background pictures, custom CSS, archiving, deleting and the church default are done by people in Canon. Example: {"kind":"slide","copy_from":3,"name":{"en":"Evening"},"settings":{"bg":"#101820","max_lines_multi":2}}.',
+    input: {
+      kind: z.enum(['slide', 'bulletin']), id: IdOrRef.optional().describe('the template to change'), copy_from: IdOrRef.optional().describe('the template a new one starts from'),
+      name: S.L10nSchema.optional(), description: S.L10nSchema.optional().describe('bulletin only'), settings: z.record(z.string(), z.unknown()).optional(),
+    },
+    handler: (a, ctx) => {
+      const kind = a.kind as 'slide' | 'bulletin';
+      const ref = (x: number | string | undefined) => (x == null ? undefined : resolveRef(`${kind}_template`, x));
+      const { choices: _c, ...t } = saveLook(kind, { ...a, id: ref(a.id), copy_from: ref(a.copy_from) });
+      return { ...t, created: a.id == null || undefined, preview: `${ctx.base}${previewPath(kind, t.id)}` };
+    },
   },
   {
     name: 'canon_get_calendar', module: 'services', access: 'read', title: 'The church calendar', annotations: RO, switch: 'meetings',

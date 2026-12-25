@@ -211,7 +211,7 @@ test('every canon_* name in the agent handbook and the skill exists', () => {
 test('resources/list and resources/read serve the handbook, the user guide and the jianpu notation', async () => {
   const list = await mcp(adminToken, 'resources/list');
   const uris = (list.result.resources as Json[]).map((r) => r.uri).sort();
-  assert.deepEqual(uris, ['canon://guide/agents', 'canon://guide/jianpu', 'canon://guide/user']);
+  assert.deepEqual(uris.filter((u: string) => u.startsWith('canon:')), ['canon://guide/agents', 'canon://guide/jianpu', 'canon://guide/user']);
   for (const r of list.result.resources as Json[]) assert.equal(r.mimeType, 'text/markdown');
 
   const agents = await mcp(adminToken, 'resources/read', { uri: 'canon://guide/agents' });

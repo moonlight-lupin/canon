@@ -7,6 +7,10 @@ The skill only guides Claude. The data comes from the **Canon MCP connector**, s
 1. In Canon: set the public address in **Settings → Church**, then **Settings → AI / MCP** → enable the server, choose module access, **Save AI access**.
 2. In claude.ai: **Settings → Connectors → Add custom connector** → `https://<your Canon address>/mcp` → sign in to Canon and approve.
 
+## Apps that take the skill by themselves (0.24.0)
+
+Canon also offers this skill over the connection itself (the MCP Skills extension, `io.modelcontextprotocol/skills`): the resource `skill://canon-church-assistant/SKILL.md` and its reference files, always the ones that belong to that version of Canon. An AI app that supports the extension needs no installation, and nothing grows old. For the others, install the folder as below, and again after updating Canon.
+
 ## Install in claude.ai (or the Claude desktop app)
 
 1. Zip the `canon` folder so that `canon/SKILL.md` is inside the zip (e.g. right-click → *Send to → Compressed (zipped) folder*).

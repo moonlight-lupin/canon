@@ -50,6 +50,20 @@ Needed once, before 0.23.0 is released. Use a bucket and a key made for this tes
 |---|---|---|---|---|
 | | | | | |
 
+## S4. The skill in a real AI app (0.24.0)
+
+With an AI app that supports the MCP Skills extension, signed in, and connected to a Canon with made-up data.
+
+| # | What to do | What should happen |
+|---|---|---|
+| S4.1 | Ask which skills the Canon connection offers | `canon-church-assistant` is named |
+| S4.2 | Ask it to load the skill and quote its first heading | "Canon church assistant" |
+| S4.3 | With Templates at Read & write, ask for a slide template with another background colour | It asks first, then gives a link that opens the new template in Canon; the church's own templates are as they were |
+
+| Date | AI app and version | S4.1–S4.3 | Notes |
+|---|---|---|---|
+| | | | |
+
 ## B. Windows, in the background
 
 Set up as in [ADMINISTRATION.md](ADMINISTRATION.md#in-the-background-on-windows), on the office's own account.

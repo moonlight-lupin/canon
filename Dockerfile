@@ -36,6 +36,8 @@ COPY --from=build /app/shared ./shared
 COPY --from=build /app/locales ./locales
 # The agent handbook and user guide are served to MCP clients as resources (canon://guide/*).
 COPY --from=build /app/docs ./docs
+# Canon's skill, served to AI apps over the same connection (server/mcp-skills.ts)
+COPY skills ./skills
 # Data and backups are writable volumes. Canon runs as the unprivileged "node" user: scripts/docker-start.mjs starts
 # as root only to make those two folders node's (a NAS creates a bind-mounted ./backups as root), then drops to it.
 RUN mkdir -p /app/data /app/backups && chown -R node:node /app/data /app/backups
