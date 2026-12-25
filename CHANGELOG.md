@@ -4,6 +4,12 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 
 "Database" lines say when a version upgrades the database. Canon does this by itself on start and keeps a copy of the database from before (from 0.11.0).
 
+## 0.23.1 — AI assistants can read sheet music in PDFs (not released yet)
+
+- **PDFs come as pictures:** where sheet music is shared with AI assistants (Settings → AI / MCP → Library → Sheet music), `canon_sheet_music` sends each page of a PDF as a picture. Before, only scans and photos were sent.
+- **More than six pages:** an answer still holds six pictures, and now says how to get the next ones. A damaged or locked PDF is named and doesn't keep the others back.
+- A PDF is drawn apart from the rest of Canon and stopped if it takes too long. New library: `@hyzyla/pdfium` 3.0.1 (MIT), Chrome's PDF reader.
+
 ## 0.23.0 — Off-site backups to S3-type storage (not released yet)
 
 - **Backups can also go to a storage bucket:** Amazon S3, Cloudflare R2, Backblaze B2, DigitalOcean Spaces, or the church's own S3 server. Set it up in Settings → Backups, beside Google Drive or instead of it. Only the backups of an encrypted Canon are sent.

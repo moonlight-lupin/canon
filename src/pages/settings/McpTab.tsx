@@ -193,7 +193,7 @@ export function McpTab() {
                   <div className="row between">
                     <div>
                       <strong>{t('Sheet music')}</strong>
-                      <InfoTip text={t('Songs’ sheet music (Library → song → Sheet music). Shared: canon_sheet_music lists a service’s songs with their pages and can send the scans and photos for the assistant to read (key, range, tune). The pages then become copies at the AI provider: share them only if the church may copy the music (public domain, or under its licence).')} />
+                      <InfoTip text={t('Songs’ sheet music (Library → song → Sheet music). Shared: canon_sheet_music lists a service’s songs with their pages and can send them as pictures, PDFs too, for the assistant to read (key, range, tune). The pages then become copies at the AI provider: share them only if the church may copy the music (public domain, or under its licence).')} />
                     </div>
                     {level === 'off' ? <span className="badge">{t('Off')}</span> : (
                       <Seg<'off' | 'on'> value={d.sheet_music ? 'on' : 'off'} onChange={(v) => setD((x) => x && { ...x, sheet_music: v === 'on' })}

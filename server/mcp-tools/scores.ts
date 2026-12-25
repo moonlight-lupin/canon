@@ -1,30 +1,36 @@
 // MCP tool for songs' sheet music (0.15.3): only when the administrator shares it (Settings → AI / MCP → Library →
 // Sheet music, off by default — the pages become copies at the AI provider). Lists a service's songs in order with
-// their pages, or one song's, and can return the pictures (scans / photos) for the assistant to read. PDFs are not
-// sent: the assistant gets the page in Canon where musicians open them.
+// their pages, or one song's, and can return the pictures for the assistant to read: scans and photos as
+// they are, a PDF's pages drawn as pictures (0.23.1; lib/pdf-pages.ts).
 import { z } from 'zod';
 import { InputError } from './common.ts';
 import { Id, RO, WRITE, WithImages, canRead, type ToolDef } from './common.ts';
 import { addressForOthers } from '../lib/lan.ts';
 import * as sc from '../repo/scores.ts';
 import { get } from '../db.ts';
+import { PdfError, pdfPictures } from '../lib/pdf-pages.ts';
 
 /** Pictures larger than this are not sent (the assistant gets the page in Canon instead). */
 const MAX_IMAGE_BYTES = 3.5 * 1024 * 1024;
 const MAX_IMAGES = 6;
+/** All the pictures of one answer together (mcp.ts refuses more than 12 MB of them as text). */
+const MAX_TOTAL_BYTES = 8.5 * 1024 * 1024;
+/** Another PDF isn't begun after this long: assistants wait about a minute for an answer. */
+const LONG_ENOUGH_MS = 10_000;
 /** Upload links made in one call (a longer answer would not fit in a conversation). */
 const MAX_LINKS_PER_CALL = 200;
 
 export const SCORE_TOOLS: ToolDef[] = [
   {
     name: 'canon_sheet_music', module: 'library', access: 'read', requiresScores: true, title: 'Sheet music', annotations: RO, outside: 'pages[].name, and any words in the pictures',
-    description: 'Songs\' sheet music (scans or photos kept with each song in the Library). With service_id: the service\'s songs in order, the stanzas sung and each song\'s pages; with song_id: that song\'s pages. pictures: true also returns the image pages (at most 6; PDFs and very large scans are listed with a link to open them in Canon) so you can read the music: key, range, time signature, tune. Each page has its exact size (bytes) and sha256, to check an upload against its file. Never copy or retype the music for anyone. Example: {"service_id":12,"pictures":true}.',
+    description: 'Songs\' sheet music (scans, photos or PDFs kept with each song in the Library). With service_id: the service\'s songs in order, the stanzas sung and each song\'s pages; with song_id: that song\'s pages. pictures: true also returns the pages as pictures, each page of a PDF too, so you can read the music: key, range, time signature, tune. At most 6 pictures an answer: when there are more it has next_skip, to send as skip for the rest. not_sent lists what could not be sent (open it in Canon). Each page has its exact size (bytes) and sha256, to check an upload against its file. Never copy or retype the music for anyone. Example: {"service_id":12,"pictures":true}.',
     input: {
       service_id: Id.optional(),
       song_id: Id.optional(),
       pictures: z.boolean().default(false),
+      skip: z.number().int().min(0).max(5000).default(0).describe('with pictures: leave out the first N pictures (next_skip of the answer before)'),
     },
-    handler: (a, ctx) => {
+    handler: async (a, ctx) => {
       if (!a.service_id === !a.song_id) throw new InputError('Give service_id or song_id.');
       // bytes and sha256: to check a file against the one it was uploaded from (0.21.7)
       const pageOf = (f: sc.SongScore, i: number) => ({ id: f.id, page: i + 1, name: f.name, type: f.mime === 'application/pdf' ? 'pdf' : 'image', size_kb: Math.round(f.size / 1024), ...sc.scoreDigest(f.id) });
@@ -43,16 +49,58 @@ export const SCORE_TOOLS: ToolDef[] = [
       const data = { songs, ...(open ? { open_in_canon: open } : {}), without_sheet_music: songs.filter((s) => !s.pages.length).length };
       if (!a.pictures) return data;
       const images: { mime: string; base64: string }[] = [];
-      const sent: number[] = [];
-      for (const s of songs) {
+      /** which picture is which: the file's id, and the page within a PDF */
+      const sent: { picture: number; id: number; pdf_page?: number; pdf_pages?: number }[] = [];
+      const not_sent: { id: number; why: string }[] = [];
+      const started = Date.now();
+      let bytes = 0;
+      let at = 0; // how many pictures came before this one, sent or skipped
+      let next: number | undefined;
+      const add = (id: number, mime: string, buf: Buffer, more = {}) => {
+        images.push({ mime, base64: buf.toString('base64') });
+        sent.push({ picture: images.length, id, ...more });
+        bytes += buf.length;
+      };
+      all: for (const s of songs) {
         for (const p of s.pages) {
-          if (p.type !== 'image' || images.length >= MAX_IMAGES || p.size_kb * 1024 > MAX_IMAGE_BYTES) continue;
           const { score, data: buf } = sc.scoreData(p.id);
-          images.push({ mime: score.mime, base64: buf.toString('base64') });
-          sent.push(p.id);
+          if (p.type === 'image') {
+            if (buf.length > MAX_IMAGE_BYTES) not_sent.push({ id: p.id, why: 'a very large scan' });
+            else if (at++ >= a.skip) {
+              if (images.length >= MAX_IMAGES || bytes + buf.length > MAX_TOTAL_BYTES) {
+                next = at - 1;
+                break all;
+              }
+              add(p.id, score.mime, buf);
+            }
+            continue;
+          }
+          const from = Math.max(0, a.skip - at);
+          const room = MAX_IMAGES - images.length;
+          if (!room || (images.length && Date.now() - started > LONG_ENOUGH_MS)) {
+            next = at;
+            break all;
+          }
+          try {
+            const r = await pdfPictures(buf, from, room, MAX_TOTAL_BYTES - bytes);
+            r.images.forEach((png, i) => add(p.id, 'image/png', png, { pdf_page: from + i + 1, pdf_pages: r.pages }));
+            if (from + r.images.length < r.pages) {
+              next = at + from + r.images.length;
+              break all;
+            }
+            at += r.pages;
+          } catch (e) {
+            if (!(e instanceof PdfError)) throw e;
+            not_sent.push({ id: p.id, why: `a PDF: ${e.message}` });
+          }
         }
       }
-      return new WithImages({ ...data, pictures: sent.length ? `${sent.length} picture(s) follow, in the order of the pages listed (ids ${sent.join(', ')})` : 'no pictures to send (only PDFs or very large scans: open them in Canon)' }, images);
+      return new WithImages({
+        ...data,
+        pictures: sent.length ? sent : 'no pictures to send',
+        ...(not_sent.length ? { not_sent } : {}),
+        ...(next === undefined ? {} : { next_skip: next }),
+      }, images);
     },
   },
   {
