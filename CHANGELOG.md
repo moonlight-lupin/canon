@@ -4,20 +4,27 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 
 "Database" lines say when a version upgrades the database. Canon does this by itself on start and keeps a copy of the database from before (from 0.11.0).
 
-## 0.24.0 — AI assistants make templates, and get Canon's skill by themselves (not released yet)
+## 0.24.1 — Large backups reach the storage, and the recovery key prints with its QR code
+
+The first release since 0.21.9: it brings everything under 0.22.0 to 0.24.0 below as well. Coming from 0.21.9, read [docs/UPGRADING.md](docs/UPGRADING.md) first.
+
+- **Backups over 30 MB to S3-type storage:** sending one, or fetching it back, failed with an error about a "delay" before anything was sent.
+- **The recovery key's printed sheet has its QR code every time:** it could print as an empty box, mostly the first time the sheet was opened. If yours did, the key printed in letters works the same: there is no need for a new one.
+
+## 0.24.0 — AI assistants make templates, and get Canon's skill by themselves (first released in 0.24.1)
 
 - **Slide and bulletin templates through the connection:** with Templates at Read & write (Settings → AI / MCP), an assistant can make a slide or bulletin template: colours, fonts, text size, lines per slide, paper, cover, what is printed and the page layout (`canon_save_template`). It gives a link to look at the result before a service uses it.
 - **Never the church's own:** an assistant changes only templates it made. Canon's own, the ones people made, the church default and any that a coming service or a service template uses are refused.
 - `canon_get_templates` now gives a slide or bulletin template's settings and what each one takes.
 - **Canon's skill over the connection:** AI apps that support the MCP Skills extension take the skill from Canon itself, always the one for this version. The installable folder, the prompts and the handbook stay for the others.
 
-## 0.23.1 — AI assistants can read sheet music in PDFs (not released yet)
+## 0.23.1 — AI assistants can read sheet music in PDFs (first released in 0.24.1)
 
 - **PDFs come as pictures:** where sheet music is shared with AI assistants (Settings → AI / MCP → Library → Sheet music), `canon_sheet_music` sends each page of a PDF as a picture. Before, only scans and photos were sent.
 - **More than six pages:** an answer still holds six pictures, and now says how to get the next ones. A damaged or locked PDF is named and doesn't keep the others back.
 - A PDF is drawn apart from the rest of Canon and stopped if it takes too long. New library: `@hyzyla/pdfium` 3.0.1 (MIT), Chrome's PDF reader.
 
-## 0.23.0 — Off-site backups to S3-type storage (not released yet)
+## 0.23.0 — Off-site backups to S3-type storage (first released in 0.24.1)
 
 - **Backups can also go to a storage bucket:** Amazon S3, Cloudflare R2, Backblaze B2, DigitalOcean Spaces, or the church's own S3 server. Set it up in Settings → Backups, beside Google Drive or instead of it. Only the backups of an encrypted Canon are sent.
 - **Canon only adds copies there, never deletes.** Its key doesn't need that right, so someone who takes over Canon's computer can't delete them; the storage's own rule removes old ones.
@@ -26,14 +33,14 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 - **Fixed:** a backup brought in from Google Drive or from a file was sent to Google Drive again, as if it were the newest one.
 - The security checklist counts copies that reach Google Drive or the storage as kept away from this computer.
 
-## 0.22.1 — Several roles for one account (not released yet)
+## 0.22.1 — Several roles for one account (first released in 0.24.1)
 
 - **An account can have several roles**, e.g. Treasurer and Librarian: it may do whatever any of them allows, and so may its AI assistant. External guest stays on its own. Existing accounts keep their role.
 - Combinations that let one person do what is safer done by two are pointed out, not refused.
 - **User accounts shows who approves expense claims**, with their limits, and how many approvers have no account.
 - **Removing an approver's account** asks whether they stop approving too. Before, they went on approving on their phone without a word.
 
-## 0.22.0 — Backups that say when they fail, safer restores and upgrades, and stricter doors (not released yet)
+## 0.22.0 — Backups that say when they fail, safer restores and upgrades, and stricter doors (first released in 0.24.1)
 
 From a review of the whole of Canon.
 

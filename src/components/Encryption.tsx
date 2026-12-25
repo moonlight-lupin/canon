@@ -6,8 +6,9 @@ import { api, useApi } from '../api.ts';
 import { useI18n } from '../i18n.tsx';
 import { Field, Modal, confirmAction, fmtDate, useAction, useSession } from './ui.tsx';
 import { Icon } from './icons.tsx';
+import { recoverySheet } from './recovery-sheet.ts';
 
-export interface RecoveryKey { key: string; id: string; made_at: string; qr: string }
+export interface RecoveryKey { key: string; id: string; made_at: string; qr: string; qr_svg: string }
 export interface EncryptionStatus {
   encrypted: boolean;
   protection: 'dpapi' | 'keychain' | 'secret' | 'file' | null;
@@ -20,8 +21,6 @@ export interface EncryptionStatus {
 }
 interface CopiesResult { converted: string[]; failed: { file: string; error: string }[]; others: string[] }
 interface EncryptResult { recovery: RecoveryKey; safety: string; copies: number; others: string[] }
-
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** Closing the recovery key's window before Done: asked first, since the key is not shown again. */
 export const closeUnconfirmed = (t: (s: string) => string, done: () => void) => async () => {
@@ -43,17 +42,7 @@ export function RecoveryKeyOnce({ r, onDone, church: churchName }: { r: Recovery
   const print = () => {
     const w = window.open('', '_blank', 'width=800,height=900');
     if (!w) return;
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(t('Canon recovery key'))}</title>
-<style>body{font:15px/1.5 Georgia,'SimSun',serif;margin:18mm;color:#1e2430}h1{font-size:24px;margin:0 0 4px}.k{font:600 22px Consolas,'Courier New',monospace;letter-spacing:.06em;margin:18px 0;line-height:1.7}.m{color:#555;font-size:13px}img{width:58mm;height:58mm}ol{padding-left:1.2em}</style></head><body>
-<h1>${esc(t('Canon recovery key'))}</h1><div class="m">${esc(church)} · ${esc(made)} · ${esc(t('ID'))} ${esc(r.id)}</div>
-<div class="k">${groups.slice(0, 4).join(' &nbsp;')}<br>${groups.slice(4).join(' &nbsp;')}</div>
-<img src="${r.qr}" alt="">
-<ol>
-<li>${esc(t('Keep this sheet away from the computer Canon runs on: with the church’s important papers, or in a safe.'))}</li>
-<li>${esc(t('It opens Canon’s encrypted data if that computer, or its Windows account, is lost or replaced, and it restores the church’s backups on any computer.'))}</li>
-<li>${esc(t('Anyone holding it, with a copy of the data or a backup, can read members’ personal data. Don’t photograph it or send it by e-mail.'))}</li>
-<li>${esc(t('If a new recovery key is made, this one no longer opens the database; keep it for the backups made before then.'))}</li>
-</ol></body></html>`);
+    w.document.write(recoverySheet(r, church, made, t));
     w.document.close();
     w.focus();
     w.print();

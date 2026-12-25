@@ -11,6 +11,9 @@ What CI already checks for every change, so it needn't be repeated by hand to kn
   words drawn inside the container ([Docker check](../.github/workflows/docker-check.yml));
 - a backup restored alone onto an empty computer with the recovery key, and through Google Drive and S3-type storage, both stand-ins (`tests/`).
 
+**0.24.1 was released before these results were in** (the maintainer's decision, 2026-12-26). Until a table below has
+its row, that check hasn't been done on a real machine.
+
 How to record a result: one row per run, with the date, the Canon version (About Canon), the machine, **Pass** or
 **Fail**, and anything unexpected. A failure goes to an issue; the row links it. Write only fictional data into an
 issue or this file — never a church's members, money or backups.
@@ -37,7 +40,7 @@ Set up as in [DOCKER.md](DOCKER.md). Use a **test copy** for A7 (below), never t
 
 ## S3. One real storage bucket (0.23.0)
 
-Needed once, before 0.23.0 is released. Use a bucket and a key made for this test, and remove both afterwards. A test Canon with made-up members will do; not one with `CANON_TEST_COPY=1`, which sends nothing.
+Still needed once. Use a bucket and a key made for this test, and remove both afterwards. A test Canon with made-up members will do; not one with `CANON_TEST_COPY=1`, which sends nothing.
 
 | # | Do | Expect |
 |---|---|---|

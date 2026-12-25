@@ -239,8 +239,8 @@ const isCopy = (name: string) => COPY_RE.test(name) || BACKUP_RE.test(name);
 const inFolder = (c: S3Config, name: string) => (c.folder ? `${c.folder}/${name}` : name);
 /** One file sent in one request: what every S3-type storage takes. */
 const MOST = 5 * 1024 ** 3;
-/** Time for a large file on a slow line: ten minutes, or 50 KB a second. */
-const patience = (bytes: number) => Math.min(Math.max(600_000, bytes / 50), 24 * 3600_000);
+/** Time for a large file on a slow line: ten minutes, or 50 KB a second. Whole milliseconds: Node refuses a fraction. */
+const patience = (bytes: number) => Math.min(Math.max(600_000, Math.ceil(bytes / 50)), 24 * 3600_000);
 
 export interface S3File { name: string; size: number; created: string }
 const unxml = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');

@@ -77,7 +77,12 @@ export function encryptionStatus() {
   };
 }
 
-const recoveryOut = async (r: { key: string; id: string; made_at: string }) => ({ ...r, qr: await QRCode.toDataURL(r.key, { margin: 1, width: 260, errorCorrectionLevel: 'M' }) });
+/** With its QR code twice: a picture for the screen, and drawn (SVG) for the printed sheet. */
+const recoveryOut = async (r: { key: string; id: string; made_at: string }) => ({
+  ...r,
+  qr: await QRCode.toDataURL(r.key, { margin: 1, width: 260, errorCorrectionLevel: 'M' }),
+  qr_svg: await QRCode.toString(r.key, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }),
+});
 
 /** A new recovery key, shown once. */
 export async function newRecoveryKey() {
