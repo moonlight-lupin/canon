@@ -14,7 +14,8 @@ import path from 'node:path';
 import { config } from '../server/config.ts';
 import { MIGRATIONS } from '../server/migrations.ts';
 import { openDb, rekeyDb } from '../server/lib/sqlite.ts';
-import { KeysLockedError, createKeys, keysExist, loadKeys, makeRecoveryKey, unlockWithRecovery, type Keys } from '../server/lib/keys.ts';
+import { KeysLockedError, createKeys, keysExist, loadKeys, makeRecoveryKey, recoveryInfo, unlockWithRecovery, type Keys } from '../server/lib/keys.ts';
+import { holdDataFolder } from '../server/lib/data-lock.ts';
 import { isBackupV2, isPackage, scratch, unwrapBackupFile, unwrapPackage } from '../server/lib/backup-file.ts';
 import { decryptFile, isEncrypted as isPasswordBackup } from '../server/lib/backup-crypto.ts';
 import { resealTotpSecrets } from '../server/lib/secret-field.ts';
@@ -32,17 +33,9 @@ const data = path.dirname(config.dbPath);
 fs.mkdirSync(data, { recursive: true });
 
 // ---------------------------------------------------------------- Canon must be stopped
-const control = path.join(data, 'run', `control-${config.port}.json`);
-const running = (() => {
-  try {
-    const { pid } = JSON.parse(fs.readFileSync(control, 'utf8')) as { pid: number };
-    process.kill(pid, 0); // throws when there is no such process
-    return true;
-  } catch (e) {
-    return (e as { code?: string }).code === 'EPERM'; // there is, as another user
-  }
-})();
-if (running) fail('Canon is running: stop it first (the icon by the clock → Exit, `docker compose stop canon`, or close its window).');
+// asked of the lock Canon holds while it runs (lib/data-lock.ts), which is gone however it ended — not of a file a power
+// cut leaves behind, or a process number, which in Docker is always the same. Held until this script ends.
+if (!holdDataFolder()) fail('Canon is running: stop it first (the icon by the clock → Exit, `docker compose stop canon`, or close its window).');
 
 // ---------------------------------------------------------------- this Canon's keys (or new ones)
 let keys: Keys | null = null;
@@ -52,7 +45,7 @@ if (keysExist()) {
   try {
     keys = loadKeys();
   } catch (e) {
-    if (!(e instanceof KeysLockedError)) throw e;
+    if (!(e instanceof KeysLockedError)) fail((e as Error).message);
     // keys this computer can't open: the recovery key given opens them (and locks them to this computer again)
     if (!secret) fail('This Canon\'s keys can\'t be opened on this computer. Give its recovery key after the file name.');
     try {
@@ -61,9 +54,6 @@ if (keysExist()) {
       fail((e2 as Error).message);
     }
   }
-} else if (encryptWanted) {
-  keys = createKeys();
-  madeKeys = true;
 }
 
 // ---------------------------------------------------------------- the backup, as a database in the data folder
@@ -104,6 +94,12 @@ try {
   fail((e as Error).message);
 }
 
+// a new computer: its keys are made only now, when the backup has opened (a try without the recovery key leaves nothing)
+if (!keys && encryptWanted) {
+  keys = createKeys();
+  madeKeys = true;
+}
+
 // this Canon's own key (or none, when it isn't encrypted) — the database and a package's archived years
 if (backupKey || keys) {
   for (const f of [incoming, ...(packageArchives ?? []).map((a) => a.file)]) {
@@ -118,6 +114,18 @@ if (backupKey || keys) {
   }
 }
 
+// sign-ins and AI connections ended since the backup was made must not come back with it (as in-app restore does)
+{
+  const d = openDb(incoming, { key: keys?.db ?? null });
+  try {
+    for (const t of ['sessions', 'oauth_tokens', 'oauth_codes']) {
+      if (d.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t)) d.exec(`DELETE FROM ${t}`);
+    }
+  } finally {
+    d.close();
+  }
+}
+
 // ---------------------------------------------------------------- the database there was steps aside; the backup takes its place
 const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
 if (fs.existsSync(config.dbPath)) {
@@ -126,7 +134,7 @@ if (fs.existsSync(config.dbPath)) {
   const kept = path.join(aside, `canon-before-restore-${stamp}.db`);
   // its write-ahead log goes with it, so the copy set aside is whole
   for (const x of ['', '-wal', '-shm']) if (fs.existsSync(config.dbPath + x)) fs.renameSync(config.dbPath + x, kept + x);
-  console.log(`The database there was is kept as ${kept} (with this Canon's key).`);
+  console.log(`The database there was is kept as ${kept}${madeKeys ? '' : " (with this Canon's key)"}.`);
 }
 fs.renameSync(incoming, config.dbPath);
 
@@ -182,11 +190,11 @@ if (packageArchives) {
 }
 
 console.log(`Restored ${path.basename(file)}.${restored.length ? ` Archived years brought back: ${restored.join(', ')}.` : ''}${skipped.length ? ` Already here (kept): ${skipped.join(', ')}.` : ''}`);
-if (madeKeys) {
-  // a new computer: new keys, and their recovery key, shown this once
+if (madeKeys || (keys && !recoveryInfo())) {
+  // new keys, or keys nobody has a recovery key for yet: their recovery key, shown this once
   const r = makeRecoveryKey();
   console.log('');
-  console.log('This computer has new encryption keys. Their RECOVERY KEY is shown only now — print it or write it down,');
+  console.log('This computer has its own encryption keys. Their RECOVERY KEY is shown only now — print it or write it down,');
   console.log('and keep it away from this computer (the backup\'s old recovery key still opens the old backups):');
   console.log('');
   console.log(`    ${r.key}      (ID ${r.id})`);

@@ -1,12 +1,11 @@
 // REST routes for groups (committees, fellowships, cell groups), team members. Mounted inside /api after authentication (see server/api.ts).
-import express from 'express';
 import { z } from 'zod';
 import * as S from '../../shared/schemas.ts';
 import type { GroupKind } from '../../shared/types.ts';
 import * as grp from '../repo/groups.ts';
-import { h, id } from './helpers.ts';
+import { h, id, apiRouter } from './helpers.ts';
 
-export const groupRoutes = express.Router();
+export const groupRoutes = apiRouter();
 
 const flag = (v: unknown) => v === '1' || v === 'true';
 

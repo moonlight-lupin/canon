@@ -2,7 +2,7 @@
 // request passes (auth.requireUser). The model and the path → module table are in shared/permissions.ts, so the web
 // app and AI agents follow the same rules.
 import { CSV_MODULE, PERM_MODULES, allows, routeAccess, type Access, type PermModule, type RoleDef } from '../../shared/permissions.ts';
-import { all, get } from '../db.ts';
+import { all, get, onDbReplaced } from '../db.ts';
 import { leadsMeeting } from './leaders.ts';
 
 type Row = { key: string; name: string; description: string; builtin: number; admin: number; access: string; member_details: number; sensitive_fields: number; reopen_counts: number; sort: number; archived?: number };
@@ -23,6 +23,7 @@ let cache: Map<string, RoleDef> | null = null;
 export const clearRoleCache = () => {
   cache = null;
 };
+onDbReplaced(clearRoleCache);
 export function listRoles(): RoleDef[] {
   if (!cache) cache = new Map(all<Row>('SELECT * FROM access_roles ORDER BY sort, key').map((r) => [r.key, decode(r)]));
   return [...cache.values()];

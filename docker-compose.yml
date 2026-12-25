@@ -13,8 +13,13 @@ services:
     build: .
     container_name: canon
     restart: unless-stopped
+    # the most memory Canon may take from the computer or NAS (restoring a very large backup file needs more)
+    mem_limit: ${CANON_MEM_LIMIT:-2g}
+    security_opt:
+      - no-new-privileges:true
     ports:
-      - "${CANON_HTTP_PORT:-3000}:3000"
+      # CANON_HTTP_BIND=127.0.0.1 in .env: only this computer and the tunnel reach Canon, not the office network
+      - "${CANON_HTTP_BIND:-0.0.0.0}:${CANON_HTTP_PORT:-3000}:3000"
     environment:
       TZ: ${TZ:-Asia/Kuala_Lumpur}
       # 1 = a test copy of the church's data: no e-mail is sent and Google Drive is left alone (docs/DOCKER.md)

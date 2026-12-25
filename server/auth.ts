@@ -12,6 +12,7 @@ import { GUEST_ROLE } from '../shared/permissions.ts';
 import { getMeta, getSettings, setMeta } from './repo/settings.ts';
 import { matchRecoveryCode, totpStep } from './lib/totp.ts';
 import { addressKey, makeLimiter } from './lib/rate-limit.ts';
+import { sharedAddress } from './lib/proxies.ts';
 import { sameSecret } from './lib/safe-equal.ts';
 import { currentFieldKey, openField } from './lib/secret-field.ts';
 import { notifyAccount } from './repo/account-notices.ts';
@@ -36,6 +37,8 @@ export interface User {
 
 // Cookies are scoped by host, not port: include the port so several Canon instances on one machine don't sign each other out.
 const COOKIE = `canon_session_${config.port}`;
+/** The browser sent a sign-in, valid or not. */
+export const sentSession = (req: Request) => !!readCookie(req, COOKIE);
 const DEVICE_COOKIE = `canon_device_${config.port}`;
 const SESSION_DAYS = 14;
 
@@ -54,8 +57,11 @@ const MAXMEM = 256 * 1024 * 1024;
 // at most two checks at once (each takes 128 MiB): a burst of sign-ins on a small NAS waits its turn
 const MAX_AT_ONCE = 2;
 let running = 0;
+// and no endless line behind them (0.22.0 audit): past this many, whoever comes next is asked to try again
+const MAX_WAITING = 60;
 const queue: (() => void)[] = [];
 async function oneAtATime<T>(fn: () => Promise<T>): Promise<T> {
+  if (queue.length >= MAX_WAITING) throw Object.assign(new Error('Canon is busy with many sign-ins. Try again in a minute.'), { status: 503 });
   if (running < MAX_AT_ONCE) running++;
   else await new Promise<void>((go) => queue.push(go));
   try {
@@ -369,6 +375,12 @@ export function startSession(req: Request, res: Response, user: User) {
   return csrf;
 }
 
+/** The session this request signed in with, as the database keeps it (its hash): the one a restore leaves. */
+export const sessionHash = (req: Request): string | null => {
+  const t = readCookie(req, COOKIE);
+  return t ? sha256(t) : null;
+};
+
 export function endSession(req: Request, res: Response) {
   const t = readCookie(req, COOKIE);
   if (t) run('DELETE FROM sessions WHERE token_hash = ?', sha256(t));
@@ -507,10 +519,19 @@ export function firstAdminId(): number | null {
 // Eight wrong passwords or codes from one address within 15 minutes, and that address waits. Signing in forgives only
 // the wrong tries at that same account (a typo, then the right password): signing in to one's own account between
 // guesses at others used to wipe the address's count, so one account was enough to guess on forever (0.19.8 review).
+//
+// A try is counted as it arrives and forgiven when it turns out right (0.22.0 audit): counted only once the password
+// had been checked, a burst of hundreds sent at the same moment all got through. An address many people share (a proxy
+// Canon isn't told about, lib/proxies.ts) has a limit of its own, so one person's typos don't shut out the church.
 const signIns = makeLimiter(8, 15 * 60_000);
+const SHARED_TRIES = 100;
+// one count per address, whatever its requests say about themselves; only how many it may have differs
+const triesFor = (req: Request) => (sharedAddress(req) ? SHARED_TRIES : undefined);
 const accountTag = (username: string | undefined) => (username ?? '').trim().toLowerCase();
-export const loginThrottle = (ip: string) => signIns.over(addressKey(ip));
+export const loginThrottle = (req: Request) => signIns.over(addressKey(req.ip), triesFor(req));
 /** Seconds until this address may try again (Retry-After). */
-export const loginRetryAfter = (ip: string) => signIns.retryAfter(addressKey(ip));
-export const loginFailed = (ip: string, username: string | undefined) => signIns.add(addressKey(ip), username ? accountTag(username) : undefined);
-export const loginOk = (ip: string, username: string) => signIns.forgive(addressKey(ip), accountTag(username));
+export const loginRetryAfter = (req: Request) => signIns.retryAfter(addressKey(req.ip), triesFor(req));
+export const loginTried = (req: Request, username: string | undefined) => signIns.add(addressKey(req.ip), username ? accountTag(username) : undefined);
+/** The password was right and the code comes next: that try wasn't a wrong one (the earlier ones still count). */
+export const loginHalfway = (req: Request, username: string) => signIns.takeBack(addressKey(req.ip), accountTag(username));
+export const loginOk = (req: Request, username: string) => signIns.forgive(addressKey(req.ip), accountTag(username));

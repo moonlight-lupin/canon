@@ -41,31 +41,121 @@ export const isPackage = (file: string) => magicOf(file) === 'CANONENC3';
 /** Any backup of an encrypted Canon (a single database, or a package). */
 export const isEncryptedBackupData = (b: Buffer) => b.subarray(0, 9).equals(MAGIC) || b.subarray(0, 9).equals(PACKAGE);
 
+// ---------------------------------------------------------------- copying in pieces
+//
+// A backup holds every picture and file of the church: it is copied, checked and written a piece at a time, never read
+// whole into memory (0.22.0 audit: it took five times the database's size, and Node reads no file over 2 GB whole).
+const PIECE = 1 << 20;
+
+/** Copy bytes of an open file to another (or to nowhere), and return their SHA-256. */
+function copyBytes(from: number, at: number, size: number, to: number | null): string {
+  const hash = crypto.createHash('sha256');
+  const buf = Buffer.allocUnsafe(PIECE);
+  for (let done = 0; done < size;) {
+    const n = fs.readSync(from, buf, 0, Math.min(PIECE, size - done), at + done);
+    if (!n) throw new Error('This backup file is damaged or incomplete.');
+    hash.update(buf.subarray(0, n));
+    if (to !== null) writeAll(to, buf.subarray(0, n));
+    done += n;
+  }
+  return hash.digest('hex');
+}
+const writeAll = (fd: number, b: Buffer) => {
+  for (let at = 0; at < b.length;) at += fs.writeSync(fd, b, at);
+};
+function withFile<T>(file: string, flags: string, fn: (fd: number) => T): T {
+  const fd = fs.openSync(file, flags);
+  try {
+    return fn(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+/** On the disk, not only in the system's memory. */
+export const flushFile = (file: string) => withFile(file, 'r+', (fd) => fs.fsyncSync(fd));
+
+/** A consistent copy of a database (also one in use), with the key it has. */
+export function vacuumCopy(src: string, key: Buffer | null, dest: string) {
+  if (!fs.existsSync(src)) throw new Error(`There is no file ${src}.`);
+  const d = openDb(src, { key });
+  try {
+    d.pragma('busy_timeout = 10000');
+    d.exec(`VACUUM INTO '${dest.replace(/'/g, "''")}'`);
+  } finally {
+    d.close();
+  }
+}
+/** The database opens with this key and SQLite finds nothing wrong with it. */
+export function intact(file: string, key: Buffer | null): boolean {
+  const d = openDb(file, { key, readonly: true });
+  try {
+    return d.pragma('quick_check', { simple: true }) === 'ok';
+  } finally {
+    d.close();
+  }
+}
+
+/**
+ * Write a backup file: its header, then each part; read back from the disk and compared before it gets its name, so a
+ * file that is there under a backup's name is a whole one. On any failure nothing is left behind.
+ */
+function writeParts(dest: string, magic: Buffer, header: Buffer, parts: { file: string; size: number; sha256: string }[]) {
+  const len = Buffer.alloc(4);
+  len.writeUInt32LE(header.length);
+  const tmp = `${dest}.tmp`;
+  try {
+    withFile(tmp, 'w', (out) => {
+      writeAll(out, Buffer.concat([magic, len, header]));
+      for (const p of parts) withFile(p.file, 'r', (fd) => copyBytes(fd, 0, p.size, out));
+      fs.fsyncSync(out);
+    });
+    withFile(tmp, 'r', (fd) => {
+      let at = magic.length + 4 + header.length;
+      for (const p of parts) {
+        if (copyBytes(fd, at, p.size, null) !== p.sha256) throw new Error('The backup could not be read back as it was written: check the drive it goes to.');
+        at += p.size;
+      }
+    });
+    fs.renameSync(tmp, dest);
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    throw e;
+  }
+}
+const measured = (file: string) => {
+  const size = fs.statSync(file).size;
+  return { file, size, sha256: withFile(file, 'r', (fd) => copyBytes(fd, 0, size, null)) };
+};
+/** Copy a database into the data folder and give the copy the backup key. */
+function keyedCopy(src: string, srcKey: Buffer | null, part: string, keys: Keys) {
+  vacuumCopy(src, srcKey, part);
+  const d = openDb(part, { key: srcKey });
+  try {
+    rekeyDb(d, keys.backup);
+  } finally {
+    d.close();
+  }
+  if (!intact(part, keys.backup)) throw new Error(`${path.basename(src)} is damaged: it could not be backed up.`);
+}
+
 /**
  * Write `dest` as a backup of the database file `src` (encrypted with `srcKey`, or plain): a copy is re-keyed to the
  * backup key in the data folder (never in the backup folder, which may be a synced folder or a USB drive: the copy of
  * a plain file is plain until it is re-keyed), then wrapped with the header. `src` is left as it is.
  */
-export function writeBackupFile(src: string, srcKey: Buffer | null, dest: string, keys: Keys, kind: BackupHeader['kind'] = 'database') {
+export function writeBackupFile(src: string, srcKey: Buffer | null, dest: string, keys: Keys, kind: BackupHeader['kind'] = 'database', recovery = backupKeyForRecovery()) {
   const part = scratch(path.dirname(config.dbPath), 'part');
-  fs.copyFileSync(src, part);
   try {
-    const d = openDb(part, { key: srcKey });
-    try {
-      rekeyDb(d, keys.backup);
-    } finally {
-      d.close();
-    }
-    const header = Buffer.from(JSON.stringify({ v: 2, kind, made_at: new Date().toISOString(), recovery: backupKeyForRecovery() } satisfies BackupHeader));
-    const len = Buffer.alloc(4);
-    len.writeUInt32LE(header.length);
-    const tmp = `${dest}.tmp`;
-    fs.writeFileSync(tmp, Buffer.concat([MAGIC, len, header, fs.readFileSync(part)]));
-    fs.renameSync(tmp, dest);
+    keyedCopy(src, srcKey, part, keys);
+    const header = Buffer.from(JSON.stringify({ v: 2, kind, made_at: new Date().toISOString(), recovery } satisfies BackupHeader));
+    writeParts(dest, MAGIC, header, [measured(part)]);
   } finally {
     fs.rmSync(part, { force: true });
   }
 }
+
+/** A file that isn't whole is the file's fault, not Canon's (400, not logged as a server error). */
+const damaged = (message: string) => Object.assign(new Error(message), { status: 400 });
 
 export function readHeader(file: string): { header: BackupHeader; offset: number } {
   const fd = fs.openSync(file, 'r');
@@ -74,7 +164,7 @@ export function readHeader(file: string): { header: BackupHeader; offset: number
     fs.readSync(fd, head, 0, 13, 0);
     if (!head.subarray(0, 9).equals(MAGIC)) throw new Error('Not a Canon backup of this kind.');
     const n = head.readUInt32LE(9);
-    if (n > 65_536) throw new Error('This backup file is damaged.');
+    if (n > 65_536) throw damaged('This backup file is damaged.');
     const h = Buffer.alloc(n);
     fs.readSync(fd, h, 0, n, 13);
     return { header: JSON.parse(h.toString('utf8')) as BackupHeader, offset: 13 + n };
@@ -101,8 +191,7 @@ export class NeedsRecoveryKey extends Error {
  */
 export function unwrapBackupFile(file: string, dest: string, keys: Keys | null, recoveryKey?: string | null): Buffer {
   const { header, offset } = readHeader(file);
-  const all = fs.readFileSync(file);
-  fs.writeFileSync(dest, all.subarray(offset));
+  withFile(file, 'r', (fd) => withFile(dest, 'w', (out) => copyBytes(fd, offset, fs.statSync(file).size - offset, out)));
   const opens = (k: Buffer) => {
     try {
       openDb(dest, { key: k, readonly: true }).close();
@@ -128,7 +217,7 @@ export function unwrapBackupFile(file: string, dest: string, keys: Keys | null, 
 }
 
 /** The data folder's scratch files (below): what a crash may leave behind, removed when Canon starts. */
-export const SCRATCH_RE = /^\.(backup|restore|restore-in|restore-out|part|upload)-[\w-]+\.db$/;
+export const SCRATCH_RE = /^\.(backup|restore|restore-in|restore-out|part|upload)-[\w-]+\.db(-journal|-wal|-shm)?$/;
 /** The data folder's scratch files for backups and restores (never inside the backup folder). */
 let scratchCount = 0;
 export const scratch = (dir: string, what: string) =>
@@ -156,33 +245,21 @@ export interface PackageHeader {
 export interface PackageSource { name: string; kind: PackagePart['kind']; src: string; key: Buffer | null }
 
 /** Write a package: each source copied into the data folder, re-keyed to the backup key, then written in. */
-export function writePackage(sources: PackageSource[], dest: string, keys: Keys, meta: { canon: string; schema: number }) {
+export function writePackage(sources: PackageSource[], dest: string, keys: Keys, meta: { canon: string; schema: number }, recovery = backupKeyForRecovery()) {
   const work = path.dirname(config.dbPath);
   const made: { part: PackagePart; file: string }[] = [];
   try {
     for (const s of sources) {
       const file = scratch(work, 'part');
-      fs.copyFileSync(s.src, file);
       made.push({ part: { name: s.name, kind: s.kind, size: 0, sha256: '' }, file });
-      const d = openDb(file, { key: s.key });
-      try {
-        rekeyDb(d, keys.backup);
-      } finally {
-        d.close();
-      }
-      const bytes = fs.readFileSync(file);
-      made[made.length - 1].part.size = bytes.length;
-      made[made.length - 1].part.sha256 = crypto.createHash('sha256').update(bytes).digest('hex');
+      keyedCopy(s.src, s.key, file, keys);
+      const { size, sha256 } = measured(file);
+      Object.assign(made[made.length - 1].part, { size, sha256 });
     }
     const header = Buffer.from(JSON.stringify({
-      v: 3, made_at: new Date().toISOString(), canon: meta.canon, schema: meta.schema, recovery: backupKeyForRecovery(), parts: made.map((m) => m.part),
+      v: 3, made_at: new Date().toISOString(), canon: meta.canon, schema: meta.schema, recovery, parts: made.map((m) => m.part),
     } satisfies PackageHeader));
-    const len = Buffer.alloc(4);
-    len.writeUInt32LE(header.length);
-    const tmp = `${dest}.tmp`;
-    fs.writeFileSync(tmp, Buffer.concat([PACKAGE, len, header]));
-    for (const m of made) fs.appendFileSync(tmp, fs.readFileSync(m.file));
-    fs.renameSync(tmp, dest);
+    writeParts(dest, PACKAGE, header, made.map((m) => ({ file: m.file, size: m.part.size, sha256: m.part.sha256 })));
   } finally {
     for (const m of made) fs.rmSync(m.file, { force: true });
   }
@@ -195,13 +272,13 @@ export function readPackageHeader(file: string): { header: PackageHeader; offset
     fs.readSync(fd, head, 0, 13, 0);
     if (!head.subarray(0, 9).equals(PACKAGE)) throw new Error('Not a Canon backup package.');
     const n = head.readUInt32LE(9);
-    if (n > 1_048_576) throw new Error('This backup file is damaged.');
+    if (n > 1_048_576) throw damaged('This backup file is damaged.');
     const h = Buffer.alloc(n);
     fs.readSync(fd, h, 0, n, 13);
     const header = JSON.parse(h.toString('utf8')) as PackageHeader;
-    if (header.v !== 3 || !Array.isArray(header.parts) || header.parts[0]?.kind !== 'database') throw new Error('This backup file is damaged.');
+    if (header.v !== 3 || !Array.isArray(header.parts) || header.parts[0]?.kind !== 'database') throw damaged('This backup file is damaged.');
     for (const p of header.parts) {
-      if (!/^canon(-archive-\d{4})?\.db$/.test(p.name) || !Number.isSafeInteger(p.size) || p.size < 0 || !/^[0-9a-f]{64}$/.test(p.sha256)) throw new Error('This backup file is damaged.');
+      if (!/^canon(-archive-\d{4})?\.db$/.test(p.name) || !Number.isSafeInteger(p.size) || p.size < 0 || !/^[0-9a-f]{64}$/.test(p.sha256)) throw damaged('This backup file is damaged.');
     }
     return { header, offset: 13 + n };
   } finally {
@@ -218,19 +295,19 @@ export function unwrapPackage(file: string, keys: Keys | null, recoveryKey?: str
   const { header, offset } = readPackageHeader(file);
   const work = path.dirname(config.dbPath);
   const total = fs.statSync(file).size;
-  if (offset + header.parts.reduce((n, p) => n + p.size, 0) !== total) throw new Error('This backup file is damaged or incomplete (its size is not what it says).');
+  if (offset + header.parts.reduce((n, p) => n + p.size, 0) !== total) throw damaged('This backup file is damaged or incomplete (its size is not what it says).');
   const out: { part: PackagePart; file: string }[] = [];
   const fd = fs.openSync(file, 'r');
   try {
     let at = offset;
     for (const p of header.parts) {
-      const buf = Buffer.alloc(p.size);
-      fs.readSync(fd, buf, 0, p.size, at);
-      at += p.size;
-      if (crypto.createHash('sha256').update(buf).digest('hex') !== p.sha256) throw new Error(`This backup file is damaged (${p.name} doesn't match its checksum).`);
       const f = scratch(work, 'restore-in');
-      fs.writeFileSync(f, buf);
-      out.push({ part: p, file: f });
+      out.push({ part: p, file: f }); // before it is written: a disk that fills half way leaves nothing behind
+      const got = withFile(f, 'w', (to) => copyBytes(fd, at, p.size, to));
+      at += p.size;
+      if (got !== p.sha256) {
+        throw damaged(`This backup file is damaged (${p.name} doesn't match its checksum).`);
+      }
     }
   } catch (e) {
     for (const o of out) fs.rmSync(o.file, { force: true });

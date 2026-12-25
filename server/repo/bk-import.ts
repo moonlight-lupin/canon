@@ -54,10 +54,19 @@ export interface ImportedJournal {
 
 // read as bank statements are: "1,234.50", "1.234,50", "(12.00)"
 const cents = (s: string): number | null => (s.trim() ? parseBankAmount(s) : 0);
-function readDate(s: string): string | null {
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+/**
+ * The way a file writes its dates: the first format every date in it reads as. One file is written one way, so
+ * 03/04/2026 next to 12/25/2026 is 4 March, not 3 April (0.22.0 audit: each row was read on its own).
+ */
+function dateFormatOf(dates: string[]): string | null {
+  const rest = dates.map((s) => s.trim()).filter((s) => s && !ISO.test(s));
+  return DATE_FORMATS.find((f) => rest.every((s) => parseBankDate(s, f))) ?? null;
+}
+function readDate(s: string, format: string | null): string | null {
   const t = s.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
-  for (const f of DATE_FORMATS) {
+  if (ISO.test(t)) return t;
+  for (const f of format ? [format] : DATE_FORMATS) {
     const d = parseBankDate(t, f);
     if (d) return d;
   }
@@ -103,6 +112,8 @@ export function readJournalFile(data: Uint8Array): { journals: ImportedJournal[]
   const congs = byCode('congregations', true);
   const cell = (r: string[], k: string) => (at[k] === undefined ? '' : (r[at[k]] ?? '').trim());
 
+  const format = dateFormatOf(rows.slice(1).map((r) => cell(r, 'date')));
+
   const groups = new Map<string, ImportedJournal>();
   rows.slice(1).forEach((r, i) => {
     const rowNo = i + 2;
@@ -115,7 +126,7 @@ export function readJournalFile(data: Uint8Array): { journals: ImportedJournal[]
     j.rows.push(rowNo);
     const ds = cell(r, 'date');
     if (ds) {
-      const d = readDate(ds);
+      const d = readDate(ds, format);
       if (!d) j.errors.push(`Row ${rowNo}: “${ds}” is not a date (use YYYY-MM-DD).`);
       else if (!j.date) j.date = d;
       else if (d !== j.date) j.errors.push(`Row ${rowNo}: a journal has one date (${j.date}); this row says ${d}.`);
@@ -141,7 +152,7 @@ export function readJournalFile(data: Uint8Array): { journals: ImportedJournal[]
     const congregation_id = tag(congs, 'congregation', 'congregation');
     const dr = cents(cell(r, 'debit'));
     const cr = cents(cell(r, 'credit'));
-    if (dr === null || cr === null) j.errors.push(`Row ${rowNo}: the amount is not a number.`);
+    if (dr === null || cr === null) j.errors.push(`Row ${rowNo}: “${dr === null ? cell(r, 'debit') : cell(r, 'credit')}” is not a clear amount: write it with two decimals, e.g. 1234.50.`);
     else if (dr < 0 || cr < 0) j.errors.push(`Row ${rowNo}: amounts can’t be negative (use the other column).`);
     else if (dr && cr) j.errors.push(`Row ${rowNo}: a line is a debit or a credit, not both.`);
     else if (!dr && !cr) j.errors.push(`Row ${rowNo}: no amount.`);

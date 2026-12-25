@@ -1,16 +1,18 @@
 // REST routes for administration: AI agents (MCP), the change log and archives. Mounted inside /api after authentication.
-import express, { type Request } from 'express';
+import { type Request } from 'express';
 import { z } from 'zod';
 import * as S from '../../shared/schemas.ts';
 import { requireAdmin } from '../auth.ts';
 import { config } from '../config.ts';
 import { normalisePublicUrl, publicUrl } from '../lib/public-url.ts';
 import { ENTITY_LABEL, changeLogUsers, listAudit, listChanges } from '../repo/changelog.ts';
+import { backupDir, backupFinished, checkFolder, createBackupAside } from '../repo/backups.ts';
+import { parseProxies } from '../lib/proxies.ts';
 import * as arc from '../repo/archive.ts';
 import { getSettings, updateSettings } from '../repo/settings.ts';
 import { listGrants, revokeGrant, externalBase } from '../oauth.ts';
 import { toolCatalog } from '../mcp.ts';
-import { h, id, str } from './helpers.ts';
+import { h, id, str, apiRouter } from './helpers.ts';
 import { localTime, sendXlsx } from '../lib/xlsx-export.ts';
 import { uiLang } from './csv.ts';
 import * as ar from '../repo/access-roles.ts';
@@ -20,7 +22,7 @@ import { OPTIONAL_MODULES } from '../../shared/modules.ts';
 import * as updates from '../lib/updates.ts';
 import { churchToday } from '../lib/dates.ts';
 
-export const adminRoutes = express.Router();
+export const adminRoutes = apiRouter();
 
 // ---------------------------------------------------------------- MCP administration
 
@@ -90,16 +92,28 @@ adminRoutes.put('/log-retention', requireAdmin, h((req) => {
   return updateSettings({ retention: { ...getSettings().retention, ...b } }).retention;
 }));
 // archives (administrators): preview / run, list, open read-only, download
-adminRoutes.post('/archives/run', requireAdmin, h((req) => arc.runArchive(!!z.object({ dry_run: z.boolean().optional() }).parse(req.body ?? {}).dry_run)));
+adminRoutes.post('/archives/run', requireAdmin, h(async (req) => {
+  const preview = arc.runArchive(true);
+  if (z.object({ dry_run: z.boolean().optional() }).parse(req.body ?? {}).dry_run || !preview.years.length) return preview;
+  // records leave the database: a backup first, as before an update
+  const problem = checkFolder(backupDir());
+  if (problem) throw Object.assign(new Error(`Canon makes a backup before it archives, and can’t: ${problem}`), { status: 409 });
+  await createBackupAside();
+  return arc.runArchive(false);
+}));
 adminRoutes.get('/archives', requireAdmin, h(() => arc.listArchives()));
 const yearOf = (req: Request) => {
-  const y = Number(req.params.year);
-  if (!Number.isInteger(y) || y < 1900 || y > 2200) throw Object.assign(new Error('Bad year'), { status: 400 });
+  const y = id(req, 'year');
+  if (y < 1900 || y > 2200) throw Object.assign(new Error('Bad year'), { status: 400 });
   return y;
 };
 adminRoutes.get('/archives/:year/records', requireAdmin, h((req) => arc.archivedRecords(yearOf(req))));
 adminRoutes.get('/archives/:year/changes', requireAdmin, h((req) => arc.archivedChanges(yearOf(req), { page: Number(req.query.page) || 1, q: str(req.query.q) })));
-adminRoutes.post('/archives/:year/records/:service/restore', requireAdmin, h((req) => arc.restoreArchivedRecord(yearOf(req), id(req, 'service'))));
+adminRoutes.post('/archives/:year/records/:service/restore', requireAdmin, h(async (req) => {
+  // a backup being written has copied the database already, not yet the archive the record leaves
+  await backupFinished();
+  return arc.restoreArchivedRecord(yearOf(req), id(req, 'service'));
+}));
 adminRoutes.get('/archives/:year/download', requireAdmin, (req, res, next) => {
   try {
     res.download(arc.archivePath(yearOf(req)));
@@ -114,17 +128,20 @@ const publicAddress = () => ({
   public_url_set: !!publicUrl(),
   public_url: getSettings().public_url,
   trust_proxy: getSettings().trust_proxy,
+  trusted_proxies: getSettings().trusted_proxies,
   /** set by an IT administrator in the environment; overrides the Settings value */
   env_override: !!config.publicUrl,
 });
 adminRoutes.get('/mcp/endpoint', requireAdmin, h((req) => ({ url: `${externalBase(req)}/mcp`, ...publicAddress() })));
 adminRoutes.get('/public-address', requireAdmin, h(() => publicAddress()));
 adminRoutes.put('/public-address', requireAdmin, h((req) => {
-  const b = z.object({ public_url: z.string().max(300), trust_proxy: z.boolean().optional() }).parse(req.body);
+  const b = z.object({ public_url: z.string().max(300), trust_proxy: z.boolean().optional(), trusted_proxies: z.string().max(500).optional() }).parse(req.body);
   const n = normalisePublicUrl(b.public_url);
   if ('error' in n) throw Object.assign(new Error(n.error), { status: 400 });
-  const s = updateSettings({ public_url: n.url, ...(b.trust_proxy !== undefined ? { trust_proxy: b.trust_proxy } : {}) });
-  return { public_url: s.public_url, trust_proxy: s.trust_proxy };
+  const p = parseProxies(b.trusted_proxies ?? '');
+  if ('error' in p) throw Object.assign(new Error(p.error), { status: 400 });
+  const s = updateSettings({ public_url: n.url, ...(b.trusted_proxies !== undefined ? { trusted_proxies: p.list.join(', ') } : {}), ...(b.trust_proxy !== undefined ? { trust_proxy: b.trust_proxy } : {}) });
+  return { public_url: s.public_url, trust_proxy: s.trust_proxy, trusted_proxies: s.trusted_proxies };
 }));
 /** Check that the public address really reaches this Canon (fetches its OAuth metadata over the internet). */
 adminRoutes.post('/public-address/check', requireAdmin, h(async (req) => {

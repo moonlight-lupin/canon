@@ -53,6 +53,8 @@ export interface ToolDef {
   always?: boolean;
   /** follows the connection's module setting but not the person's role: the person's own records (expense claims) */
   own?: boolean;
+  /** fields of the answer that people outside the office typed (visitors, claimants, payers …): said with every answer */
+  outside?: string;
   /** a part of Canon (Settings → Modules) the tool needs besides its own module, e.g. the calendar's meetings */
   switch?: OptionalModule;
   handler: (args: Args, ctx: Ctx) => unknown;

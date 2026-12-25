@@ -260,6 +260,8 @@ export function addTeamMember(teamId: number, personId: number, isLeader?: boole
   const gid = teamGroupId(teamId);
   if (!get('SELECT 1 FROM people WHERE id = ?', personId)) throw new NotFound(`person ${personId} not found`);
   const m = get<{ id: number; role: string | null; end_date: string | null }>('SELECT id, role, end_date FROM group_members WHERE group_id = ? AND person_id = ?', gid, personId);
+  // another congregation's member can't be added; one already on the team can be changed
+  if (!m || (m.end_date && m.end_date < today())) checkRef('people', personId);
   const role = (cur: string | null) => (isLeader === undefined ? cur : isLeader ? (isLeaderRole(cur) ? cur : 'Leader') : isLeaderRole(cur) ? null : cur);
   if (!m) groupMembers.insert({ group_id: gid, person_id: personId, role: role(null) });
   else if (m.end_date && m.end_date < today()) groupMembers.update(m.id, { end_date: null, role: role(m.role) });

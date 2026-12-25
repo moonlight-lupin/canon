@@ -150,6 +150,7 @@ test('the reference church: a year of books reconciles with the figures worked o
   as(() => B.deleteDraft(late.id));
   assert.throws(() => as(() => B.reopenThrough(null, false)), /administrator/);
   as(() => B.reopenThrough(null, true));
+  assert.throws(() => as(() => B.reopenThrough('2020-01-31', true)), /No period is closed/, 'nothing left to reopen: no close is made up');
   as(() => B.closeThrough('2031-01-31'));
 
   // 2031's reports against the figures worked out by hand

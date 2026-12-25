@@ -4,6 +4,35 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 
 "Database" lines say when a version upgrades the database. Canon does this by itself on start and keeps a copy of the database from before (from 0.11.0).
 
+## 0.22.0 — Backups that say when they fail, safer restores and upgrades, and stricter doors (not released yet)
+
+From a review of the whole of Canon.
+
+**For everyone who runs Canon**
+- **Backups:** a failing automatic backup, or one that doesn't reach Google Drive, shows a banner to administrators and e-mails them after the second failure in a row. Each backup of an encrypted Canon is read back before it counts. Large backups no longer hold Canon up or fill its memory.
+- **Restore:** the backup is checked and upgraded before it takes the current data's place, so one that can't be used changes nothing. A restore signs everyone else out and ends AI assistants' connections.
+- **Upgrades** that are interrupted go on from the last finished step, and the copy from before the first try is kept.
+- **An update from inside Canon** that is cut off (a power cut) while its files are written goes back to the version before.
+- **Archiving** makes a backup first, and checks the archive before anything leaves the database.
+- **Encrypt now** encrypts the older plain copies in the background.
+- **A tunnel or proxy on another computer** has to be entered in Settings → Church → Public address. So has one on the same computer, if Canon runs in Docker and the proxy doesn't. One in the same Docker network, or on the same computer without Docker, works as before.
+- **One Canon per data folder:** a second one refuses to start.
+- **`npm run reset-admin`** gives a locked-out administrator a new password, on Canon's own computer.
+- Docker: a memory limit, no new privileges, and `CANON_HTTP_BIND` to keep port 3000 off the office network.
+
+**Fixes**
+- Access by role and by congregation is applied the same way however an address is written.
+- A congregation can't be deleted while accounts are limited to it, or once posted journals carry it.
+- **Amounts in imports:** `50.375` was read as 50,375.00. An amount that could mean two things is now reported, not guessed at, and a bank line whose amount can't be read is listed with its row. All dates in a journal file are read the same way.
+- Foreign cash shared over several offerings adds up to the cent.
+- **Expense claims** are part of a member's personal data export, and of erasing it: claims they submitted stay for the auditors with a masked name (`AXXX TXX`), also in the change log. The history of another member with the same name is no longer changed.
+- Sign-in limits count tries as they arrive, and by the visitor's real address; the answer to "send me a code" takes as long for an unknown address as for a known one.
+- A page left open over an update reloads itself instead of failing.
+- Pictures and receipts are no longer kept by the browser after access to them ends.
+- Newer versions of the packages Canon uses; the release workflow publishes only a version whose tests pass.
+- **AI assistants** can't change a member's e-mail address, where sign-in codes go, or add a second member with the same one. A claim they draft for another member is shown to that member only after the office has checked it. What people outside the office typed is marked as such in the answers they get.
+- **Database:** expense claims get one new column.
+
 ## 0.21.9 — Fixes from a review of 0.21.8: melodies on two pages, Chinese words on a Linux server, bulk upload links
 
 From a review of 0.21.8 with fictional hymns.

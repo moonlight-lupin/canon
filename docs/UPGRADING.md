@@ -14,6 +14,12 @@ What changed in each version: [CHANGELOG.md](../CHANGELOG.md).
 
 Tests run on Windows, macOS and Linux, on Node.js 24, for every change ([CI](../.github/workflows/ci.yml)); the Docker image is built and started for every change too, with a backup, `docker stop` and a restore ([Docker check](../.github/workflows/docker-check.yml)).
 
+## Upgrading to 0.22.0
+
+- **A tunnel or proxy on another computer** than Canon: enter that computer's IP address in Settings → Church → Public address (see [ADMINISTRATION.md](ADMINISTRATION.md#a-tunnel-or-proxy-in-front-of-canon)). On the same computer, or beside Canon in the same Docker network, there is nothing to do. **Canon in Docker with the proxy on the same computer but outside Docker** also needs an address entered: Settings → Security & privacy → **Security checklist** names it.
+- **Docker:** take the new `docker-compose.yml` too. It limits Canon's memory to 2 GB (`CANON_MEM_LIMIT` changes it).
+- The database gets one new column, for expense claims an AI assistant drafts. Canon does this itself and keeps a copy from before.
+
 ## Upgrading to 0.19.0: encryption
 
 0.19.0 encrypts Canon's data. Upgrading changes nothing by itself: your database stays as it is, and administrators see a red banner, **The church's data is not encrypted**, until one of them presses **Encrypt now…**. Before you do:
@@ -39,7 +45,7 @@ An administrator opens **About Canon** (bottom of the sidebar) → **Updates** �
    - upgrades the database, first saving a copy in `data/pre-upgrade/` (the newest three are kept).
 5. Check **About Canon** (bottom of the sidebar) for the new version number.
 
-If something goes wrong at step 4, the window says what happened and your data has not been changed. In the background there is no window: see `data/logs/`.
+If something goes wrong at step 4, the window says what happened. An upgrade is made in steps. The step that fails is undone, the ones before it stay, and the next start goes on from there. To go back to the older Canon instead, use the copy from before the upgrade, in `data/pre-upgrade/`. In the background there is no window: see `data/logs/`.
 
 ## Docker
 
@@ -62,14 +68,14 @@ Undo an update only if the new version has a problem you can't wait to have fixe
    - with a download: unzip the previous version over the folder.
 3. Put the database back as it was before the update:
    - in `data/`, delete `canon.db`, `canon.db-wal` and `canon.db-shm`;
-   - copy the newest file from `data/pre-upgrade/` (for example `canon-v18-before-v20-20261005-093000.db`) to `data/canon.db`.
+   - copy the file from `data/pre-upgrade/` made when you updated (for example `canon-v18-before-v20-20261005-093000.db`) to `data/canon.db`. Its name gives the versions and the time. If there are several for the same update (Canon was started more than once), take the **earliest** of them: it is the database as it was.
 4. Start Canon.
 
 If you skip step 3, the previous version refuses to start ("This database was made by a newer version of Canon"). This is deliberate: an older Canon would damage a newer database. Your data is not affected.
 
 ## Restoring a backup
 
-Restore a backup in Settings → Backups → **Restore**. Canon saves a copy of the current data first. A backup from an older version is upgraded as it is restored.
+Restore a backup in Settings → Backups → **Restore**. Canon saves a copy of the current data first. A backup from an older version is upgraded before it takes the current data's place: if that fails, nothing changes. Everyone else is signed out, and AI assistants have to be connected again.
 
 If Canon will not start:
 

@@ -40,7 +40,12 @@ const open = () => {
       encrypted = false;
     }
   } else {
-    d = openDb(config.dbPath, { key: keys?.db });
+    try {
+      d = openDb(config.dbPath, { key: keys?.db });
+    } catch (e) {
+      if (keys || (e as { code?: string }).code !== 'SQLITE_NOTADB') throw e;
+      throw new Error(`${config.dbPath} is encrypted, but its key file (keys.json, next to it) is missing — or the file is damaged. Put keys.json back if you have a copy. Otherwise restore the newest backup with its recovery key: npm run restore-backup -- <backup file> <recovery key> (docs/ADMINISTRATION.md, "Encryption").`);
+    }
     encrypted = !!keys;
   }
   d.pragma('busy_timeout = 5000');
@@ -61,6 +66,12 @@ export let db: Db = open();
 /** Close the database for good (tests, and Canon stopping). */
 export const closeDb = () => db.close();
 
+/** What is kept in memory from the database (roles, settings, the logo): each forgets it when another takes its place. */
+const onReplaced: (() => void)[] = [];
+export const onDbReplaced = (forget: () => void) => {
+  onReplaced.push(forget);
+};
+
 /** Close the database, run fn on the closed file (e.g. put a restored copy in its place), and open it again. */
 export function reopenDb(fn: () => void) {
   db.close();
@@ -68,10 +79,18 @@ export function reopenDb(fn: () => void) {
     fn();
   } finally {
     db = open();
+    for (const forget of onReplaced) forget();
   }
 }
 /** The newest schema version this Canon knows. */
 export const schemaVersion = () => MIGRATIONS.length;
+
+/** Roll back. SQLite has done so itself after some errors (a full disk): that must not hide the error that matters. */
+function undo(d: Db) {
+  try {
+    if (d.inTransaction) d.exec('ROLLBACK');
+  } catch { /* the first error is the one to report */ }
+}
 
 /** Apply migrations to a database up to `upTo` (default: all). Exported for tests that build older databases. */
 export function applyMigrations(d: Db, upTo = MIGRATIONS.length) {
@@ -90,7 +109,7 @@ export function applyMigrations(d: Db, upTo = MIGRATIONS.length) {
       d.exec(`PRAGMA user_version = ${v + 1}`);
       d.exec('COMMIT');
     } catch (e) {
-      d.exec('ROLLBACK');
+      undo(d);
       throw e;
     } finally {
       if (m.noForeignKeys) d.exec('PRAGMA foreign_keys = ON');
@@ -100,6 +119,16 @@ export function applyMigrations(d: Db, upTo = MIGRATIONS.length) {
 
 /** Where a copy of the database is kept before it is upgraded (the last three). */
 export const preUpgradeDir = () => path.join(path.dirname(config.dbPath), 'pre-upgrade');
+/** Names the copy made when an upgrade began, until it has finished. */
+const unfinishedFile = () => path.join(preUpgradeDir(), 'unfinished.json');
+function unfinished(): { file: string; version: number } | null {
+  try {
+    const u = JSON.parse(fs.readFileSync(unfinishedFile(), 'utf8')) as { file: string; version: number };
+    return typeof u.file === 'string' && Number.isInteger(u.version) ? u : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Bring the database up to this version of Canon. Refuses a database from a newer Canon (old code would damage it)
@@ -122,12 +151,21 @@ export function migrate() {
     const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}${String(d.getSeconds()).padStart(2, '0')}`;
     const file = path.join(dir, `canon-v${current}-before-v${MIGRATIONS.length}-${stamp}.db`);
     db.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
-    // keep the newest three copies (by time, not name: v8 sorts after v14)
+    // The first copy of an upgrade that hasn't finished is the database as the previous Canon knew it: kept until the
+    // upgrade is through, however often Canon is started again in between (each start copies the half-upgraded one).
+    const first = unfinished();
+    if (!first || current <= first.version || !fs.existsSync(path.join(dir, first.file))) {
+      fs.writeFileSync(unfinishedFile(), JSON.stringify({ file: path.basename(file), version: current }));
+    }
+    const keep = unfinished()?.file;
+    // three copies in all, the newest (by time, not name: v8 sorts after v14)
     const copies = fs.readdirSync(dir).filter((n) => /^canon-v\d+-before-v\d+-[\d-]+\.db$/.test(n))
+      .filter((n) => n !== keep)
       .map((n) => ({ n, t: fs.statSync(path.join(dir, n)).mtimeMs })).sort((a, b) => a.t - b.t);
-    for (const old of copies.slice(0, -3)) fs.rmSync(path.join(dir, old.n), { force: true });
+    for (const old of copies.slice(0, keep ? -2 : -3)) fs.rmSync(path.join(dir, old.n), { force: true });
   }
   applyMigrations(db);
+  fs.rmSync(unfinishedFile(), { force: true });
 }
 migrate();
 
@@ -142,7 +180,7 @@ export function tx<T>(fn: () => T): T {
     db.exec('COMMIT');
     return r;
   } catch (e) {
-    db.exec('ROLLBACK');
+    undo(db);
     throw e;
   } finally {
     txDepth--;

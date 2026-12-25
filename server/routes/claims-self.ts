@@ -13,9 +13,9 @@ import { all, get } from '../db.ts';
 import { addressKey, makeLimiter } from '../lib/rate-limit.ts';
 import { publicUrl } from '../lib/public-url.ts';
 import { asActor } from '../lib/actor.ts';
-import { h, id, tooMany as tooManyError } from './helpers.ts';
+import { h, id, tooMany as tooManyError, apiRouter } from './helpers.ts';
 
-export const claimsSelfRoutes = express.Router();
+export const claimsSelfRoutes = apiRouter();
 
 /** Book-keeping must be on; nothing here is cached or indexed. */
 claimsSelfRoutes.use('/self/claims', (_req, res, next) => {
@@ -141,7 +141,11 @@ claimsSelfRoutes.delete('/self/claims/:id', h((req) => {
   C.deleteClaim(id(req), who(req));
   return { deleted: true };
 }));
-claimsSelfRoutes.post('/self/claims/:id/files', express.raw({ type: () => true, limit: '11mb' }), h((req) => {
+// who it is, before the file is read (0.22.0 audit)
+claimsSelfRoutes.post('/self/claims/:id/files', (req, _res, next) => {
+  who(req);
+  next();
+}, express.raw({ type: () => true, limit: '11mb' }), h((req) => {
   const p = who(req);
   const q = req.query as Record<string, string | undefined>;
   const c = C.addClaimFile(id(req), { name: String(q.name ?? 'receipt'), mime: String(req.get('Content-Type') ?? '').split(';')[0], data: req.body as Buffer, line_id: Number(q.line_id) || null }, p);

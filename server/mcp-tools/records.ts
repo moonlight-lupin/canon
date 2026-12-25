@@ -109,13 +109,13 @@ export const RECORD_TOOLS: ToolDef[] = [
     },
   },
   {
-    name: 'canon_get_service_record', module: 'records', access: 'read', title: 'Get a service record', annotations: RO,
+    name: 'canon_get_service_record', module: 'records', access: 'read', title: 'Get a service record', annotations: RO, outside: 'visitors[].name, visitors[].source, visitors[].contact, visitors[].prayer',
     description: 'One service\'s record: attendance, children, online, notes for the team, and new visitors (index, name, how they came, follow-up by, status new|contacted|returning|joined; contact details only when the administrator shares personal data). When offerings are shared: the offering lines (amounts in cents), cash count, other currencies, counters, who verified and who signed (names only). Example: {"service_id":12}.',
     input: { service_id: Id },
     handler: (a, ctx) => recordOut(a.service_id, ctx),
   },
   {
-    name: 'canon_save_service_record', module: 'records', access: 'write', title: 'Record attendance, notes and visitors', annotations: WRITE,
+    name: 'canon_save_service_record', module: 'records', access: 'write', title: 'Record attendance, notes and visitors', annotations: WRITE, outside: 'visitors[].name, visitors[].source, visitors[].contact, visitors[].prayer',
     description: 'Record what happened at a service: attendance, children, online, notes for the team (replaces the notes — read them first with canon_get_service_record and keep what is there), add_visitors (appended), and visitor_updates by index (status / follow_up_by). Never changes offerings or cash counts. Ask the user before overwriting numbers someone already entered. Returns the record. Example: {"service_id":12,"attendance":134,"children":22,"add_visitors":[{"name":"Sam Example","source":"walked in"}],"visitor_updates":[{"index":0,"status":"contacted"}]}.',
     input: {
       service_id: Id,
@@ -153,7 +153,7 @@ export const RECORD_TOOLS: ToolDef[] = [
     },
   },
   {
-    name: 'canon_attendance_report', module: 'records', access: 'read', title: 'Attendance and visitors report', annotations: RO,
+    name: 'canon_attendance_report', module: 'records', access: 'read', title: 'Attendance and visitors report', annotations: RO, outside: 'what visitors typed about themselves (visitors.people[])',
     description: 'Attendance over a period (default: the last 12 months): average, median, highest and lowest, children and online averages, the same period a year earlier, averages per month and per congregation, and each service\'s numbers (services unless kind is "meeting" or "all": a cell group\'s headcount would distort Sunday\'s); plus new visitors: how many reached each follow-up step (new → contacted → came back → joined), how they came, and per month. Visitor names only. Example: {"from":"2026-01-01","to":"2026-06-30"}.',
     input: PeriodInput,
     handler: (a, ctx) => {

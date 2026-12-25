@@ -2,24 +2,27 @@
 // A backup is a consistent copy made with SQLite's VACUUM INTO, safe while Canon is running.
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, dbEncrypted, dbKey, migrate, reopenDb, schemaVersion } from '../db.ts';
+import { applyMigrations, db, dbEncrypted, dbKey, migrate, reopenDb, run, schemaVersion } from '../db.ts';
 import { openDb, rekeyDb, type Db } from '../lib/sqlite.ts';
-import { loadKeys } from '../lib/keys.ts';
+import { backupKeyForRecovery, loadKeys } from '../lib/keys.ts';
 import { resealTotpSecrets, sealTotpSecrets } from '../lib/secret-field.ts';
-import { SCRATCH_RE, isBackupV2, isEncryptedBackupData, isPackage, scratch, unwrapBackupFile, unwrapPackage, writePackage } from '../lib/backup-file.ts';
+import { SCRATCH_RE, isBackupV2, isEncryptedBackupData, isPackage, scratch, unwrapBackupFile, unwrapPackage } from '../lib/backup-file.ts';
+import { runBackupJob, runBackupJobAside, type BackupJob } from '../lib/backup-job.ts';
 import { config } from '../config.ts';
 import { logChange, pruneAudit, pruneChanges } from './changelog.ts';
 import { asSystem } from '../lib/actor.ts';
 import { pruneMemberViews, recordSizeSnapshot } from './security.ts';
 import { archiveDir, copyArchivesTo, eraseVisitorContacts, syncArchiveIndex } from './archive.ts';
 import { createAllMeetingsAhead } from './services.ts';
+import { emailAdmins } from './account-notices.ts';
 import { upgradeMelodies } from './melody-upgrade.ts';
 import { pruneUploadLinks } from './scores.ts';
 import { clearSettingsCache, getMeta, getSettings, setMeta, updateSettings } from './settings.ts';
-import { decryptFile, encryptFile, isEncrypted, keyForBackup } from '../lib/backup-crypto.ts';
-import { driveMeta, putDriveMeta, syncToDrive } from '../lib/gdrive.ts';
+import { decryptFile, isEncrypted, keyForBackup } from '../lib/backup-crypto.ts';
+import { driveFailure, driveMeta, putDriveMeta, syncToDrive } from '../lib/gdrive.ts';
 
-export const DEFAULT_BACKUP_DIR = path.join(config.root, 'backups');
+// (an automated test's backups go beside its own database, never into the church's folder)
+export const DEFAULT_BACKUP_DIR = path.join(process.env.NODE_TEST_CONTEXT ? path.dirname(config.dbPath) : config.root, 'backups');
 // .db.enc: encrypted — with the backup key of an encrypted Canon (lib/backup-file.ts), or (before 0.19.0) with the
 // church's backup password (lib/backup-crypto.ts)
 const NAME_RE = /^canon-\d{4}-\d{2}-\d{2}-\d{4}(-\d+|-upload\d*)?\.db(\.enc)?$/;
@@ -76,7 +79,7 @@ export function sweepScratch() {
   const data = path.dirname(config.dbPath);
   if (fs.existsSync(data)) for (const n of fs.readdirSync(data)) if (SCRATCH_RE.test(n)) gone(path.join(data, n));
   for (const d of [backupDir(), path.join(backupDir(), 'archives')]) {
-    if (fs.existsSync(d)) for (const n of fs.readdirSync(d)) if (/\.enc\.tmp$/.test(n)) gone(path.join(d, n));
+    if (fs.existsSync(d)) for (const n of fs.readdirSync(d)) if (/^canon-.*\.tmp$/.test(n)) gone(path.join(d, n));
   }
 }
 
@@ -88,52 +91,95 @@ const canonVersion = () => {
   }
 };
 
-/** Write a backup now. Returns the new file. */
-export function createBackup(dir = backupDir()): BackupFile & { path: string } {
+/** Names given to backups still being written (two started in the same minute must not take the same one). */
+const beingMade = new Set<string>();
+
+/** What a backup made now would do: where it goes, and from what. */
+function planBackup(dir: string): BackupJob & { dest: string } {
   fs.mkdirSync(dir, { recursive: true });
+  // configured encryption with a missing or damaged key stops here (never a plain copy instead)
+  const password = dbEncrypted() ? null : keyForBackup(getSettings().backup.encrypted);
+  const ext = dbEncrypted() || password ? '.db.enc' : '.db';
+  let dest = path.join(dir, `canon-${stamp()}${ext}`);
+  // (a plain copy of that name waiting to be encrypted will want it too)
+  const taken = (f: string) => fs.existsSync(f) || beingMade.has(f) || (ext === '.db.enc' && fs.existsSync(f.slice(0, -4)));
+  for (let i = 2; taken(dest); i++) dest = path.join(dir, `canon-${stamp()}-${i}${ext}`);
+  if (!dbEncrypted()) return { kind: 'copy', dest, src: config.dbPath, password };
   // an encrypted Canon: a backup package (0.19.3) — the database and every archived year in one file, encrypted with
   // the backup key (copies re-keyed in the data folder, never in plain). One file is the whole of the church's data,
   // so the copy in Google Drive is complete.
-  if (dbEncrypted()) {
-    let file = path.join(dir, `canon-${stamp()}.db.enc`);
-    for (let i = 2; fs.existsSync(file); i++) file = path.join(dir, `canon-${stamp()}-${i}.db.enc`);
-    const tmp = scratch(path.dirname(config.dbPath), 'backup');
-    try {
-      db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
-      const archives = fs.existsSync(archiveDir()) ? fs.readdirSync(archiveDir()).filter((n) => /^canon-archive-\d{4}\.db$/.test(n)).sort() : [];
-      writePackage([
-        { name: 'canon.db', kind: 'database', src: tmp, key: dbKey() },
-        ...archives.map((n) => ({ name: n, kind: 'archive' as const, src: path.join(archiveDir(), n), key: dbKey() })),
-      ], file, loadKeys()!, { canon: canonVersion(), schema: schemaVersion() });
-    } finally {
-      fs.rmSync(tmp, { force: true });
-    }
-    setMeta('last_backup_at', new Date().toISOString());
-    const st = fs.statSync(file);
-    return { name: path.basename(file), path: file, size: st.size, created: st.mtime.toISOString() };
-  }
-  // configured encryption with a missing or damaged key stops here (never a plain copy instead)
-  const key = keyForBackup(getSettings().backup.encrypted);
-  const ext = key ? '.db.enc' : '.db';
-  let file = path.join(dir, `canon-${stamp()}${ext}`);
-  for (let i = 2; fs.existsSync(file); i++) file = path.join(dir, `canon-${stamp()}-${i}${ext}`);
-  if (key) {
-    // a plain copy only for as long as it takes to encrypt it, in the data folder (not the backup folder)
-    const tmp = path.join(path.dirname(config.dbPath), `.backup-${process.pid}-${Date.now()}.db`);
-    try {
-      db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
-      encryptFile(tmp, file, key);
-    } finally {
-      fs.rmSync(tmp, { force: true });
-    }
-  } else {
-    db.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
-  }
-  // archive files (one per archived year) go along with every backup
-  copyArchivesTo(dir);
+  const archives = fs.existsSync(archiveDir()) ? fs.readdirSync(archiveDir()).filter((n) => /^canon-archive-\d{4}\.db$/.test(n) && fs.statSync(path.join(archiveDir(), n)).size > 0).sort() : [];
+  return {
+    kind: 'package', dest, keys: loadKeys()!, recovery: backupKeyForRecovery(), meta: { canon: canonVersion(), schema: schemaVersion() },
+    sources: [
+      { name: 'canon.db', kind: 'database', src: config.dbPath, key: dbKey() },
+      ...archives.map((n) => ({ name: n, kind: 'archive' as const, src: path.join(archiveDir(), n), key: dbKey() })),
+    ],
+  };
+}
+function backupMade(job: { kind: string; dest: string }): BackupFile & { path: string } {
+  // archive files (one per archived year) go along with every backup (a package has them inside)
+  if (job.kind === 'copy') copyArchivesTo(path.dirname(job.dest));
   setMeta('last_backup_at', new Date().toISOString());
-  const st = fs.statSync(file);
-  return { name: path.basename(file), path: file, size: st.size, created: st.mtime.toISOString() };
+  const st = fs.statSync(job.dest);
+  return { name: path.basename(job.dest), path: job.dest, size: st.size, created: st.mtime.toISOString() };
+}
+/** A full disk or an unplugged drive, in words. */
+function backupProblem(e: unknown): Error {
+  const code = String((e as { code?: string }).code ?? '');
+  const why = /ENOSPC|SQLITE_FULL/.test(code) ? 'The backup was not made: the disk is full.'
+    : /ENOENT|ENODEV|EIO|ENXIO|SQLITE_CANTOPEN|SQLITE_IOERR/.test(code) ? 'The backup was not made: Canon could not write to the backup folder (is the drive connected?).'
+      : /EACCES|EPERM|EROFS/.test(code) ? 'The backup was not made: Canon may not write to the backup folder.' : null;
+  return why ? Object.assign(new Error(`${why} (${code})`), { status: 409 }) : (e as Error);
+}
+
+/** Write a backup now, with everything else waiting: for a restore and Encrypt now, where the data must hold still. */
+export function createBackup(dir = backupDir()): BackupFile & { path: string } {
+  try {
+    const job = planBackup(dir);
+    runBackupJob(job);
+    return backupMade(job);
+  } catch (e) {
+    throw backupProblem(e);
+  }
+}
+
+/** Every backup being written (two at once when the backup folder is changed meanwhile). */
+const running = new Set<Promise<unknown>>();
+let making: { dir: string; done: Promise<BackupFile & { path: string }> } | null = null;
+/**
+ * Write a backup while Canon goes on answering (0.22.0 audit: a large one stopped everyone for most of a minute).
+ * Asked for again while one is being written, that one is the answer.
+ */
+export function createBackupAside(dir = backupDir()): Promise<BackupFile & { path: string }> {
+  if (making?.dir === dir) return making.done;
+  const done = (async () => {
+    let dest = '';
+    try {
+      const job = planBackup(dir);
+      dest = job.dest;
+      beingMade.add(dest);
+      await runBackupJobAside(job);
+      return backupMade(job);
+    } catch (e) {
+      throw backupProblem(e);
+    } finally {
+      beingMade.delete(dest);
+    }
+  })();
+  const mine = { dir, done };
+  making = mine;
+  running.add(done);
+  const over = () => {
+    if (making === mine) making = null;
+    running.delete(done);
+  };
+  done.then(over, over);
+  return done;
+}
+/** Wait for a backup being written (it reads the database file, which is about to be replaced or encrypted). */
+export async function backupFinished() {
+  while (running.size) await Promise.allSettled([...running]);
 }
 
 /** Resolve a backup file name safely inside the backup folder (no path tricks). */
@@ -202,9 +248,11 @@ export function checkBackupFile(file: string, key: Buffer | null = null): string
 /**
  * Replace all of Canon's data with a backup: a copy of the current data is saved first, the database is closed, the
  * backup (copied into the data folder) takes its place and is opened, then the schema is brought up to date. If the
- * swap fails, the database as it was is put back. Everyone is signed out unless their sign-in is also in the backup.
+ * swap fails, the database as it was is put back. Everyone is signed out, and AI assistants are disconnected: the backup's
+ * own sign-ins may be ones that were ended since. `keepSession` is the restoring administrator's (its hash), which stays.
  */
-export async function restoreBackup(file: string, password?: string | null): Promise<{ safety: string; restored_schema: number }> {
+export async function restoreBackup(file: string, password?: string | null, keepSession: string | null = null): Promise<{ safety: string; restored_schema: number }> {
+  await backupFinished();
   // the backup, copied into the data folder as a database: still encrypted (a backup of an encrypted Canon), or
   // decrypted (one made with a backup password, before 0.19.0), or as it is (a plain one)
   // a package (0.19.3): its database and its archived years
@@ -224,7 +272,7 @@ export async function restoreBackup(file: string, password?: string | null): Pro
           d.close();
         }
       }
-      return await restoreInto(u.database, path.basename(file), u.archives);
+      return await restoreInto(u.database, path.basename(file), keepSession, u.archives);
     } finally {
       for (const f of parts) fs.rmSync(f, { force: true });
     }
@@ -247,7 +295,7 @@ export async function restoreBackup(file: string, password?: string | null): Pro
         d.close();
       }
     }
-    return await restoreInto(incoming, path.basename(file));
+    return await restoreInto(incoming, path.basename(file), keepSession);
   } finally {
     fs.rmSync(incoming, { force: true });
   }
@@ -258,34 +306,41 @@ export async function restoreBackup(file: string, password?: string | null): Pro
  * package's archived years, they take the place of the archived years there were (those are set aside in
  * data/pre-restore/), so the data is as it was when the backup was made.
  */
-async function restoreInto(incoming: string, name: string, archives?: { name: string; file: string }[]): Promise<{ safety: string; restored_schema: number }> {
+async function restoreInto(incoming: string, name: string, keepSession: string | null, archives?: { name: string; file: string }[]): Promise<{ safety: string; restored_schema: number }> {
   // settings that belong to this computer, not to the data: kept as they are
   const here = getSettings();
-  const keep = { backup: here.backup, public_url: here.public_url, trust_proxy: here.trust_proxy };
+  const keep = { backup: here.backup, public_url: here.public_url, trust_proxy: here.trust_proxy, trusted_proxies: here.trusted_proxies };
   // the Google Drive connection belongs to this computer too
   const drive = driveMeta();
   const safety = createBackup();
-  const outgoing = scratch(path.dirname(config.dbPath), 'restore-out');
   let restored = 0;
   try {
     const src = openDb(incoming, { key: dbKey() });
-    restored = (src.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
-    src.close();
+    try {
+      restored = (src.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+      // an older backup is brought up to date before it takes the database's place: should that fail, nothing has changed
+      src.exec('PRAGMA foreign_keys = ON');
+      applyMigrations(src);
+      // ended sign-ins and AI connections go before it is the database, should Canon stop straight after
+      src.prepare('DELETE FROM sessions WHERE token_hash IS NOT ?').run(keepSession);
+      src.exec('DELETE FROM oauth_tokens; DELETE FROM oauth_codes;');
+      // and what belongs to this computer goes in: Canon must not start with another one's backup folder or address
+      const put = src.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+      for (const [k, v] of Object.entries(keep)) if (v !== undefined) put.run(k, JSON.stringify(v));
+      if (drive) put.run('_gdrive', drive);
+      else src.exec("DELETE FROM settings WHERE key = '_gdrive'");
+    } finally {
+      src.close();
+    }
     reopenDb(() => {
-      // the database as it was steps aside (its write-ahead log was folded in when it closed), the backup takes its place
+      // the database's write-ahead log was folded in when it closed. The backup replaces it in one step: there is never a
+      // moment without a database, in which Canon stopping would start as an empty one (review of the 0.22.0 fixes)
       for (const x of ['-wal', '-shm']) fs.rmSync(config.dbPath + x, { force: true });
-      fs.renameSync(config.dbPath, outgoing);
-      try {
-        fs.renameSync(incoming, config.dbPath);
-      } catch (e) {
-        fs.renameSync(outgoing, config.dbPath);
-        throw e;
-      }
+      fs.renameSync(incoming, config.dbPath);
     });
   } finally {
     fs.rmSync(incoming, { force: true });
   }
-  fs.rmSync(outgoing, { force: true });
   if (archives) {
     const dir = archiveDir();
     const now = fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => /^canon-archive-\d{4}\.db$/.test(n)) : [];
@@ -303,12 +358,20 @@ async function restoreInto(incoming: string, name: string, archives?: { name: st
   void upgradeMelodies().catch((e) => console.warn(`melodies: ${(e as Error).message}`));
   // two-step secrets an older backup kept in plain are sealed with this Canon's keys
   sealTotpSecrets(db);
+  // sign-ins and AI connections ended since the backup was made must not come back with it
+  run('DELETE FROM sessions WHERE token_hash IS NOT ?', keepSession);
+  run('DELETE FROM oauth_tokens');
+  run('DELETE FROM oauth_codes');
   clearSettingsCache();
   updateSettings(keep);
   putDriveMeta(drive);
   // an older backup may still hold visitors' details since erased, or records since archived
-  syncArchiveIndex();
-  eraseVisitorContacts(getSettings().retention.visitor_contact_months);
+  try {
+    syncArchiveIndex();
+    eraseVisitorContacts(getSettings().retention.visitor_contact_months);
+  } catch (e) {
+    console.error('After the restore, the archived years could not be read (the daily tidy tries again):', (e as Error).message);
+  }
   setMeta('last_backup_at', safety.created);
   setMeta('last_restore', JSON.stringify({ at: new Date().toISOString(), from: name, safety: safety.name }));
   logChange({ entity: 'backups', entity_id: null, action: 'update', summary: `Restored backup ${name}${archives ? ` with ${archives.length} archived year${archives.length === 1 ? '' : 's'}` : ''} (the data before it was saved as ${safety.name})` });
@@ -345,7 +408,36 @@ export function nextDue(): string | null {
   if (auto === 'off') return null;
   const last = lastBackupAt();
   const period = (auto === 'daily' ? 1 : 7) * 86400_000;
-  return new Date(last ? Date.parse(last) + period : Date.now()).toISOString();
+  const due = last ? Date.parse(last) + period : Date.now();
+  // after a failure: half an hour, then an hour, two … up to twelve
+  const f = backupFailure();
+  return new Date(f ? Math.max(due, Date.parse(f.at) + retryAfter(f.count)) : due).toISOString();
+}
+const retryAfter = (failures: number) => Math.min(12 * 3600_000, 1800_000 * 2 ** (failures - 1)) - 60_000;
+
+export interface BackupFailure { at: string; since: string; count: number; error: string }
+/** The automatic backups are failing (since when, how often, why), or null: any backup made since ends it. */
+export function backupFailure(): BackupFailure | null {
+  try {
+    const f = JSON.parse(getMeta('backup_failure') ?? 'null') as BackupFailure | null;
+    const last = lastBackupAt();
+    return f && !(last && last >= f.at) ? f : null;
+  } catch {
+    return null;
+  }
+}
+function noteFailure(error: string): BackupFailure {
+  const was = backupFailure();
+  const at = new Date().toISOString();
+  const f = { at, since: was?.since ?? at, count: (was?.count ?? 0) + 1, error: error.slice(0, 300) };
+  setMeta('backup_failure', JSON.stringify(f));
+  return f;
+}
+/** What administrators are told on every page: automatic backups, or the copies to Google Drive, are failing. */
+export function backupTrouble() {
+  const f = getSettings().backup.auto === 'off' ? null : backupFailure();
+  const d = driveFailure();
+  return { backup: f && { since: f.since, error: f.error }, drive: d && { since: d.since, error: d.error }, last: lastBackupAt() };
 }
 
 export interface TidyDuty {
@@ -458,6 +550,38 @@ export function stopSchedulers(): number {
   return n;
 }
 
+/** One check of the scheduler: a backup when one is due, then the newest to Google Drive. Never throws. */
+export const automaticBackup = (log: (s: string) => void = console.log) => asSystem(async () => {
+  try {
+    const due = nextDue();
+    if (due && Date.parse(due) <= Date.now()) {
+      const b = await createBackupAside();
+      const removed = prune(getSettings().backup.keep);
+      log(`backup: automatic backup ${b.name}${removed ? `, removed ${removed} old` : ''}`);
+    }
+  } catch (e) {
+    log(`backup: automatic backup failed — ${(e as Error).message}`);
+    try {
+      const f = noteFailure((e as Error).message);
+      // once may be a drive unplugged for a moment: the second time in a row, the administrators get an e-mail
+      if (f.count === 2) await emailAdmins('backup_failing', f.error);
+    } catch (e2) {
+      log(`backup: the failure could not be recorded — ${(e2 as Error).message}`);
+    }
+  }
+  // the newest backup to Google Drive when connected (also one made by `npm run backup` since the last check)
+  try {
+    const d = driveFailure();
+    if (!d || Date.parse(d.at) + retryAfter(d.count) <= Date.now()) {
+      await syncToDrive(newestEncrypted(), log);
+      const now = driveFailure();
+      if (now && now.count === 2 && now.at !== d?.at) await emailAdmins('drive_failing', now.error);
+    }
+  } catch {
+    /* the folder can't be read: reported in Settings → Backups */
+  }
+});
+
 /** Check every 30 minutes whether an automatic backup is due (also shortly after start-up). */
 export function startBackupScheduler(log: (s: string) => void = console.log) {
   if (timer) return;
@@ -468,24 +592,7 @@ export function startBackupScheduler(log: (s: string) => void = console.log) {
   } catch (e) {
     log(`archives: could not read the archive files — ${(e as Error).message}`);
   }
-  const tick = () => asSystem(() => {
-    try {
-      const due = nextDue();
-      if (due && Date.parse(due) <= Date.now()) {
-        const b = createBackup();
-        const removed = prune(getSettings().backup.keep);
-        log(`backup: automatic backup ${b.name}${removed ? `, removed ${removed} old` : ''}`);
-      }
-    } catch (e) {
-      log(`backup: automatic backup failed — ${(e as Error).message}`);
-    }
-    // the newest backup to Google Drive when connected (also one made by `npm run backup` since the last check)
-    try {
-      void syncToDrive(newestEncrypted(), log);
-    } catch {
-      /* the folder can't be read: reported in Settings → Backups */
-    }
-  });
+  const tick = () => void automaticBackup(log);
   const tidy = () => void dailyTidy(log);
   timer = setInterval(tick, 30 * 60_000);
   timers.push(setTimeout(tidy, 90_000), setInterval(tidy, 24 * 3600_000), setTimeout(tick, 60_000), timer);

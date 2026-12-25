@@ -72,7 +72,7 @@ export default function BackupsTab() {
   const testFolder = () => run(async () => setCheck(await api.post<{ ok: boolean; message: string }>('/backups/check-folder', { dir: dir.trim() })));
   // Restoring replaces everything; the server saves a copy of the current data first, so it can be undone.
   const restoreWarning = (what: string) =>
-    `${t('Replace ALL of Canon’s data with this backup?')}\n\n${what}\n\n${t('Canon first saves a copy of the current data, so you can undo this by restoring that copy. Changes made since the backup are lost. You may need to sign in again.')}`;
+    `${t('Replace ALL of Canon’s data with this backup?')}\n\n${what}\n\n${t('Canon first saves a copy of the current data, so you can undo this by restoring that copy. Changes made since the backup are lost. Everyone else is signed out, you may need to sign in again, and AI assistants have to be connected again.')}`;
   const afterRestore = (r: { safety: string }) => {
     window.alert(`${t('Backup restored.')}\n${t('A copy of the data from before the restore was saved as')} ${r.safety}.`);
     window.location.reload();

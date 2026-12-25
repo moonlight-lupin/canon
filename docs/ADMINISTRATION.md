@@ -12,12 +12,42 @@ Environment variables are optional overrides:
 | `CANON_HOST` | `0.0.0.0` | Interface to listen on. The default lets the office network reach Canon. |
 | `CANON_DB` | `data/canon.db` | The SQLite database file. Archives (`archives/`) and pre-upgrade copies (`pre-upgrade/`) sit next to it. |
 | `CANON_PUBLIC_URL` | — | Forces the public address. Normally set in Settings → Church instead. |
-| `CANON_TRUST_PROXY` | — | Honours `X-Forwarded-*` from a proxy on this computer or the local network (Cloudflare Tunnel, Caddy, Docker). Automatic once a public address is set. |
+| `CANON_TRUST_PROXY` | — | Honours `X-Forwarded-*` from a proxy on this computer, or beside Canon in Docker (Cloudflare Tunnel, Caddy). Automatic once a public address is set. A proxy on another computer: see [Proxies](#a-tunnel-or-proxy-in-front-of-canon). |
 | `CANON_KEY_FILE` | — | A file (at least 32 bytes, e.g. a Docker secret) that locks Canon's encryption keys, kept outside the data folder. See [Encryption](#encryption). |
 | `CANON_ENCRYPT` | — | `0` keeps a **new** database plain (not recommended). An existing database is never changed by it. |
 | `CANON_TEST_COPY` | — | `1` for a test copy of the church's data: no e-mail is sent and Google Drive is left alone; a banner says so. See [DOCKER.md](DOCKER.md#a-test-copy-of-the-churchs-data). |
 
 **Security headers.** Canon sends a Content-Security-Policy with every page (0.20.1): scripts run only from Canon itself (never inline or from another site), nothing is loaded from elsewhere, and another site can't show Canon inside a frame of its page. A proxy in front of Canon (Cloudflare, Caddy, nginx) should pass it on unchanged, not replace it with one of its own. The visitor form, the AI sign-in page and uploaded files keep stricter policies of their own.
+
+### A tunnel or proxy in front of Canon
+
+Canon counts wrong passwords by the visitor's address, so it must know whose word to take for that address:
+- **On the same computer as Canon, or in the same Docker network** (the compose file's tunnel): nothing to set.
+- **Canon in Docker, the proxy on the same computer but outside Docker** (from 0.22.0): enter the address of Docker's gateway, as for another computer (below). Seen from inside Docker, the gateway may stand for the proxy or for anyone on the office network, so it is only believed when you say so. The Security checklist names the address. On a computer where port 3000 is also open to the office network, close it (`CANON_HTTP_BIND=127.0.0.1`) when you do this.
+- **Docker Desktop** (Windows, Mac) shows everyone who comes to port 3000 as one address. They then share one, wider limit for wrong passwords. Visitors through the compose file's tunnel are told apart.
+- **On another computer** (from 0.22.0): enter its IP address in Settings → Church → Public address → **The tunnel or proxy runs on another computer**. Before 0.22.0 any address on the local network was believed, so someone on the church's Wi-Fi could pretend to be a new visitor with every guess. Until it is listed, everyone who comes through that proxy counts as one visitor; Settings → Security & privacy → **Security checklist** says when that happens.
+- The proxy must **write** `X-Forwarded-For` (or add the visitor's address at its end), not pass on only what the visitor sent. Cloudflare Tunnel, Caddy, and nginx with `$proxy_add_x_forwarded_for` do.
+
+### http on the office network
+
+The address on the office network (`http://<computer>:3000`) is not encrypted: someone on the same network who can listen in could read passwords and pages. So:
+- keep Canon off the guests' Wi-Fi: use a separate network for the office, or
+- let everyone use the public https address, also at church. Canon then tells browsers to use https only at that address (HSTS, from 0.22.0). This is by name: if the office opens `http://` with the same name and port 3000, those browsers stop accepting it, so use the computer's own name or address there. To close the plain address altogether, set `CANON_HOST=127.0.0.1` (in Docker `CANON_HTTP_BIND=127.0.0.1`): only this computer and its tunnel then reach Canon.
+
+### One Canon per data folder
+
+From 0.22.0 Canon holds its data folder while it runs, and a second Canon on the same folder refuses to start. Keep the data folder on a disk of the computer itself: not on a network share and not in a folder that OneDrive, Dropbox or the like keeps in step (they copy a database half-written). Backups are what belongs there.
+
+### An administrator who can't sign in
+
+With another administrator: Settings → User accounts → **Reset password**. With none, on the computer Canon runs on (Canon may go on running), in the Canon folder:
+
+```bash
+npm run reset-admin -- <username>
+docker compose exec --user node canon npm run reset-admin -- <username>   # Docker
+```
+
+It shows a new password once, turns two-step sign-in off for that account, signs it out everywhere and disconnects its AI assistants. It is noted in the change log.
 
 ### In the background on Windows
 
@@ -95,7 +125,8 @@ From 0.19.0 Canon encrypts the church's data on the computer it runs on (SQLCiph
 - **A plain `canon.db` beside `keys.json` is refused**: Canon won't start, and says the database file has been replaced. Only an encryption that was interrupted leaves a plain database next to its keys (Canon marks that with the database key itself), so anything else was put there — possibly to have Canon issue a recovery key for the real keys. Restore the newest backup; if the file really is the church's database, move `keys.json` aside first.
 - **`keys.json` is readable by Canon's account only** (on Windows Canon sets its permissions so; elsewhere mode 600).
 - **Keep `keys.json` with `canon.db`.** Copying or moving the data folder, take both. Without `keys.json` the database can't be opened, even with the recovery key — restore the newest backup instead (the backups carry what they need).
-- **A database from before 0.19.0** stays plain until an administrator presses **Encrypt now…** (a red banner on every page) and enters their password again. Canon makes a backup, encrypts the database in place, shows the recovery key, then encrypts the plain copies it holds (backups in the backup folder and its `archives/`, `data/pre-upgrade/`, `data/archives/`) and removes the plain originals. Other database files in those folders are listed and left alone. Copies it couldn't do then (a drive unplugged, a file in use) stay listed under Settings → Security & privacy → Encryption, with **Encrypt them now**. A test copy (`CANON_TEST_COPY=1`) never converts its backup folder, which may be the real Canon's. Scratch files a crash leaves behind are removed when Canon starts.
+- **`keys.json` missing or damaged**: Canon doesn't start, says so, and changes nothing; it never makes new keys for an encrypted database. Put `keys.json` back from a copy of the data folder. Without one, restore the newest backup with `npm run restore-backup -- <file> <recovery key>` (below): move the damaged `keys.json` aside first.
+- **A database from before 0.19.0** stays plain until an administrator presses **Encrypt now…** (a red banner on every page) and enters their password again. Canon makes a backup, encrypts the database in place, shows the recovery key, then, in the background, encrypts the plain copies it holds (backups in the backup folder and its `archives/`, `data/pre-upgrade/`, `data/archives/`) and removes the plain originals. Other database files in those folders are listed and left alone. Copies it couldn't do then (a drive unplugged, a file in use) stay listed under Settings → Security & privacy → Encryption, with **Encrypt them now**. A test copy (`CANON_TEST_COPY=1`) never converts its backup folder, which may be the real Canon's. Scratch files a crash leaves behind are removed when Canon starts.
 - **Two-step sign-in secrets** (0.19.9) are kept sealed in the database with a key made from the backup key, so a decrypted copy of the database alone can't make anyone's codes. A backup restored on another computer has them sealed again with that Canon's key (in Settings → Backups, and by `npm run restore-backup`). A Canon that isn't encrypted keeps them in plain until **Encrypt now**.
 - **Disk encryption** (BitLocker, FileVault) is still worth having: deleted plain files can stay on the disk until overwritten, and it protects everything else on the computer.
 
@@ -119,6 +150,10 @@ It opens the backup (this computer's keys; for a backup from another computer, a
 `npm run decrypt-backup -- <file> [recovery key]` still writes a plain copy of a backup (a package's archived years in `<name>-archives/`), for looking into it elsewhere — keep it away from synced folders and delete it afterwards.
 
 Archive files are copied with every backup. To restore by hand, or to update Canon and go back, see [UPGRADING.md](UPGRADING.md). For Docker, see [DOCKER.md](DOCKER.md).
+
+**When backups fail** (from 0.22.0): administrators see a banner on every page, and get an e-mail after the second failure in a row; the reason is also in `data/logs/`. Canon waits longer between tries while they fail.
+
+**What a restore ends**: every sign-in (except the administrator's who restores in Settings) and every AI assistant's connection, also with `npm run restore-backup`: accounts removed since the backup would otherwise come back signed in.
 
 ### Google Drive
 

@@ -18,7 +18,7 @@ import { getSettings } from '../repo/settings.ts';
 import { can, isAdmin, mayReopenCounts } from '../lib/permissions.ts';
 import { L10nSchema } from '../../shared/schemas.ts';
 import { JOURNAL_KIND_LABEL, type JournalKind } from '../../shared/bookkeeping.ts';
-import { h, id, sendCsv, str } from './helpers.ts';
+import { h, id, sendCsv, str, apiRouter } from './helpers.ts';
 import { sendXlsx } from '../lib/xlsx-export.ts';
 import { bodyBytes, rawBody, uiLang } from './csv.ts';
 import { importJournals, journalTemplateRows, readJournalFile } from '../repo/bk-import.ts';
@@ -26,7 +26,7 @@ import { asActor } from '../lib/actor.ts';
 import { checkRef, wallSql } from '../lib/walls.ts';
 import { churchToday } from '../lib/dates.ts';
 
-export const bookkeepingRoutes = express.Router();
+export const bookkeepingRoutes = apiRouter();
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const today = () => churchToday();
@@ -340,6 +340,7 @@ bookkeepingRoutes.put('/bookkeeping/claims/:id/booking', h((req) => claimView(Cl
   ministry_id: z.number().int().nullable().optional(), project_id: z.number().int().nullable().optional(), fund_id: z.number().int().nullable().optional(),
   lines: z.array(z.object({ id: z.number().int(), account_id: z.number().int().nullable().optional(), fund_id: z.number().int().nullable().optional(), ministry_id: z.number().int().nullable().optional(), project_id: z.number().int().nullable().optional() })).max(100),
 }).parse(req.body)))));
+bookkeepingRoutes.post('/bookkeeping/claims/:id/release', h((req) => claimView(Claims.releaseClaim(id(req)), req)));
 bookkeepingRoutes.delete('/bookkeeping/claims/:id', h((req) => {
   Claims.deleteClaim(id(req), office(req));
   return { deleted: true };
@@ -356,7 +357,7 @@ bookkeepingRoutes.get('/bookkeeping/claims/files/:id', (req, res, next) => {
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.setHeader('Cache-Control', 'private, no-cache');
     res.setHeader('Content-Disposition', `${req.query.download ? 'attachment' : 'inline'}; filename="${f.file.name.replace(/[^\w.-]+/g, '_')}"`);
     res.send(f.data);
   } catch (e) {

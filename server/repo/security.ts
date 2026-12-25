@@ -9,7 +9,8 @@ import { publicUrl } from '../lib/public-url.ts';
 import { firstAdminId, memberLinkProblem } from '../auth.ts';
 import fs from 'node:fs';
 import path from 'node:path';
-import { all, get, run, type SqlValue } from '../db.ts';
+import { unlistedProxy } from '../lib/proxies.ts';
+import { all, dbEncrypted, get, onDbReplaced, run, type SqlValue } from '../db.ts';
 import { config } from '../config.ts';
 import { getMeta, getSettings, setMeta } from './settings.ts';
 import { backupDir, lastBackupAt, listBackups } from './backups.ts';
@@ -118,9 +119,11 @@ function sizeHistory(): { date: string; bytes: number }[] {
   }
 }
 
-export function storageReport() {
-  const db = fileSize(config.dbPath);
-  const wal = fileSize(`${config.dbPath}-wal`);
+/** What each table takes. SQLite reads the whole file to say it, so the answer is kept for an hour. */
+let sizes: { at: number; tables: { name: string; label: string; bytes: number }[] } | null = null;
+onDbReplaced(() => { sizes = null; });
+function tableSizes() {
+  if (sizes && Date.now() - sizes.at < 3600_000) return sizes.tables;
   let tables: { name: string; label: string; bytes: number }[] = [];
   try {
     tables = all<{ name: string; bytes: number }>(
@@ -128,6 +131,14 @@ export function storageReport() {
        FROM dbstat s LEFT JOIN sqlite_master m ON m.name = s.name GROUP BY 1 ORDER BY bytes DESC`,
     ).map((t) => ({ ...t, label: TABLE_LABEL[t.name] ?? t.name }));
   } catch { /* dbstat not available in this SQLite build */ }
+  sizes = { at: Date.now(), tables };
+  return tables;
+}
+
+export function storageReport() {
+  const db = fileSize(config.dbPath);
+  const wal = fileSize(`${config.dbPath}-wal`);
+  const tables = tableSizes();
   const top = tables.slice(0, 8);
   const rest = tables.slice(8).reduce((s, t) => s + t.bytes, 0);
   const backups = listBackups();
@@ -178,15 +189,17 @@ export function securityChecklist(): CheckItem[] {
       ? { key: 'backups', status: 'warn', title: 'Automatic backups', detail: `The last backup is ${Number.isFinite(ageDays) ? `${Math.round(ageDays)} days` : 'not yet made'} old. Check Settings → Backups.`, link: '/settings?tab=backups' }
       : { key: 'backups', status: 'ok', title: 'Automatic backups', detail: `${auto === 'daily' ? 'Daily' : 'Weekly'}; the last one was ${Math.max(0, Math.round(ageDays))} day(s) ago.` });
 
+  const enc = backupKeyState(s.backup.encrypted);
   const dir = backupDir();
   const inside = path.resolve(dir).toLowerCase().startsWith(path.resolve(config.root).toLowerCase());
   items.push(SYNCED.test(dir)
-    ? { key: 'backup_place', status: 'info', title: 'Where backups are kept', detail: `Backups go to a folder synced to a cloud account (${dir}): a good copy away from this computer, as long as the account is the church’s and only the people who need it can open it — the files are full, unencrypted copies of the database.`, link: '/settings?tab=backups' }
+    ? { key: 'backup_place', status: 'info', title: 'Where backups are kept', detail: `Backups go to a folder synced to a cloud account (${dir}): a good copy away from this computer, as long as the account is the church’s and only the people who need it can open it${dbEncrypted() || enc.encrypted ? '. The files are encrypted.' : ' — the files are full, unencrypted copies of the database.'}`, link: '/settings?tab=backups' }
     : inside
       ? { key: 'backup_place', status: 'warn', title: 'Where backups are kept', detail: `Backups are in Canon’s own folder (${dir}), on the same drive as the database. If that drive fails, both are lost: copy them regularly to a USB drive or another computer the office controls.`, link: '/settings?tab=backups' }
       : { key: 'backup_place', status: 'ok', title: 'Where backups are kept', detail: `Backups go to ${dir}.` });
-  const enc = backupKeyState(s.backup.encrypted);
-  items.push(enc.problem
+  items.push(dbEncrypted()
+    ? { key: 'backup_encryption', status: 'ok', title: 'Backup encryption', detail: 'Backups are encrypted with a key of their own. This Canon opens them by itself; on another computer they are restored with the recovery key.' }
+    : enc.problem
     ? { key: 'backup_encryption', status: 'warn', title: 'Backup encryption', detail: enc.problem, link: '/settings?tab=backups' }
     : enc.encrypted
     ? { key: 'backup_encryption', status: 'ok', title: 'Backup encryption', detail: 'Backups (and the archive copies with them) are encrypted with the church’s backup password. Keep that password with the church’s records: without it, a backup can’t be restored on another computer.' }
@@ -198,6 +211,12 @@ export function securityChecklist(): CheckItem[] {
     : /^https:\/\//i.test(pub)
       ? { key: 'public', status: 'ok', title: 'Public address', detail: `${pub} (https).` }
       : { key: 'public', status: 'warn', title: 'Public address', detail: `${pub} is not https: sign-ins and members’ details would cross the internet unencrypted.`, link: '/settings?tab=church' });
+  const via = unlistedProxy();
+  if (via) items.push({ key: 'proxy', status: 'warn', title: 'Proxy', detail: via.where === 'here'
+    ? 'Visitors reach Canon through a proxy on this computer, but Canon has no public address, so it can’t tell their addresses apart when it limits wrong passwords. Enter the public address in Settings → Church.'
+    : via.where === 'docker'
+      ? `Visitors reach Canon through a proxy on the computer Docker runs on (${via.address}), so Canon can’t tell their addresses apart when it limits wrong passwords. If you run a proxy there, enter ${via.address} in Settings → Church, and keep port 3000 to that computer (CANON_HTTP_BIND=127.0.0.1).`
+      : `Requests from ${via.address} name other visitors, as a proxy does, but it isn’t entered in Settings → Church, so Canon can’t tell its visitors’ addresses apart when it limits wrong passwords. Enter it there only if you run a proxy on that computer: never an ordinary computer’s address.`, link: '/settings?tab=church' });
 
   const users = all<{ id: number; display_name: string; role: string; created_at: string; last_login_at: string | null }>('SELECT id, display_name, role, created_at, last_login_at FROM users');
   const admins = users.filter((u) => isAdmin(u)).length;

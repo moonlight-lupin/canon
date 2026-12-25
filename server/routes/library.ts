@@ -7,12 +7,12 @@ import { requireAdmin } from '../auth.ts';
 import * as lib from '../repo/library.ts';
 import { installLibrary, libraryStatus } from '../seed/index.ts';
 import { legacyImport, rawBody } from './csv.ts';
-import { h, id, str } from './helpers.ts';
+import { h, id, str, apiRouter } from './helpers.ts';
 import * as sc from '../repo/scores.ts';
 import * as mel from '../repo/melodies.ts';
 import { BadRequest } from '../lib/table.ts';
 
-export const libraryRoutes = express.Router();
+export const libraryRoutes = apiRouter();
 
 // ---- hymnals
 libraryRoutes.get('/hymnals', h(() => lib.listHymnals()));
@@ -46,11 +46,11 @@ libraryRoutes.post('/songs/:id/scores', express.raw({ type: () => true, limit: '
 }));
 libraryRoutes.get('/songs/scores/:id', (req, res, next) => {
   try {
-    const { score, data } = sc.scoreData(Number(req.params.id));
+    const { score, data } = sc.scoreData(id(req));
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.setHeader('Cache-Control', 'private, no-cache');
     res.setHeader('Content-Disposition', `${req.query.download === '1' ? 'attachment' : 'inline'}; filename="${score.name.replace(/[^\w.() -]+/g, '_')}"`);
     res.type(score.mime).send(data);
   } catch (e) {

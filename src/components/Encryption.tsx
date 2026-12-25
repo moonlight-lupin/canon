@@ -16,9 +16,10 @@ export interface EncryptionStatus {
   backup_dir: string;
   plain_copies: string[];
   others: string[];
+  converting: boolean;
 }
 interface CopiesResult { converted: string[]; failed: { file: string; error: string }[]; others: string[] }
-interface EncryptResult extends CopiesResult { recovery: RecoveryKey; safety: string }
+interface EncryptResult { recovery: RecoveryKey; safety: string; copies: number; others: string[] }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -136,7 +137,8 @@ export function EncryptionCard() {
             </div>
           )}
           {s.recovery && <div className="small muted">{t('A new recovery key replaces this one for opening the database. Backups made before keep needing the key that was current when they were made.')}</div>}
-          {s.plain_copies.length > 0 && (
+          {s.converting && <CopiesProgress onDone={() => st.reload()} />}
+          {!s.converting && s.plain_copies.length > 0 && (
             <div className="callout warn small stack tight">
               <strong>{t('Plain copies are still here: they hold members’ data unencrypted.')}</strong>
               <ul style={{ margin: 0 }}>{s.plain_copies.map((f) => <li key={f} className="code">{f}</li>)}</ul>
@@ -183,13 +185,8 @@ export function EncryptNow({ status, onClose }: { status: EncryptionStatus; onCl
     return (
       <Modal title={t('Encrypted')} onClose={() => { onClose(); window.location.reload(); }} footer={<button className="btn primary" onClick={() => { onClose(); window.location.reload(); }}>{t('Close')}</button>}>
         <div className="stack">
-          <p>{t('The database is encrypted. Plain copies encrypted or removed: {n}.').replace('{n}', String(result.converted.length))}</p>
-          {result.failed.length > 0 && (
-            <div className="callout warn small">
-              <strong>{t('These copies could not be encrypted: delete them yourself, or try again.')}</strong>
-              <ul>{result.failed.map((f) => <li key={f.file}><span className="code">{f.file}</span> — {f.error}</li>)}</ul>
-            </div>
-          )}
+          <p>{t('The database is encrypted.')}</p>
+          {result.copies > 0 && <CopiesProgress />}
           {result.others.length > 0 && <OthersList files={result.others} />}
           <p className="small muted">{t('Deleted files can stay readable on the disk until they are overwritten: disk encryption (BitLocker) covers that too.')}</p>
         </div>
@@ -224,6 +221,31 @@ export function EncryptNow({ status, onClose }: { status: EncryptionStatus; onCl
         </Field>
       </div>
     </Modal>
+  );
+}
+
+/** The plain copies being encrypted after Encrypt now: how many are left, then which could not be. */
+function CopiesProgress({ onDone }: { onDone?: () => void }) {
+  const { t } = useI18n();
+  const st = useApi<EncryptionStatus>('/security/encryption');
+  const s = st.data;
+  const going = !s || s.converting;
+  const { reload } = st;
+  useEffect(() => {
+    if (!going) {
+      onDone?.();
+      return;
+    }
+    const timer = setInterval(reload, 2000);
+    return () => clearInterval(timer);
+  }, [going]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (going) return <p className="small" role="status">{t('Encrypting the plain copies Canon holds; {n} left. You can go on working.').replace('{n}', String(s?.plain_copies.length ?? '…'))}</p>;
+  if (!s.plain_copies.length) return <p className="small" role="status">{t('The plain copies Canon held are encrypted or removed.')}</p>;
+  return (
+    <div className="callout warn small">
+      <strong>{t('These copies could not be encrypted. Try again in Settings → Security & privacy, or delete them yourself.')}</strong>
+      <ul>{s.plain_copies.map((f) => <li key={f} className="code">{f}</li>)}</ul>
+    </div>
   );
 }
 

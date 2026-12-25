@@ -1,6 +1,6 @@
 // REST routes for service records (attendance, visitors, offerings), reports and the visitor form. Mounted inside /api after authentication.
 import { seesMemberDetails } from '../lib/permissions.ts';
-import express, { type Request } from 'express';
+import { type Request } from 'express';
 import { z } from 'zod';
 import * as S from '../../shared/schemas.ts';
 import { requireAdmin } from '../auth.ts';
@@ -13,15 +13,15 @@ import { assertFresh } from '../lib/versions.ts';
 import * as vf from '../repo/visitor-form.ts';
 import type { ServiceRecord } from '../../shared/records.ts';
 import { getSettings, updateSettings } from '../repo/settings.ts';
-import { h, id, str } from './helpers.ts';
+import { h, id, str, apiRouter } from './helpers.ts';
 import { can, mayReopenCounts, moneyAccess } from '../lib/permissions.ts';
 
-export const recordRoutes = express.Router();
+export const recordRoutes = apiRouter();
 
 // ---------------------------------------------------------------- service records (attendance, visitors, offerings)
 
 // admin = may reopen verified counts and delete records (Administrator, Treasurer …); money = may change offerings
-const recWho = (req: Request) => ({ name: req.user?.display_name ?? '', admin: mayReopenCounts(req.user), money: moneyAccess(req.user, Number(req.params.id)) === 'edit' });
+const recWho = (req: Request) => ({ name: req.user?.display_name ?? '', admin: mayReopenCounts(req.user), money: moneyAccess(req.user, id(req)) === 'edit' });
 const VisitorSchema = z.object({ name: z.string().max(200), contact: z.string().max(300).optional(), source: z.string().max(300).optional(), follow_up_by: z.string().max(200).optional(), notes: z.string().max(2000).optional(), status: z.enum(['new', 'contacted', 'returning', 'joined']).optional(), prayer: z.string().max(1500).optional(), about: z.string().max(200).optional() });
 const RecordInput = z.object({
   attendance: z.number().int().min(0).max(100000).nullable().optional(),

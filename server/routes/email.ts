@@ -2,15 +2,15 @@
 // Nothing here sends automatically: reminders go out only when an editor presses "Send reminders".
 // There are deliberately no MCP tools for e-mail — agents must not send e-mail.
 import { addressForOthers } from '../lib/lan.ts';
-import express, { type Request } from 'express';
+import { type Request } from 'express';
 import { z } from 'zod';
 import { getSettings, updateSettings, setMeta, deleteMeta } from '../repo/settings.ts';
 import { externalBase } from '../oauth.ts';
 import { emailLog, reminderPreview, sendReminders, sendTestEmail, serviceExists } from '../repo/email.ts';
-import { h } from './helpers.ts';
+import { h, apiRouter, id } from './helpers.ts';
 import { can, isAdmin } from '../lib/permissions.ts';
 
-export const emailRoutes = express.Router();
+export const emailRoutes = apiRouter();
 
 const forbid = (msg: string) => Object.assign(new Error(msg), { status: 403 });
 const adminOnly = (req: Request) => {
@@ -20,8 +20,7 @@ const editorOnly = (req: Request) => {
   if (!can(req.user, 'volunteers', 'edit')) throw forbid('Your role can’t send reminders');
 };
 const serviceId = (req: Request) => {
-  const n = Number(req.params.id);
-  if (!Number.isInteger(n) || n <= 0) throw Object.assign(new Error('Bad id'), { status: 400 });
+  const n = id(req);
   if (!serviceExists(n)) throw Object.assign(new Error(`service ${n} not found`), { status: 404 });
   return n;
 };

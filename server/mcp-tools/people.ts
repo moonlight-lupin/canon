@@ -6,7 +6,7 @@ import { APPROVER_EMAIL_LOCKED, approverEmailLocked } from '../repo/bk-claims.ts
 import { z } from 'zod';
 import * as S from '../../shared/schemas.ts';
 import { COWORKER_FIELDS, HOUSEHOLD_FIELDS, PERSON_FIELDS, type Person } from '../../shared/types.ts';
-import { tx } from '../db.ts';
+import { get, tx } from '../db.ts';
 import * as reg from '../repo/registers.ts';
 import { logMemberView } from '../repo/security.ts';
 import { getSettings } from '../repo/settings.ts';
@@ -110,6 +110,14 @@ export const PEOPLE_TOOLS: ToolDef[] = [
     handler: (a, ctx) => {
       const cur = a.id ? reg.people.get(a.id) : undefined;
       refusePersonal(a.fields, PERSON_FIELDS, ctx.pii);
+      // sign-in codes for claims and the library go to it: talked round by text it read, an assistant could send them elsewhere
+      if (cur && a.fields.email !== undefined && (a.fields.email ?? '') !== (cur.email ?? '')) {
+        throw new InputError('A member’s e-mail address is where their sign-in codes go, so an AI assistant can’t change it: change it in Canon (Members). Nothing was saved.');
+      }
+      // two members with one address: neither gets a code any more
+      if (!cur && a.fields.email && get('SELECT 1 FROM people WHERE erased_at IS NULL AND lower(trim(email)) = ?', a.fields.email.trim().toLowerCase())) {
+        throw new InputError('Another member already has this e-mail address, and sign-in codes only go to an address one member has. Add this person without it, or enter it in Canon (Members). Nothing was saved.');
+      }
       if (cur && approverEmailLocked(cur.id, a.fields.email)) throw new InputError(APPROVER_EMAIL_LOCKED);
       if (a.fields.custom && !(ctx.sensitive ?? ctx.pii)) {
         const hide = sensitiveKeys(getSettings().member_fields ?? []);

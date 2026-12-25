@@ -17,33 +17,56 @@ permissions:
 jobs:
   image:
     runs-on: ubuntu-latest
+    env:
+      # through the environment, never written into a script: a tag's name can hold anything
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - id: v
-        name: The version
+      - name: A release tag
         run: |
-          TAG="${{ inputs.tag || github.ref_name }}"
-          case "$TAG" in v[0-9]*) ;; *) echo "Not a release tag: $TAG"; exit 1 ;; esac
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
-          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "Not a release tag: $TAG"; exit 1; }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ steps.v.outputs.tag }}
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+          ref: refs/tags/${{ env.TAG }}
+          # the packages' own scripts and the tests run in this job: no token left where they could read it
+          persist-credentials: false
+          fetch-depth: 0
+      - id: v
+        name: The version, and whether it is the newest
+        run: |
+          VERSION="${TAG#v}"
+          PKG="$(node -p "require('./package.json').version")"
+          [ "$PKG" = "$VERSION" ] || { echo "The tag says $VERSION, package.json says $PKG"; exit 1; }
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          TAGS="$IMAGE:$VERSION"
+          # :latest only for the highest finished release: building an old one again must not hand it to every church
+          NEWEST="$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
+          if [ "$TAG" = "$NEWEST" ]; then TAGS="$TAGS,$IMAGE:latest"; else echo "$TAG is not the newest release ($NEWEST): :latest stays as it is"; fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tags=$TAGS" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      # the image is published only if this very release passes
+      - name: Check the release
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends fonts-noto-cjk fonts-dejavu-core
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run typecheck
+          npm test
+          git checkout -- . && rm -rf node_modules
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: |
-            ${{ steps.v.outputs.image }}:${{ steps.v.outputs.version }}
-            ${{ steps.v.outputs.image }}:latest
+          tags: ${{ steps.v.outputs.tags }}
           labels: |
             org.opencontainers.image.title=Canon
             org.opencontainers.image.description=Local-first, multilingual church system

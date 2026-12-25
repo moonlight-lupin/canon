@@ -91,6 +91,7 @@ export function eraseVisitorContacts(months: number, today = new Date()): { visi
   for (const year of archiveYears()) {
     if (year > Number(before.slice(0, 4))) continue;
     withArchive(year, () => {
+      if (!hasRecords()) return;
       const n = tx(() => eraseIn(db, before, 'arc'));
       total.visitors += n.visitors;
       total.log += n.log;
@@ -147,9 +148,12 @@ function withArchive<T>(year: number, fn: () => T): T {
   }
 }
 
+/** Whether the attached archive has been filled (its first step can be cut off, leaving no tables). */
+const hasRecords = () => !!get("SELECT 1 FROM arc.sqlite_master WHERE type = 'table' AND name = 'service_records'");
+
 /** Run fn with each archive file attached as `arc` (erasing a member's details from every copy). */
 export function forEachArchive(fn: () => void) {
-  for (const year of archiveYears()) withArchive(year, fn);
+  for (const year of archiveYears()) withArchive(year, () => void (hasRecords() && fn()));
 }
 
 const COPIED = ['services', 'service_records', 'change_log', 'mcp_audit', 'member_views'] as const;
@@ -170,30 +174,46 @@ const shared = (t: string, skip: string[] = []) => {
   return columnsOf('main', t).map((c) => c.name).filter((c) => arc.has(c) && !skip.includes(c)).join(', ');
 };
 
-/** Copy one year into its archive file (added to it if it exists), then remove it from the live database. */
+const LOGS = ['change_log', 'mcp_audit', 'member_views'] as const;
+
+/**
+ * Copy one year into its archive file (added to it if it exists); then, once the copy is on the disk and has been read
+ * back, remove it from the live database. Two steps, never one: SQLite commits a change to two files one file at a
+ * time, so Canon stopping in between left the year in neither (0.22.0 audit). Stopped between the steps, the year is
+ * in both, and the next archiving finishes it: what the archive has already is not added again.
+ */
 function archiveYear(year: number, parts: Parts) {
   const from = `${year}-01-01`;
   const to = `${year}-12-31`;
   const end = `${to} 23:59:59`;
   const counts = countsFor(year, parts);
-  return withArchive(year, () => tx(() => {
-    db.exec('CREATE TABLE IF NOT EXISTS arc.archive_meta (key TEXT PRIMARY KEY, value TEXT)');
-    for (const t of COPIED) syncTable(t);
-    if (parts.records) archiveRecords(year, from, to);
-    if (parts.logs) {
-      for (const t of ['change_log', 'mcp_audit', 'member_views'] as const) {
-        run(`INSERT INTO arc.${t} (${shared(t)}) SELECT ${shared(t)} FROM main.${t} WHERE at BETWEEN ? AND ?`, from, end);
-        run(`DELETE FROM main.${t} WHERE at BETWEEN ? AND ?`, from, end);
-      }
+  return withArchive(year, () => {
+    tx(() => {
+      db.exec('CREATE TABLE IF NOT EXISTS arc.archive_meta (key TEXT PRIMARY KEY, value TEXT)');
+      for (const t of COPIED) syncTable(t);
+      if (parts.records) copyRecords(year, from, to);
+      if (parts.logs) for (const t of LOGS) run(`INSERT INTO arc.${t} (${shared(t)}) SELECT * FROM (${logsLeft(t)})`, from, end);
+      run("INSERT OR REPLACE INTO arc.archive_meta (key, value) VALUES ('year', ?), ('updated_at', datetime('now')), ('schema', ?)", String(year), String(get<{ user_version: number }>('PRAGMA main.user_version')?.user_version ?? ''));
+    });
+    const missing = (parts.records ? get<{ n: number }>(`SELECT COUNT(*) AS n FROM (${YEAR_RECORDS}) WHERE service_id NOT IN (SELECT service_id FROM arc.service_records)`, from, to)!.n : 0)
+      + (parts.logs ? LOGS.reduce((n, t) => n + get<{ n: number }>(`SELECT COUNT(*) AS n FROM (${logsLeft(t)})`, from, end)!.n, 0) : 0);
+    if (missing || String(db.pragma('arc.quick_check', { simple: true })) !== 'ok') {
+      throw new Conflict(`The ${year} archive could not be read back as it was written, so nothing was removed from Canon. Check the disk Canon is on, then try again.`);
     }
-    run("INSERT OR REPLACE INTO arc.archive_meta (key, value) VALUES ('year', ?), ('updated_at', datetime('now')), ('schema', ?)", String(year), String(get<{ user_version: number }>('PRAGMA main.user_version')?.user_version ?? ''));
+    tx(() => {
+      if (parts.records) removeRecords(year, from, to);
+      if (parts.logs) for (const t of LOGS) run(`DELETE FROM main.${t} WHERE at BETWEEN ? AND ?`, from, end);
+    });
     return { year, ...counts };
-  }));
+  });
 }
+/** A year's log entries that the archive doesn't have yet, every column compared. */
+const logsLeft = (t: string) => `SELECT ${shared(t)} FROM main.${t} WHERE at BETWEEN ? AND ? EXCEPT SELECT ${shared(t)} FROM arc.${t}`;
+const YEAR_RECORDS = 'SELECT r.service_id FROM main.service_records r JOIN main.services s ON s.id = r.service_id WHERE s.date BETWEEN ? AND ?';
 
-/** A year's service records into the attached archive (inside archiveYear's transaction). */
-function archiveRecords(year: number, from: string, to: string) {
-  const ids = 'SELECT r.service_id FROM main.service_records r JOIN main.services s ON s.id = r.service_id WHERE s.date BETWEEN ? AND ?';
+/** A year's service records into the attached archive. */
+function copyRecords(year: number, from: string, to: string) {
+  const ids = YEAR_RECORDS;
   // one record per service in an archive. A live record already in the archive (a backup from before archiving
   // was restored) is dropped only if it is the same record: every stored field equal (money, visitors, signatures,
   // its last save…; the revision counter aside, as restores give different histories). Anything else stops
@@ -215,14 +235,23 @@ function archiveRecords(year: number, from: string, to: string) {
   try {
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS arc.archive_one_record_per_service ON service_records(service_id)');
   } catch { /* an archive made by 0.11.0 may already hold a duplicate: kept as it is, and listed as such */ }
+}
+
+/** The same records out of the live database, once the archive has them. */
+function removeRecords(year: number, from: string, to: string) {
+  const ids = YEAR_RECORDS;
   // the live database remembers which services have their record in this archive (read-only from now on)
   run(`INSERT OR REPLACE INTO main.archived_records (service_id, year) SELECT service_id, ? FROM (${ids})`, year, from, to);
   run(`DELETE FROM main.visitor_cards WHERE service_id IN (${ids})`, from, to);
   run(`DELETE FROM main.service_records WHERE service_id IN (SELECT r.service_id FROM main.service_records r JOIN main.services s ON s.id = r.service_id WHERE s.date BETWEEN ? AND ?)`, from, to);
 }
 
-/** The years that have an archive file. */
-export const archiveYears = () => (fs.existsSync(archiveDir()) ? fs.readdirSync(archiveDir()).filter((n) => FILE_RE.test(n)).map((n) => Number(FILE_RE.exec(n)![1])).sort() : []);
+/**
+ * The years that have an archive file. An empty file is none: the first archiving of a year makes the file before
+ * anything is in it, and Canon stopping (or a full disk) then left one that stopped every later archiving, the list
+ * and the end of a restore (review of the 0.22.0 fixes). The next archiving of that year fills it.
+ */
+export const archiveYears = () => (fs.existsSync(archiveDir()) ? fs.readdirSync(archiveDir()).filter((n) => FILE_RE.test(n) && fs.statSync(path.join(archiveDir(), n)).size > 0).map((n) => Number(FILE_RE.exec(n)![1])).sort() : []);
 
 /**
  * Make archived_records match the archive files (archives made by 0.11.0, or copied in by hand): every service with
@@ -232,6 +261,7 @@ export function syncArchiveIndex(): number {
   let n = 0;
   for (const year of archiveYears()) {
     withArchive(year, () => {
+      if (!hasRecords()) return;
       n += Number(db.prepare(
         `INSERT OR IGNORE INTO main.archived_records (service_id, year)
          SELECT DISTINCT a.service_id, ? FROM arc.service_records a
@@ -250,18 +280,21 @@ export function restoreArchivedRecord(year: number, serviceId: number) {
   if (!fs.existsSync(archiveFile(year))) throw new NotFound(`No archive for ${year}.`);
   const marked = get<{ year: number }>('SELECT year FROM archived_records WHERE service_id = ?', serviceId);
   if (marked && marked.year !== year) throw new BadRequest(`That service's record is in the ${marked.year} archive.`);
-  const out = withArchive(year, () => tx(() => {
-    syncTable('service_records');
+  // into Canon first, then out of the archive (two files, two steps: see archiveYear)
+  const out = withArchive(year, () => {
+    tx(() => syncTable('service_records'));
     const rows = all<{ id: number }>('SELECT id FROM arc.service_records WHERE service_id = ? ORDER BY id', serviceId);
     if (!rows.length) throw new NotFound(`The ${year} archive has no record for that service.`);
     if (rows.length > 1) throw new Conflict(`The ${year} archive holds ${rows.length} records for that service (archived by 0.11.0). Download the archive and compare them before bringing one back.`);
     if (get('SELECT 1 FROM main.service_records WHERE service_id = ?', serviceId)) throw new Conflict('That service already has a live record.');
     const cols = shared('service_records', ['id']);
-    run(`INSERT INTO main.service_records (${cols}) SELECT ${cols} FROM arc.service_records WHERE service_id = ?`, serviceId);
+    tx(() => {
+      run(`INSERT INTO main.service_records (${cols}) SELECT ${cols} FROM arc.service_records WHERE service_id = ?`, serviceId);
+      run('DELETE FROM main.archived_records WHERE service_id = ?', serviceId);
+    });
     run('DELETE FROM arc.service_records WHERE service_id = ?', serviceId);
-    run('DELETE FROM main.archived_records WHERE service_id = ?', serviceId);
     return get<{ date: string; title: string }>('SELECT date, title FROM main.services WHERE id = ?', serviceId);
-  }));
+  });
   logChange({
     entity: 'services', entity_id: serviceId, action: 'update',
     summary: `Brought the service record of ${out?.date ?? `service ${serviceId}`} back from the ${year} archive to correct it`,
@@ -294,7 +327,7 @@ export function runArchive(dryRun: boolean, years = getSettings().retention.arch
 export function listArchives() {
   const dir = archiveDir();
   if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).filter((n) => FILE_RE.test(n)).sort().map((name) => {
+  return fs.readdirSync(dir).filter((n) => FILE_RE.test(n) && fs.statSync(path.join(dir, n)).size > 0).sort().map((name) => {
     const year = Number(FILE_RE.exec(name)![1]);
     const d = open(year);
     try {
@@ -366,7 +399,7 @@ export function copyArchivesTo(dir: string) {
   if (!fs.existsSync(src)) return 0;
   const dest = path.join(dir, 'archives');
   let n = 0;
-  for (const name of fs.readdirSync(src).filter((x) => FILE_RE.test(x))) {
+  for (const name of fs.readdirSync(src).filter((x) => FILE_RE.test(x) && fs.statSync(path.join(src, x)).size > 0)) {
     const a = path.join(src, name);
     const enc = dbEncrypted();
     const key = enc ? null : keyForBackup(getSettings().backup.encrypted);

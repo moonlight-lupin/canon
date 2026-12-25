@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { all, get, run, tx } from '../db.ts';
 import { BadRequest, Conflict, Forbidden, NotFound } from '../lib/table.ts';
 import { currentActor } from '../lib/actor.ts';
-import { wallSql } from '../lib/walls.ts';
+import { checkRef, wallSql } from '../lib/walls.ts';
 import { roleDef } from '../lib/permissions.ts';
 import { logChange } from './changelog.ts';
 import { getSettings, updateSettings } from './settings.ts';
@@ -29,9 +29,11 @@ export interface Party {
   as: 'claimant' | 'office' | 'approver' | 'ai';
   person_id: number | null;
   name: string;
+  /** an assistant drafting for someone other than the person it works for: the office looks before the claimant sees it */
+  for_other?: boolean;
 }
 
-type Row = Omit<Claim, 'lines' | 'files' | 'approvals' | 'total' | 'signature' | 'approver_paid'> & { signature: string | null; approver_paid: number };
+type Row = Omit<Claim, 'lines' | 'files' | 'approvals' | 'total' | 'signature' | 'approver_paid' | 'held'> & { signature: string | null; approver_paid: number; held: number };
 
 const today = () => churchToday();
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -45,11 +47,11 @@ const filesOf = (id: number) => all<ClaimFile>('SELECT id, line_id, name, mime, 
 const approvalsOf = (id: number) => all<ClaimApproval>('SELECT id, person_id, name, decision, note, image, hash, via, round, at FROM bk_claim_approvals WHERE claim_id = ? ORDER BY id', id);
 
 export function getClaim(id: number): Claim {
-  const r = get<Row>('SELECT * FROM bk_claims WHERE id = ?', id);
+  const r = get<Row>('SELECT c.*, p.erased_at AS claimant_erased_at FROM bk_claims c LEFT JOIN people p ON p.id = c.person_id WHERE c.id = ?', id);
   if (!r) throw new NotFound('Claim not found');
   const lines = linesOf(id);
   return {
-    ...r, approver_paid: !!r.approver_paid, signature: r.signature ? (JSON.parse(r.signature) as ClaimSignature) : null,
+    ...r, approver_paid: !!r.approver_paid, held: !!r.held, signature: r.signature ? (JSON.parse(r.signature) as ClaimSignature) : null,
     lines, files: filesOf(id), approvals: approvalsOf(id), total: lines.reduce((n, l) => n + (l.amount || 0), 0),
   };
 }
@@ -64,9 +66,9 @@ export interface ClaimQuery {
 export function listClaims(q: ClaimQuery = {}) {
   const where: string[] = [];
   const p: (string | number)[] = [];
-  if (q.status === 'open') where.push("c.status IN ('submitted','approved')");
+  if (q.status === 'open') where.push("(c.status IN ('submitted','approved') OR (c.status = 'draft' AND c.held = 1))"); // (a held draft waits for the office)
   else if (q.status) { where.push('c.status = ?'); p.push(q.status); }
-  if (q.person_id) { where.push('c.person_id = ?'); p.push(q.person_id); }
+  if (q.person_id) { where.push('c.person_id = ?', 'c.held = 0'); p.push(q.person_id); }
   if (q.walled) {
     // an account limited to one congregation sees that congregation's claims and the whole church's
     const w = wallSql('c.congregation_id');
@@ -79,15 +81,15 @@ export function listClaims(q: ClaimQuery = {}) {
     const s = `%${q.q.trim()}%`;
     p.push(s, s, s, s, s);
   }
-  return all<{ id: number; number: string | null; claimant: string; person_id: number | null; purpose: string | null; status: ClaimStatus; ministry_id: number | null; total: number; lines: number; files: number; submitted_at: string | null; approved_at: string | null; paid_on: string | null; approver_paid: number; created_via: string; created_at: string }>(
-    `SELECT c.id, c.number, c.claimant, c.person_id, c.purpose, c.status, c.ministry_id, c.submitted_at, c.approved_at, c.paid_on, c.approver_paid, c.created_via, c.created_at,
+  return all<{ id: number; number: string | null; claimant: string; person_id: number | null; purpose: string | null; status: ClaimStatus; ministry_id: number | null; total: number; lines: number; files: number; submitted_at: string | null; approved_at: string | null; paid_on: string | null; approver_paid: number; held: number; created_via: string; created_at: string }>(
+    `SELECT c.id, c.number, c.claimant, c.person_id, c.purpose, c.status, c.ministry_id, c.submitted_at, c.approved_at, c.paid_on, c.approver_paid, c.held, c.created_via, c.created_at,
        (SELECT COALESCE(SUM(amount),0) FROM bk_claim_lines WHERE claim_id = c.id) AS total,
        (SELECT COUNT(*) FROM bk_claim_lines WHERE claim_id = c.id) AS lines,
        (SELECT COUNT(*) FROM bk_claim_files WHERE claim_id = c.id) AS files
      FROM bk_claims c ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
      ORDER BY CASE c.status WHEN 'submitted' THEN 0 WHEN 'approved' THEN 1 WHEN 'draft' THEN 2 ELSE 3 END, c.id DESC LIMIT ?`,
     ...p, Math.min(q.limit ?? 300, 1000),
-  ).map((r) => ({ ...r, approver_paid: !!r.approver_paid }));
+  ).map((r) => ({ ...r, approver_paid: !!r.approver_paid, held: !!r.held }));
 }
 
 // ---------------------------------------------------------------- the log
@@ -106,10 +108,11 @@ function logClaim(action: 'create' | 'update' | 'delete', before: Claim | null, 
 
 // ---------------------------------------------------------------- who may do what
 
-const isOwn = (c: Claim, p: Party) => !!p.person_id && c.person_id === p.person_id;
+// a draft an assistant made for them is not the claimant's yet while the office hasn't looked at it (0.22.0)
+const isOwn = (c: Claim, p: Party) => !!p.person_id && c.person_id === p.person_id && !c.held;
 function mayEdit(c: Claim, p: Party) {
   if (c.status !== 'draft') throw new Conflict('Only a claim being prepared can be changed (an approver can send a submitted claim back).');
-  if (p.as === 'office' || (p.as === 'ai' && (isOwn(c, p) || c.created_via === 'mcp'))) return;
+  if (p.as === 'office' || (p.as === 'ai' && (isOwn(c, p) || (c.created_via === 'mcp' && !!p.for_other)))) return;
   if (p.as === 'claimant' && isOwn(c, p)) return;
   throw new Forbidden('This is someone else’s claim.');
 }
@@ -176,18 +179,18 @@ export function createClaim(personId: number | null, input: ClaimInput, by: Part
   if (personId && !person) throw new BadRequest('That member is not on the register.');
   if (!personId && by.as !== 'office') throw new BadRequest('A claim is made by a member.');
   // claims being prepared, per member: enough for anyone, not a way to fill the church's disk with receipts
-  if (personId && by.as !== 'office' && get<{ n: number }>("SELECT COUNT(*) n FROM bk_claims WHERE person_id = ? AND status = 'draft'", personId)!.n >= MAX_DRAFTS) {
-    throw new BadRequest(`You have ${MAX_DRAFTS} claims being prepared: submit or delete some first.`);
+  if (personId && by.as !== 'office' && get<{ n: number }>("SELECT COUNT(*) n FROM bk_claims WHERE person_id = ? AND status = 'draft' AND held = ?", personId, by.for_other ? 1 : 0)!.n >= MAX_DRAFTS) {
+    throw new BadRequest(by.for_other ? `${MAX_DRAFTS} claims drafted for this member wait for the office to check them: that comes first.` : `You have ${MAX_DRAFTS} claims being prepared: submit or delete some first.`);
   }
   const claimant = person ? [person.preferred_name || person.first_name, person.last_name].filter(Boolean).join(' ') : by.name;
   const lines = cleanLines(input.lines ?? []);
   return tx(() => {
     const id = Number(run(
-      `INSERT INTO bk_claims (person_id, claimant, purpose, ministry_id, project_id, fund_id, congregation_id, pay_to, pay_to_by, status, created_via, created_by)
-       VALUES (?,?,?,?,?,?,?,?,?, 'draft', ?, ?)`,
+      `INSERT INTO bk_claims (person_id, claimant, purpose, ministry_id, project_id, fund_id, congregation_id, pay_to, pay_to_by, status, created_via, created_by, held)
+       VALUES (?,?,?,?,?,?,?,?,?, 'draft', ?, ?, ?)`,
       personId, claimant, input.purpose?.trim() || null, input.ministry_id ?? null, input.project_id ?? null, input.fund_id ?? null,
       person?.congregation_id ?? null, input.pay_to?.trim() || null, input.pay_to?.trim() ? payToBy(by) : null,
-      by.as === 'ai' ? 'mcp' : by.as === 'claimant' ? 'self' : 'web', by.name,
+      by.as === 'ai' ? 'mcp' : by.as === 'claimant' ? 'self' : 'web', by.name, by.for_other ? 1 : 0,
     ).lastInsertRowid);
     writeLines(id, lines);
     const c = getClaim(id);
@@ -207,9 +210,22 @@ export function updateClaim(id: number, input: ClaimInput, by_: Party): Claim {
   return tx(() => {
     run('UPDATE bk_claims SET purpose = ?, ministry_id = ?, project_id = ?, fund_id = ?, pay_to = ?, pay_to_by = ?, updated_at = datetime(\'now\'), revision = revision + 1 WHERE id = ?',
       input.purpose?.trim() || null, input.ministry_id ?? null, input.project_id ?? null, input.fund_id ?? null, payTo, by, id);
+    if (by_.for_other) run('UPDATE bk_claims SET held = 1 WHERE id = ?', id);
     writeLines(id, lines);
     const after = getClaim(id);
     logClaim('update', before, after);
+    return after;
+  });
+}
+
+/** The office has looked at a claim an assistant drafted for someone: its claimant sees it from now on (0.22.0). */
+export function releaseClaim(id: number): Claim {
+  const before = getClaim(id);
+  if (!before.held) return before;
+  return tx(() => {
+    run("UPDATE bk_claims SET held = 0, updated_at = datetime('now') WHERE id = ?", id);
+    const after = getClaim(id);
+    logClaim('update', before, after, 'Checked by the office and shown to the claimant');
     return after;
   });
 }
@@ -341,7 +357,7 @@ export function submitClaim(id: number, s: { name?: string; image?: string; pape
     hash: claimHash(c), via: s.paper ? 'paper' : 'device', by: by.name,
   };
   const out = tx(() => {
-    run(`UPDATE bk_claims SET status = 'submitted', number = COALESCE(number, ?), signature = ?, submitted_at = datetime('now'), note = NULL, updated_at = datetime('now'), revision = revision + 1 WHERE id = ?`,
+    run(`UPDATE bk_claims SET status = 'submitted', held = 0, number = COALESCE(number, ?), signature = ?, submitted_at = datetime('now'), note = NULL, updated_at = datetime('now'), revision = revision + 1 WHERE id = ?`,
       c.number ?? nextClaimNumber(), JSON.stringify(sig), id);
     const after = getClaim(id);
     logClaim('update', c, after, s.paper ? 'Submitted (signed on paper)' : 'Signed and submitted');
@@ -405,6 +421,8 @@ export function listApprovers(): ClaimApprover[] {
   }));
 }
 export function saveApprover(id: number | null, input: { person_id: number; ministry_ids?: number[] | null; max_amount?: number | null; active?: boolean }) {
+  // another congregation's member can't be added (their name and e-mail would come back); one already on the list can be changed
+  if (!id || get<{ person_id: number }>('SELECT person_id FROM bk_claim_approvers WHERE id = ?', id)?.person_id !== input.person_id) checkRef('people', input.person_id);
   if (!get('SELECT 1 FROM people WHERE id = ? AND erased_at IS NULL', input.person_id)) throw new BadRequest('That member is not on the register.');
   const mins = input.ministry_ids?.length ? JSON.stringify(input.ministry_ids) : null;
   const max = input.max_amount != null && input.max_amount > 0 ? Math.round(input.max_amount) : null;
@@ -591,6 +609,7 @@ export function claimCounts() {
   const w = wallSql('c.congregation_id');
   const n = (sql: string) => get<{ n: number }>(sql + w.sql, ...w.params)!.n;
   return {
+    to_check: n("SELECT COUNT(*) n FROM bk_claims c WHERE c.status = 'draft' AND c.held = 1"),
     to_approve: n("SELECT COUNT(*) n FROM bk_claims c WHERE c.status = 'submitted'"),
     to_pay: n("SELECT COUNT(*) n FROM bk_claims c WHERE c.status = 'approved'"),
     to_pay_total: n("SELECT COALESCE(SUM(l.amount),0) n FROM bk_claim_lines l JOIN bk_claims c ON c.id = l.claim_id WHERE c.status = 'approved'"),

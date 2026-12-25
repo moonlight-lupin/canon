@@ -1,3 +1,4 @@
+import { BackupTroubleBanner } from './BackupTrouble.tsx';
 import { EncryptionBanner } from './Encryption.tsx';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
@@ -179,6 +180,7 @@ export function Layout() {
         </div>
         <main id="main">
           <EncryptionBanner />
+          <BackupTroubleBanner />
           <TestCopyBanner />
           <MemberLinkReminder />
           <UnknownRoleNotice />

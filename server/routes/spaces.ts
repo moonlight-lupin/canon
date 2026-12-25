@@ -1,14 +1,13 @@
 // REST routes for the church's spaces (0.15.4): the list (everyone signed in, for the pickers), changes
 // (administrators, Settings → Spaces), clashes for one booking (the editors) and the spaces report.
-import express from 'express';
 import { z } from 'zod';
 import * as S from '../../shared/schemas.ts';
 import { requireAdmin } from '../auth.ts';
 import * as sp from '../repo/spaces.ts';
-import { h, id, str } from './helpers.ts';
+import { h, id, str, apiRouter } from './helpers.ts';
 import { churchToday } from '../lib/dates.ts';
 
-export const spaceRoutes = express.Router();
+export const spaceRoutes = apiRouter();
 
 const SpaceInput = z.object({
   name: S.L10nSchema,

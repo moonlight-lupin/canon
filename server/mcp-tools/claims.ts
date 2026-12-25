@@ -40,7 +40,7 @@ function out(c: ReturnType<typeof C.getClaim>) {
 
 export const CLAIMS_TOOLS: ToolDef[] = [
   {
-    name: 'canon_claims', module: 'bookkeeping', access: 'read', own: true, title: 'Expense claims', annotations: RO,
+    name: 'canon_claims', module: 'bookkeeping', access: 'read', own: true, title: 'Expense claims', annotations: RO, outside: 'purpose, claimant, lines[].description, lines[].payee, receipts[], approvals[].note',
     description: 'Expense claims (amounts in cents). A person sees their own claims and those waiting for their approval; someone whose role keeps the books sees every claim. Without id: the list (filter by status draft | submitted | approved | rejected | paid | withdrawn | open = submitted or approved, or words). With id: its lines, receipts, approvals, what is still needed before it can be submitted, and its link. Where a claimant is repaid is never shown. Example: {"status":"open"}.',
     input: { id: Id.optional(), status: z.enum(['draft', 'submitted', 'approved', 'rejected', 'paid', 'withdrawn', 'open']).optional(), q: z.string().max(200).optional() },
     handler: (a, ctx) => {
@@ -61,7 +61,7 @@ export const CLAIMS_TOOLS: ToolDef[] = [
     },
   },
   {
-    name: 'canon_draft_claim', module: 'bookkeeping', access: 'write', own: true, title: 'Draft an expense claim (the claimant attaches receipts and signs)', annotations: { ...WRITE, idempotentHint: false },
+    name: 'canon_draft_claim', module: 'bookkeeping', access: 'write', own: true, title: 'Draft an expense claim (the claimant attaches receipts and signs)', annotations: { ...WRITE, idempotentHint: false }, outside: 'purpose, claimant, lines, receipts[], approvals[].note',
     description: 'Prepare an expense claim from receipts the user showed you (read the shop, date, items and total from each photo). One line per receipt (or per item if they differ in purpose): date, description (what it was for), payee (the shop), amount_cents; optionally a ministry code, and an expense account code as a suggestion (the treasurer decides). The claim is for the user themselves (their linked member record); an administrator or someone who may change the books (not only read them) may name another member with claimant_person_id. With id: replace a claim still being prepared. You cannot attach the photos, submit, approve or pay: reply with the link from the result — the claimant opens it on their phone to attach the receipt photos, check the lines, say where to repay them and sign. Confirm the lines with the user first. Example: {"purpose":"Youth camp supplies","lines":[{"date":"2026-10-03","description":"Snacks for the youth camp","payee":"FairPrice","amount_cents":4560}]}.',
     input: {
       id: Id.optional(), claimant_person_id: Id.optional(), purpose: z.string().max(300).optional(), ministry: z.string().max(20).optional(), project: z.string().max(20).optional(),
@@ -75,23 +75,30 @@ export const CLAIMS_TOOLS: ToolDef[] = [
       const forOther = a.claimant_person_id && a.claimant_person_id !== me;
       if (forOther && !keeperEdits(ctx)) throw new InputError('You can draft claims for yourself only.');
       const person = (a.claimant_person_id as number | undefined) ?? me;
-      if (!person) throw new InputError('Your Canon account is not linked to your member record: ask an administrator to link it (Settings → User accounts).');
-      if (forOther) checkRef('people', person); // a member behind the account's congregation wall is not found
+      if (!person && !a.id) throw new InputError('Your Canon account is not linked to your member record: ask an administrator to link it (Settings → User accounts).');
+      if (forOther) checkRef('people', person!); // a member behind the account's congregation wall is not found
       const lines = (a.lines as { date: string; description: string; payee?: string; amount_cents: number; ministry?: string; account?: string }[]).map((l) => ({
         date: l.date, description: l.description, payee: l.payee ?? null, amount: l.amount_cents,
         ministry_id: codeOf('bk_ministries', l.ministry, 'ministry'), account_id: codeOf('bk_accounts', l.account, 'account'),
       }));
       const input = { purpose: a.purpose ?? null, ministry_id: codeOf('bk_ministries', a.ministry, 'ministry'), project_id: codeOf('bk_projects', a.project, 'project'), lines };
-      const party: C.Party = { as: 'ai', person_id: person, name: ctx.auth.user.display_name };
+      const party: C.Party = { as: 'ai', person_id: a.id ? me : person, // (changing one: whose it is comes from the claim, not from the call)
+        name: ctx.auth.user.display_name, for_other: !!forOther };
       let c;
       if (a.id) {
         const cur = C.getClaim(a.id);
+        // whose claim it is decides, whatever the call says about the claimant
+        party.for_other = cur.person_id !== me;
+        if (cur.person_id === me && cur.held) throw new InputError('Claim not found.');
         if (cur.person_id !== me && (!keeperEdits(ctx) || !inSight(cur.congregation_id))) throw new InputError('That is someone else’s claim.');
         c = C.updateClaim(a.id, { ...input, fund_id: cur.fund_id, pay_to: cur.pay_to }, party);
       } else c = C.createClaim(person, input, party);
       return {
         amounts_in: 'cents', ...out(c),
-        next: 'Give the user the link: on their phone they attach the receipt photos, check the lines, say where to repay them and sign. Nothing goes to an approver until they sign.',
+        ...(c.held ? { waiting_for_office: true } : {}),
+        next: c.held
+          ? 'The claimant does not see this draft yet. Ask the user to open it in Canon (Book-keeping → Claims, status Being prepared), check it and press “Checked: show it to them”; then the claimant opens the link, attaches the receipts, says where to repay them and signs.'
+          : 'Give the user the link: on their phone they attach the receipt photos, check the lines, say where to repay them and sign. Nothing goes to an approver until they sign.',
       };
     },
   },

@@ -4,6 +4,7 @@ import { createApp } from './app.ts';
 import { seed } from './seed/index.ts';
 import { publicUrl } from './lib/public-url.ts';
 import { startBackupScheduler, stopSchedulers, sweepScratch } from './repo/backups.ts';
+import { encryptArchives } from './repo/encryption.ts';
 import http from 'node:http';
 import { handleControl, onStop, stop, writeControlFile } from './lib/control.ts';
 import { noteUpdateResult, setUpdateServer, startUpdateChecks, stopUpdateChecks } from './lib/updates.ts';
@@ -25,6 +26,8 @@ sweepScratch();
 // two-step secrets kept in plain (before 0.19.9, or before this Canon was encrypted): sealed with its keys
 const sealed = sealTotpSecrets(db);
 if (sealed) console.log(`Two-step sign-in: ${sealed} secret${sealed === 1 ? '' : 's'} now kept encrypted.`);
+// archived years still plain because Canon stopped right after Encrypt now
+encryptArchives();
 startBackupScheduler();
 // an update the launcher has just prepared (or rolled back): noted for About Canon, and in the change log by "Canon"
 asSystem(noteUpdateResult);
@@ -37,6 +40,11 @@ const app = createApp();
 server = http.createServer((req, res) => {
   if (!handleControl(server!, req, res)) app(req, res);
 });
+// a request that trickles in is let go: its headers within 20 seconds, the whole of it within five minutes (a backup
+// uploaded to be restored from home may take that long), and only so many at once
+server.headersTimeout = 20_000;
+server.requestTimeout = 5 * 60_000;
+server.maxConnections = 1000;
 setUpdateServer(server);
 server.listen(config.port, config.host, () => {
   writeControlFile();

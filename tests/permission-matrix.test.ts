@@ -250,6 +250,96 @@ test('backups — a missing or damaged key never gives a plain backup while encr
   assert.match(plain.body.created, /\.db$/);
 });
 
+// ---------------------------------------------------------------- one spelling of a path (0.22.0 audit)
+
+test('a path written another way never gets past the gate: capitals, a trailing slash, %-encoded digits, other number forms', async () => {
+  // what each account is refused, in the plain spelling
+  const pW = reg.people.insert({ first_name: 'Cal', last_name: 'Whole', congregation_id: null }).id;
+  const refused: [Session, string, string, unknown?][] = [
+    [web.walled, 'GET', `/people/${ids.pB}`],
+    [web.walled, 'GET', `/services/${ids.sB}`],
+    [web.walled, 'GET', `/services/${ids.sB}/record`],
+    [web.walled, 'PATCH', `/people/${ids.pB}`, { preferred_name: 'Spelled' }],
+    [web.planner, 'GET', '/reports/offerings'],
+    [web.planner, 'PATCH', `/services/${ids.meeting}`, { notes: 'spelled' }],
+    [web.planner, 'PUT', `/services/${ids.sW}/record`, { attendance: 9 }],
+    [web.secretary, 'POST', `/people/${pW}/erase`, {}],
+  ];
+  const enc = (d: string) => `%3${d}`;
+  const spellings = (u: string): string[] => {
+    const out = [`${u}/`, u.replace(/\/([a-z])([a-z]*)$/, (_m, a: string, b: string) => `/${a.toUpperCase()}${b}`), u.replace(/^\/([a-z])/, (_m, a: string) => `/${a.toUpperCase()}`)];
+    const n = /\/(\d+)(?=\/|$)/.exec(u);
+    if (n) for (const v of [n[1].replace(/\d/g, enc), enc(n[1][0]) + n[1].slice(1), `0x${Number(n[1]).toString(16)}`, `${n[1]}.0`, `${n[1]}e0`, `0${n[1]}`, `+${n[1]}`, `%20${n[1]}`, `${n[1]}%20`, `%09${n[1]}`]) out.push(u.replace(`/${n[1]}`, `/${v}`));
+    return [...new Set(out)].filter((x) => x !== u);
+  };
+  for (const [who, method, url, body] of refused) {
+    const plain = await call(who, method, url, body);
+    assert.ok([403, 404].includes(plain.status), `${method} ${url}: ${plain.status}`);
+    for (const s of spellings(url)) {
+      const r = await call(who, method, s, body);
+      assert.ok([400, 403, 404].includes(r.status), `${method} ${s} answered ${r.status}`);
+    }
+  }
+  assert.equal(person(ids.pB).preferred_name, null);
+  assert.equal(get<{ erased_at: string | null }>('SELECT erased_at FROM people WHERE id = ?', pW)!.erased_at, null);
+  // and the plain spelling still works for those who may
+  assert.equal((await call(web.admin, 'GET', `/people/${ids.pB}`)).status, 200);
+  assert.equal((await call(web.admin, 'GET', '/reports/offerings')).status, 200);
+});
+
+test('every router behind the sign-in gate matches a path in one spelling only', () => {
+  const dir = path.join(import.meta.dirname, '..', 'server');
+  const files = [path.join(dir, 'api.ts'), ...fs.readdirSync(path.join(dir, 'routes')).filter((n) => n !== 'visitor-form.ts' && n !== 'helpers.ts').map((n) => path.join(dir, 'routes', n))];
+  for (const f of files) {
+    const s = fs.readFileSync(f, 'utf8');
+    assert.ok(!/express\.Router\(|\bRouter\(\)/.test(s.replaceAll('apiRouter()', '')), `${path.basename(f)}: use apiRouter() (routes/helpers.ts)`);
+    assert.ok(!/Number\(req\.params/.test(s), `${path.basename(f)}: read ids with id(req)`);
+  }
+});
+
+test('congregation wall — a meeting can\'t name another congregation\'s group or leader', async () => {
+  const gB = grp.groups.insert({ name: { en: 'Test South Cell' }, kind: 'cell_group', congregation_id: ids.B }).id;
+  const n = () => get<{ n: number }>('SELECT COUNT(*) AS n FROM services')!.n;
+  const before = n();
+  assert.equal((await call(web.walled, 'POST', '/meetings', { date: '2037-05-01', group_id: gB })).status, 404);
+  assert.equal((await call(web.walled, 'POST', '/meetings', { date: '2037-05-01', group_id: ids.gA, leader_id: ids.pB })).status, 404);
+  assert.equal(n(), before, 'nothing saved');
+  const own = await call(web.walled, 'POST', '/meetings', { date: '2037-05-01', group_id: ids.gA, leader_id: ids.pA });
+  assert.equal(own.status, 200, JSON.stringify(own.body));
+  assert.equal((await call(web.walled, 'PATCH', `/services/${own.body.id}`, { leader_id: ids.pB })).status, 404);
+  assert.equal((await call(web.walled, 'PATCH', `/services/${own.body.id}`, { group_id: gB })).status, 404);
+  // led by someone of the other congregation already: still read, changed, and followed by the next meeting
+  run('UPDATE services SET leader_id = ? WHERE id = ?', ids.pB, own.body.id);
+  assert.equal((await call(web.walled, 'PATCH', `/services/${own.body.id}`, { leader_id: ids.pB, place: 'Hall' })).status, 200);
+  assert.equal((await call(web.walled, 'POST', '/meetings', { date: '2037-05-08', group_id: ids.gA })).status, 200);
+});
+
+test('deleting a congregation: all or nothing, never while accounts are limited to it or posted journals carry it', async () => {
+  const c = saveCongregation(null, { name: { en: 'Test East' }, code: 'E' }).id;
+  const p = reg.people.insert({ first_name: 'Eve', last_name: 'East', congregation_id: c }).id;
+  run('UPDATE users SET congregation_id = ? WHERE username = ?', c, 'planner');
+  const limited = await call(web.admin, 'DELETE', `/congregations/${c}`);
+  assert.equal(limited.status, 409);
+  assert.match(limited.body.error, /Test planner/);
+  assert.equal(get<{ c: number }>('SELECT congregation_id AS c FROM users WHERE username = ?', 'planner')!.c, c, 'still limited');
+  run('UPDATE users SET congregation_id = NULL WHERE username = ?', 'planner');
+  // a posted journal carries it
+  const acc = get<{ id: number }>('SELECT id FROM bk_accounts LIMIT 1')?.id ?? Number(run("INSERT INTO bk_accounts (code, name, type) VALUES ('T1', '{\"en\":\"Test\"}', 'asset')").lastInsertRowid);
+  const fund = get<{ id: number }>('SELECT id FROM bk_funds LIMIT 1')?.id ?? Number(run("INSERT INTO bk_funds (code, name) VALUES ('T', '{\"en\":\"Test\"}')").lastInsertRowid);
+  const j = Number(run("INSERT INTO bk_journals (date, status) VALUES ('2037-01-01', 'draft')").lastInsertRowid);
+  run('INSERT INTO bk_lines (journal_id, account_id, fund_id, congregation_id, debit, credit) VALUES (?, ?, ?, ?, 1, 0)', j, acc, fund, c);
+  run("UPDATE bk_journals SET status = 'posted' WHERE id = ?", j);
+  const posted = await call(web.admin, 'DELETE', `/congregations/${c}`);
+  assert.equal(posted.status, 409);
+  assert.match(posted.body.error, /Untick Active/);
+  assert.equal(person(p).congregation_id, c, 'nothing lost its tag');
+  // one that nothing holds goes, and its members stay
+  const d = saveCongregation(null, { name: { en: 'Test West' }, code: 'W' }).id;
+  const q = reg.people.insert({ first_name: 'Wes', last_name: 'West', congregation_id: d }).id;
+  assert.equal((await call(web.admin, 'DELETE', `/congregations/${d}`)).status, 200);
+  assert.equal(person(q).congregation_id, null);
+});
+
 // ---------------------------------------------------------------- 0.13.2: reads that don't go through a single row
 
 async function csv(who: Session, method: string, url: string, body?: string) {

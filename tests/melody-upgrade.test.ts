@@ -20,7 +20,6 @@ const mel = await import('../server/repo/melodies.ts');
 const lib = await import('../server/repo/library.ts');
 const { upgradeMelodies } = await import('../server/repo/melody-upgrade.ts');
 const { exportLibrary, importLibrary } = await import('../server/repo/library-file.ts');
-const { MIGRATIONS } = await import('../server/migrations.ts');
 const { applyMigrations, db, get, run, all } = await import('../server/db.ts');
 const { openDb } = await import('../server/lib/sqlite.ts');
 const { asSystem } = await import('../server/lib/actor.ts');
@@ -78,7 +77,7 @@ test('a melody jpFun can’t read is kept, with its line breaks turned', () => {
 test('a database from before: every melody is marked, turned once on the next start, and the change is logged by Canon', async () => {
   // migration 45 marks the melodies that were there
   const d = openDb(path.join(tmp, 'before.db'));
-  applyMigrations(d, MIGRATIONS.length - 1);
+  applyMigrations(d, 44);
   d.exec(`INSERT INTO songs (title) VALUES ('{"en":"An Older Tune"}')`);
   d.prepare('INSERT INTO song_melodies (song_id, source) VALUES (1, ?)').run(`${B}N: 1 - 2 |\nL: a b`);
   applyMigrations(d);

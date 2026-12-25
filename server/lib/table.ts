@@ -29,9 +29,10 @@ interface Spec {
   /**
    * Who may use a row (lib/walls.ts), checked on every read and change whatever the channel (web, AI agents,
    * imports): `own` = the row has its own congregation_id (and kind); `refs` = columns naming rows that must be usable
-   * too (a group member's person, a service item's service).
+   * too (a group member's person, a service item's service); `set` = columns checked only when a change names another
+   * row there (reading the row as it is needs no access to that one).
    */
-  guard?: { own?: WallEntity; refs?: Record<string, WallEntity> };
+  guard?: { own?: WallEntity; refs?: Record<string, WallEntity>; set?: Record<string, WallEntity> };
 }
 
 /** Thin typed CRUD wrapper over one table with JSON / boolean column (de)serialisation. */
@@ -143,6 +144,7 @@ export function table<T extends { id: number }>(spec: Spec) {
         checkGuard(cur, 'write');
         if (guard.own && 'congregation_id' in e) checkMove((cur.congregation_id as number | null) ?? null, (e.congregation_id as number | null) ?? null);
         for (const [col, entity] of Object.entries(guard.refs ?? {})) if (col in e && e[col] != null && e[col] !== cur[col]) checkRef(entity, Number(e[col]), 'write');
+        for (const [col, entity] of Object.entries(guard.set ?? {})) if (e[col] != null && e[col] !== cur[col]) checkRef(entity, Number(e[col]));
       }
       const keys = Object.keys(e);
       const before = keys.length && logged() ? this.find(id) : undefined;

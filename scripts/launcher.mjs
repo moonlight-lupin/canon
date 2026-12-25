@@ -71,6 +71,20 @@ function prepare() {
 
 /** Prepare; after an update that can't be prepared, put the previous version back and prepare that. */
 function prepareOrRollBack() {
+  // Canon stopped (a power cut) while the new files were being written: neither version is whole
+  const half = readPending(root);
+  if (half?.status === 'writing') {
+    console.error(`\nThe update to Canon ${half.to} was interrupted: going back to Canon ${half.from}.`);
+    note(`the update to ${half.to} was interrupted while its files were written; going back to ${half.from}`);
+    try {
+      rollback(root, half);
+      writePending(root, { ...half, status: 'rolled-back', error: 'It was interrupted while its files were being written.' });
+    } catch (e) {
+      console.error(`Going back failed: ${e.message}`);
+      note(`going back failed: ${e.message}`);
+      return false;
+    }
+  }
   if (prepare()) return true;
   const p = readPending(root);
   if (!p || p.status !== 'installing') return false;
@@ -143,6 +157,10 @@ async function main() {
         return 1;
       }
       continue;
+    }
+    if (readPending(root)?.status === 'writing') {
+      // Canon stopped while it was writing an update's files: go back before it starts on half of them
+      if (!prepareOrRollBack()) return 1;
     }
     restarts++;
     if (restarts > 10) {

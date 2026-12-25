@@ -49,7 +49,7 @@ const bookLine = (b: L.BookSummary) => ({
 export const RESOURCE_TOOLS: ToolDef[] = [
   {
     // open world: {isbn} looks the book up on the internet (Open Library, Google Books)
-    name: 'canon_lending', module: 'lending', access: 'read', title: 'Lending library', annotations: { ...RO, openWorldHint: true },
+    name: 'canon_lending', module: 'lending', access: 'read', title: 'Lending library', annotations: { ...RO, openWorldHint: true }, outside: 'titles, authors and descriptions looked up by ISBN, and borrowers’ names',
     description: 'The church\'s lending library (books, DVDs, curricula lent to members). Without id: the catalogue — search q (title, author, ISBN or copy number), kind, category, available=true for titles with a copy in now; each with copies, available and on_loan. With id: one title with its copies (number, status, current loan: borrower and due date) and recent loans. loans "open" | "overdue" | "returned" lists loans instead (copy number, title, borrower name, lent / due / returned dates, overdue_days), optionally for one person_id. isbn looks a book up online (Open Library, Google Books) before adding it. Example: {"loans":"overdue"}.',
     input: {
       id: Id.optional(), q: z.string().max(200).optional(), kind: z.enum(['book', 'dvd', 'curriculum', 'other']).optional(), category: z.string().max(100).optional(),
@@ -63,7 +63,7 @@ export const RESOURCE_TOOLS: ToolDef[] = [
     },
   },
   {
-    name: 'canon_save_book', module: 'lending', access: 'write', title: 'Save a library book', annotations: { ...WRITE, idempotentHint: false },
+    name: 'canon_save_book', module: 'lending', access: 'write', title: 'Save a library book', annotations: { ...WRITE, idempotentHint: false }, outside: 'title, authors and description looked up by ISBN',
     description: 'Add a title to the lending library (no id; fields.title required; add_copies numbered copies are created, default 1) or update one (id; only the given fields change; add_copies adds more). ISBNs are checked (10 or 13 digits). Check first with canon_lending {q} that the title isn\'t already there (then add copies to it instead). Lending and returning are done in Canon by the librarian, not here. Returns the title with its copies. Example: {"fields":{"title":"Knowing God","authors":"J. I. Packer","isbn":"9780830816507","category":"Doctrine","shelf":"A3"},"add_copies":2}.',
     input: { id: Id.optional(), fields: BookFields.default({}), add_copies: z.number().int().min(0).max(50).optional() },
     handler: (a) => {

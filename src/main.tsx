@@ -192,6 +192,14 @@ function Authed({ user, logout, refresh }: { user: SessionUser; logout: () => vo
   );
 }
 
+// Canon was updated while this page was open: the scripts it knows are gone, so it is loaded afresh (once)
+window.addEventListener('vite:preloadError', () => {
+  const last = Number(sessionStorage.getItem('canon.reloaded') ?? 0);
+  if (Date.now() - last < 60_000) return;
+  sessionStorage.setItem('canon.reloaded', String(Date.now()));
+  window.location.reload();
+});
+
 // the interface language's words first, so the first screen is not English for a moment
 await loadLocale(initialLang()).catch(() => undefined);
 

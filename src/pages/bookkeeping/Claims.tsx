@@ -19,7 +19,7 @@ const localDay = (s: string) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-type Row = { id: number; number: string | null; claimant: string; purpose: string | null; status: ClaimStatus; total: number; files: number; submitted_at: string | null; paid_on: string | null; approver_paid: boolean; created_via: string; created_at: string };
+type Row = { id: number; number: string | null; claimant: string; purpose: string | null; status: ClaimStatus; total: number; files: number; submitted_at: string | null; paid_on: string | null; approver_paid: boolean; held: boolean; created_via: string; created_at: string };
 type Full = Claim & { needed: number; approvers: { person_id: number; name: string }[]; problems: string[]; link: string };
 const BADGE: Record<ClaimStatus, string> = { draft: '', submitted: 'warn', approved: 'lapis', rejected: 'danger', paid: 'ok', withdrawn: '' };
 
@@ -29,7 +29,7 @@ export function ClaimsTab() {
   const [status, setStatus] = useState<string>('open');
   const [q, setQ] = useState('');
   const dq = useDebounced(q, 250);
-  const { data, error, reload } = useApi<{ claims: Row[]; counts: { to_approve: number; to_pay: number; to_pay_total: number } }>(`/bookkeeping/claims${qs({ status, q: dq })}`);
+  const { data, error, reload } = useApi<{ claims: Row[]; counts: { to_check: number; to_approve: number; to_pay: number; to_pay_total: number } }>(`/bookkeeping/claims${qs({ status, q: dq })}`);
   const [open, setOpen] = useState<number | null>(null);
   const [paper, setPaper] = useState(false);
   const [settings, setSettings] = useState(false);
@@ -42,6 +42,7 @@ export function ClaimsTab() {
     <div className="stack">
       {data && (
         <div className="row small">
+          {data.counts.to_check > 0 && <span className="badge warn">{t('Drafted by AI, to check: {n}').replace('{n}', String(data.counts.to_check))}</span>}
           <span className="badge warn">{t('Waiting for approval: {n}').replace('{n}', String(data.counts.to_approve))}</span>
           <span className="badge lapis">{t('Approved, to pay: {n} ({amount})').replace('{n}', String(data.counts.to_pay)).replace('{amount}', fmtMoney(data.counts.to_pay_total))}</span>
         </div>
@@ -69,7 +70,7 @@ export function ClaimsTab() {
                   <td className="nowrap">{c.number ? <span className="code">{c.number}</span> : <span className="muted small">{fmtDate(localDay(c.created_at), lang)}</span>}</td>
                   <td>{c.claimant}{c.created_via === 'mcp' && <span className="badge lapis" style={{ marginLeft: 6 }}>{t('AI draft')}</span>}</td>
                   <td>{c.purpose}<span className="small muted"> · {t('{n} receipt(s)').replace('{n}', String(c.files))}</span></td>
-                  <td className="nowrap"><span className={`badge ${BADGE[c.status]}`}>{t(CLAIM_STATUS_LABEL[c.status])}</span>{c.approver_paid && <span className="badge warn" style={{ marginLeft: 6 }} title={t('Paid by one of its approvers.')}>{t('Approver paid')}</span>}</td>
+                  <td className="nowrap"><span className={`badge ${BADGE[c.status]}`}>{t(CLAIM_STATUS_LABEL[c.status])}</span>{c.held && c.status === 'draft' && <span className="badge warn" style={{ marginLeft: 6 }}>{t('To check')}</span>}{c.approver_paid && <span className="badge warn" style={{ marginLeft: 6 }} title={t('Paid by one of its approvers.')}>{t('Approver paid')}</span>}</td>
                   <td className="bk-num">{fmtMoney(c.total)}</td>
                 </tr>
               ))}
@@ -144,6 +145,12 @@ function ClaimDialog({ id, onClose, onChanged }: { id: number; onClose: () => vo
           {c.ministry_id && <span className="small muted">{n.ministry(c.ministry_id)}</span>}
           {c.created_via === 'mcp' && <span className="badge lapis">{t('AI draft')}</span>}
         </div>
+        {c.held && c.status === 'draft' && (
+          <div className="callout small row">
+            <span className="grow">{t('An AI assistant drafted this claim for {name}. They don’t see it until someone who keeps the books has checked it.').replace('{name}', c.claimant)}</span>
+            {b.canEdit && <button className="btn sm primary" disabled={busy} onClick={() => run(() => api.post(`/bookkeeping/claims/${c.id}/release`), t('Saved.')).then(after)}>{t('Checked: show it to them')}</button>}
+          </div>
+        )}
         {c.note && <div className="callout warn small">{c.note}</div>}
         {c.approver_paid && <div className="callout small">{t('Paid by one of its approvers.')}</div>}
         {b.canEdit && c.pay_to && <div className="small">{t('Repay to')}: <strong>{c.pay_to}</strong>{c.pay_to_by === 'office' && <span className="muted"> · {t('typed in by the office: approvers are told')}</span>}</div>}
@@ -173,6 +180,7 @@ function ClaimDialog({ id, onClose, onChanged }: { id: number; onClose: () => vo
         <Receipts c={c} />
         {b.canEdit && c.status === 'draft' && <PaperUpload claimId={c.id} onDone={() => full.reload()} />}
 
+        {c.claimant_erased_at && <div className="callout small">{t('The claimant’s personal data was erased on {date} (PDPA): their name is masked, and their signature and where to repay are removed. Amounts, receipts, approvals and payment are as they were; the posted journals carry the name.').replace('{date}', fmtDate(localDay(c.claimant_erased_at), lang))}</div>}
         {c.signature && (
           <div className="stack tight">
             <span className="small muted">{c.signature.via === 'paper' ? t('Signed on paper (recorded by {who})').replace('{who}', c.signature.by ?? '') : t('Signed by {name} on {date}').replace('{name}', c.signature.name).replace('{date}', fmtDate(localDay(c.signature.signed_at), lang))}</span>

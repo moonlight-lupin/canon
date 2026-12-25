@@ -2,7 +2,6 @@
 // Mounted inside /api after authentication; reading needs the role's Lending library access, changes need edit.
 import { selfServiceOn, selfServiceStatus } from '../repo/lending-self.ts';
 import { publicUrl } from '../lib/public-url.ts';
-import express from 'express';
 import { z } from 'zod';
 import { get, run } from '../db.ts';
 import * as L from '../repo/lending.ts';
@@ -11,10 +10,10 @@ import { fetchCover, lookupIsbn } from '../lib/isbn.ts';
 import { getSettings, updateSettings } from '../repo/settings.ts';
 import { qrSvg } from '../repo/presentation.ts';
 import { BadRequest } from '../lib/table.ts';
-import { h, id, str } from './helpers.ts';
+import { h, id, str, apiRouter } from './helpers.ts';
 import { addressForOthers } from '../lib/lan.ts';
 
-export const lendingRoutes = express.Router();
+export const lendingRoutes = apiRouter();
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const text = (max: number) => z.string().max(max).nullable().optional();
@@ -69,7 +68,7 @@ async function saveCover(bookId: number, url: string) {
   L.books.update(bookId, { has_cover: true });
 }
 lendingRoutes.get('/lending/books/:id/cover', (req, res) => {
-  const a = get<{ mime: string; data: Uint8Array }>('SELECT mime, data FROM assets WHERE key = ?', `book-cover-${Number(req.params.id)}`);
+  const a = get<{ mime: string; data: Uint8Array }>('SELECT mime, data FROM assets WHERE key = ?', `book-cover-${id(req)}`);
   if (!a) return res.status(404).json({ error: 'No cover' });
   res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
@@ -80,7 +79,7 @@ lendingRoutes.get('/lending/books/:id/cover', (req, res) => {
 lendingRoutes.get('/lending/cover-preview', h(async (req, res) => {
   const c = await fetchCover(str(req.query.url) ?? '');
   res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-  res.setHeader('Cache-Control', 'private, max-age=3600');
+  res.setHeader('Cache-Control', 'private, no-cache');
   res.type(c.mime).send(c.data);
 }));
 lendingRoutes.get('/lending/isbn/:isbn', h(async (req) => ({ found: await lookupIsbn(String(req.params.isbn)) })));

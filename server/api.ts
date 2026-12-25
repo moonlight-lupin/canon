@@ -34,13 +34,13 @@ import { presentationRoutes } from './routes/presentation.ts';
 import { csvRoutes } from './routes/csv.ts';
 import { bibleRoutes } from './routes/bible.ts';
 import { calendarRoutes } from './routes/calendar.ts';
-import { h, id, sendFile, str, tooMany } from './routes/helpers.ts';
+import { h, id, sendFile, str, tooMany, apiRouter, onePathSpelling } from './routes/helpers.ts';
 import { peopleRoutes } from './routes/people.ts';
 import { recordRoutes } from './routes/records.ts';
 import { serviceRoutes } from './routes/services.ts';
 import { adminRoutes } from './routes/admin.ts';
 import {
-  authenticate, createUser, endSession, getUser, hashPassword, listUsers, loginFailed, loginOk, loginRetryAfter, loginThrottle,
+  authenticate, createUser, endSession, getUser, hashPassword, listUsers, loginHalfway, loginTried, loginOk, loginRetryAfter, loginThrottle,
   requireAdmin, requireUser, sessionUser, startSession, userCount, verifyPassword, wallOf, secondStep, secondStepTicket, LOCK_MINUTES, letIn,
   endSessionsOf, ticketUsername, useTotpStep, csrfOk, totpSecretOf,
   firstAdminId, memberLinkProblem, personLinkProblem, twoStepRequired,
@@ -79,7 +79,8 @@ import { allows } from '../shared/permissions.ts';
 import { churchToday } from './lib/dates.ts';
 import { computerZone, validZone } from '../shared/dates.ts';
 
-export const api = express.Router();
+export const api = apiRouter();
+api.use(onePathSpelling);
 
 // ---------------------------------------------------------------- public: session & setup
 
@@ -138,36 +139,41 @@ api.post('/setup', h(async (req, res) => {
   return { user, csrf };
 }));
 
-const tooManySignIns = (ip: string) => tooMany('Too many attempts — try again in a few minutes.', loginRetryAfter(ip));
+const tooManySignIns = (req: express.Request) => tooMany('Too many attempts — try again in a few minutes.', loginRetryAfter(req));
+
+/** A sign-in refused, in the log: where from and why, never the username (people type their password there). */
+const logRefused = (req: express.Request, why: string) => console.warn(`Sign-in refused (${why}) from ${req.ip ?? 'an unknown address'}`);
 
 api.post('/login', h(async (req, res) => {
-  const ip = req.ip ?? '';
-  if (loginThrottle(ip)) throw tooManySignIns(ip);
+  if (loginThrottle(req)) throw tooManySignIns(req);
   const b = z.object({ username: z.string().max(200), password: z.string().max(1000) }).parse(req.body);
+  loginTried(req, b.username);
   const r = await authenticate(b.username, b.password, req);
   // an account that is waiting answers like a wrong password: the answer never tells which usernames exist (0.19.0 review)
   if (!r || 'locked' in r) {
-    loginFailed(ip, b.username);
+    logRefused(req, 'wrong username or password');
     throw Object.assign(new Error(`Wrong username or password. After several wrong tries an account waits a little (up to ${LOCK_MINUTES} minutes).`), { status: 401 });
   }
   // two-step sign-in: the code comes next (POST /login/code); this address's tries are forgiven only once it is right
+  if ('second_step' in r) loginHalfway(req, b.username);
   if ('second_step' in r) return { second_step: true, ticket: secondStepTicket(r.second_step, r.trusted) };
-  loginOk(ip, r.user.username);
+  loginOk(req, r.user.username);
   const csrf = startSession(req, res, r.user);
   return { user: r.user, csrf };
 }));
 
 api.post('/login/code', h((req, res) => {
   const ip = req.ip ?? '';
-  if (loginThrottle(ip)) throw tooManySignIns(ip);
+  if (loginThrottle(req)) throw tooManySignIns(req);
   const b = z.object({ ticket: z.string().max(100), code: z.string().max(40) }).parse(req.body);
   const who = ticketUsername(b.ticket);
+  loginTried(req, who);
   const user = secondStep(b.ticket, b.code, ip);
   if (!user) {
-    loginFailed(ip, who);
+    logRefused(req, 'wrong two-step code');
     throw Object.assign(new Error('That code is not right, has expired or was just used: wait for the next code. Sign in again if it keeps failing.'), { status: 401 });
   }
-  loginOk(ip, user.username);
+  loginOk(req, user.username);
   const csrf = startSession(req, res, user);
   return { user, csrf };
 }));
@@ -192,7 +198,11 @@ api.get('/bulletin/:token', h((req) => withRights(forAttendees(renderService(ser
 
 // Sheet music from a phone through an upload link (0.15.5): the song it is for, and one page per request.
 api.get('/upload/:token', h((req) => uploadLinkInfo(String(req.params.token))));
-api.post('/upload/:token', express.raw({ type: () => true, limit: '11mb' }), h((req) => {
+// the link is checked before the file is read: 11 MB isn't taken in from someone without one (0.22.0 audit)
+api.post('/upload/:token', (req, _res, next) => {
+  uploadLinkInfo(String(req.params.token));
+  next();
+}, express.raw({ type: () => true, limit: '11mb' }), h((req) => {
   const data = req.body as Buffer;
   if (!Buffer.isBuffer(data) || !data.length) throw Object.assign(new Error('Choose a file.'), { status: 400 });
   const name = typeof req.query.name === 'string' && req.query.name ? req.query.name : 'sheet music';
@@ -596,18 +606,43 @@ api.use(bibleRoutes);
 
 // ---------------------------------------------------------------- errors
 
-api.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+/** What the person can do something about is said, not left to a log (which a full disk can't take). */
+export function failureAnswer(e: { code?: string }): { status: number; error: string } | null {
+  if (e.code === 'SQLITE_FULL' || e.code === 'ENOSPC') return { status: 507, error: 'The disk Canon’s data is on is full, so this was not saved. Free some space, then try again.' };
+  if (/^SQLITE_(BUSY|LOCKED)/.test(String(e.code ?? ''))) return { status: 503, error: 'Canon is busy with other work, so this was not saved. Try again in a minute.' };
+  if (e.code === 'SQLITE_CONSTRAINT_NOTNULL') return { status: 400, error: 'Something this needs is missing.' };
+  return null;
+}
+/** A path for the log, without a link's token (it would open the page to whoever reads the log). */
+export const logPath = (p: string) => p.split('/').map((x) => (x.length >= 16 && !/^[a-z-]+$/.test(x) ? '…' : x)).join('/');
+let busyLogged = 0;
+/**
+ * Where something went wrong, in the log: the path only (a query can hold a name). "Canon is busy" is one line a minute: under many requests it would fill the disk.
+ */
+function logFailure(req: Request, e: { status?: number; message?: string }, err: unknown) {
+  const where = `${req.method} ${logPath(req.baseUrl + req.path)}`;
+  if (e.status !== 503) return console.error(`${where}:`, err);
+  if (Date.now() - busyLogged < 60_000) return;
+  busyLogged = Date.now();
+  console.warn(`${where}: ${e.message} (said once a minute)`);
+}
+api.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof ZodError) {
     return res.status(400).json({ error: err.issues.map((i) => `${i.path.join('.') || 'input'}: ${i.message}`).join('; ') });
   }
   if (err instanceof RefError) return res.status(400).json({ error: err.message });
   const e = err as { status?: number; message?: string; code?: string };
-  if (isSqliteError(e) && /UNIQUE|FOREIGN KEY|CHECK/.test(e.message ?? '')) {
+  // what one of Canon's own rules in the database says, e.g. "A posted journal cannot be changed"
+  if (isSqliteError(e) && (e.code === 'SQLITE_CONSTRAINT_TRIGGER' || /UNIQUE|FOREIGN KEY|CHECK/.test(e.message ?? ''))) {
     return res.status(409).json({ error: e.message });
   }
-  if (!e.status || e.status >= 500) console.error(err);
+  if (!e.status || e.status >= 500) logFailure(req, e, err);
+  const known = failureAnswer(e);
+  if (known) return res.status(known.status).json({ error: known.error });
   const n = e as { needs_password?: boolean; needs_recovery?: boolean; recovery_id?: string | null; retry_after?: number };
   // every "too many" says when to try again (0.19.9 review)
   if (e.status === 429) res.setHeader('Retry-After', String(Math.max(1, Math.ceil(n.retry_after ?? 60))));
-  res.status(e.status ?? 500).json({ error: e.message ?? 'Server error', ...(e.code === 'setup_code' ? { code: e.code } : {}), ...(n.needs_password ? { needs_password: true } : {}), ...(n.needs_recovery ? { needs_recovery: true, recovery_id: n.recovery_id ?? null } : {}) });
+  // what the computer or the database said (with its paths) is for the log, not for whoever asked
+  const inner = !e.status && /^(E[A-Z]{3,}|SQLITE_|ERR_)/.test(String(e.code ?? ''));
+  res.status(e.status ?? 500).json({ error: inner ? 'Something went wrong in Canon. The log has the details.' : e.message ?? 'Server error', ...(e.code === 'setup_code' ? { code: e.code } : {}), ...(n.needs_password ? { needs_password: true } : {}), ...(n.needs_recovery ? { needs_recovery: true, recovery_id: n.recovery_id ?? null } : {}) });
 });

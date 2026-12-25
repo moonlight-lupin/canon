@@ -12,7 +12,7 @@ Whether a tool appears depends on the administrator's module settings (off / rea
 | templates | `canon_get_templates` | `canon_save_service_as_template` |
 | library | `canon_search_library`, `canon_get_library_item`, `canon_bible` | `canon_save_song`, `canon_save_text` |
 | volunteers | `canon_get_rota` | `canon_update_rota` (batch: rota; `team_add` / `team_set_leader` / `team_remove`; `unavailable_add` / `unavailable_remove`) |
-| members | `canon_find_people`, `canon_get_person` (+ the church's own fields in `custom`) | `canon_save_person` (`fields.custom` for own fields), `canon_save_household` |
+| members | `canon_find_people`, `canon_get_person` (+ the church's own fields in `custom`) | `canon_save_person` (`fields.custom` for own fields; can't change an e-mail address already there), `canon_save_household` |
 | coworkers | `canon_list_coworkers` | `canon_save_coworker` |
 | groups | `canon_find_groups` (kinds include `sunday_school`) | `canon_save_group` (with `members`, a batch; `leads` = leads the group) |
 | records | `canon_list_service_records`, `canon_get_service_record`, `canon_attendance_report` | `canon_save_service_record` (attendance, notes, visitors — never money) |
@@ -20,7 +20,7 @@ Whether a tool appears depends on the administrator's module settings (off / rea
 | reports elsewhere | `canon_serving_report` (volunteers), `canon_worship_report` (services; `report` songs, or scripture: chapters read and preached, by period or chosen `years` at most 20 apart), `canon_membership_stats` (members; numbers only, no names: who joined is in `canon_find_people`) | — |
 | lending (optional) | `canon_lending` (catalogue; a title's copies; `loans` open / overdue / returned; `isbn` lookup) | `canon_save_book` (titles and copies; not lending / returning) |
 | equipment (optional) | `canon_equipment` (register; `due` maintenance; one item by id or `number`) | `canon_save_equipment` (items; `maintenance` done) |
-| claims (book-keeping; anyone's own) | `canon_claims` (own claims, those to approve; all for book-keepers — within their congregation when the account is limited to one) | `canon_draft_claim` (from receipt photos the user shows; returns the link to attach photos and sign) |
+| claims (book-keeping; anyone's own) | `canon_claims` (own claims, those to approve; all for book-keepers — within their congregation when the account is limited to one) | `canon_draft_claim` (from receipt photos the user shows; returns the link to attach photos and sign; one for another member is held until the office has checked it) |
 | bookkeeping (optional) | `canon_books` by `view`: overview, the default (accounts, funds, tags, balances); report (trial balance, I&E, balance sheet, fund movements, by project / ministry / congregation, ledger); journals; statements (statements, lines to match, reconciliation) | `canon_draft_journal` (drafts only — a person posts; `statement_line` ties it to a bank line; `reverses` drafts the reversal of a posted journal) |
 | library → sheet music (only when shared) | `canon_sheet_music` (`service_id` or `song_id`; `pictures: true` returns image pages) | — |
 | library (write) | — | `canon_sheet_music_upload_link` (`song_id` or `number` "HP 178"; many songs: `numbers` or `hymnal`, `missing_only`, then `offset` = the answer's `next_offset`; the user opens `url`, or a script posts files to `post_to`) |

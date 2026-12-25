@@ -414,7 +414,8 @@ export function closeThrough(date: string) {
 export function reopenThrough(date: string | null, isAdmin: boolean) {
   if (!isAdmin) throw new Forbidden('Only an administrator can reopen a closed period.');
   const s = bkSettings();
-  if (date !== null && (!DATE.test(date) || (s.closed_through && date >= s.closed_through))) throw new BadRequest('Choose a date before the current close.');
+  if (!s.closed_through) throw new BadRequest('No period is closed.');
+  if (date !== null && (!DATE.test(date) || date >= s.closed_through)) throw new BadRequest('Choose a date before the current close.');
   saveBk({ closed_through: date });
   logChange({ entity: 'settings', entity_id: null, action: 'update', summary: `Books reopened: closed up to ${date ?? 'nothing'} (was ${s.closed_through})` });
   return bkSettings();

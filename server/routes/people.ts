@@ -16,14 +16,14 @@ import * as sec from '../repo/security.ts';
 import * as pdpa from '../repo/pdpa.ts';
 import * as grp from '../repo/groups.ts';
 import { getSettings, updateSettings } from '../repo/settings.ts';
-import { h, id, str } from './helpers.ts';
+import { h, id, str, apiRouter } from './helpers.ts';
 import { localTime, sendXlsx } from '../lib/xlsx-export.ts';
 import { seesMemberDetails, seesSensitiveFields } from '../lib/permissions.ts';
 import { inWall } from '../lib/walls.ts';
 import { BadRequest } from '../lib/table.ts';
 import { churchToday } from '../lib/dates.ts';
 
-export const peopleRoutes = express.Router();
+export const peopleRoutes = apiRouter();
 
 // ---------------------------------------------------------------- people & households
 
@@ -138,6 +138,8 @@ peopleRoutes.put('/people/:id/roles', h((req) => {
   const held = all<{ role_id: number }>('SELECT role_id FROM role_members WHERE person_id = ? ORDER BY role_id', pid).map((r) => r.role_id);
   const roleName = (rid: number) => vol.roles.find(rid)?.name.en ?? `#${rid}`;
   const next = [...new Set(roleIds)].sort((a, b) => a - b);
+  tx(() => {
+  // with the change, so a refused save isn't recorded as made
   if (JSON.stringify(held) !== JSON.stringify(next)) {
     logChange({ entity: 'people', entity_id: pid, action: 'update', before: { ...reg.people.get(pid), roles: held.map(roleName) }, after: { ...reg.people.get(pid), roles: next.map(roleName) } });
   }
@@ -147,6 +149,7 @@ peopleRoutes.put('/people/:id/roles', h((req) => {
     // qualifying for a role puts the person on that role's team roster
     grp.ensureOnRoleTeam(r, pid);
   }
+  });
 }));
 
 peopleRoutes.get('/households', h(() => reg.householdsWithMembers()));

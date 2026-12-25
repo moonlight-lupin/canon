@@ -12,7 +12,7 @@ import { openDb, type Db } from '../server/lib/sqlite.ts';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'canon-upgrade-'));
 process.env.CANON_DB = path.join(tmp, 'live', 'canon.db');
 
-const { MIGRATIONS, applyMigrations, preUpgradeDir, get, closeDb } = await import('../server/db.ts');
+const { MIGRATIONS, applyMigrations, get, closeDb } = await import('../server/db.ts');
 const B = await import('../server/repo/backups.ts');
 const S = await import('../server/repo/settings.ts');
 const LATEST = MIGRATIONS.length;
@@ -137,7 +137,7 @@ test('an older backup can be restored: it is upgraded, and the data from before 
   assert.equal(get<{ user_version: number }>('PRAGMA user_version')!.user_version, LATEST);
   assert.equal(get<{ last_name: string }>("SELECT last_name FROM people WHERE first_name = 'Tobias'")!.last_name, 'Fernleigh');
   assert.ok(fs.existsSync(path.join(tmp, 'backups', r.safety)), 'the data before the restore was saved');
-  assert.ok(fs.readdirSync(preUpgradeDir()).some((n) => n.startsWith('canon-v8-before-')), 'the restored backup was copied before upgrading');
+  assert.equal(version(file), 8, 'the backup itself is as it was: its copy was brought up to date before taking the database’s place');
 
   const newer = path.join(tmp, 'backup-from-newer.db');
   oldDatabase(newer, LATEST);

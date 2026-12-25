@@ -7,6 +7,7 @@ import { logMemberView } from '../repo/security.ts';
 import { asActor } from '../lib/actor.ts';
 import { sendXlsx } from '../lib/xlsx-export.ts';
 import { st } from '../lib/server-text.ts';
+import { apiRouter } from './helpers.ts';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import type { Lang } from '../../shared/types.ts';
 import { LANG_CODE_RE } from '../../shared/languages.ts';
@@ -18,7 +19,7 @@ import { wallOf } from '../auth.ts';
 import { seesSensitiveFields } from '../lib/permissions.ts';
 import { churchToday } from '../lib/dates.ts';
 
-export const csvRoutes = express.Router();
+export const csvRoutes = apiRouter();
 
 type Handler = (req: Request, res: Response) => unknown;
 const h = (fn: Handler) => async (req: Request, res: Response, next: NextFunction) => {

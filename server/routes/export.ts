@@ -13,14 +13,14 @@ import { all } from '../db.ts';
 import { hymnals } from '../repo/library.ts';
 import { logMemberView } from '../repo/security.ts';
 import { zip } from '../lib/zip.ts';
-import { h } from './helpers.ts';
+import { h, apiRouter } from './helpers.ts';
 import { uiLang } from './csv.ts';
 import { addSampleData, prepareSampleLibrary, removeSampleData, sampleDataStatus } from '../repo/sample-data.ts';
 import { accountsCsv, fundsCsv, journalsCsv } from '../repo/bk-export.ts';
 import { toCsv } from '../../shared/reports.ts';
 import { churchToday } from '../lib/dates.ts';
 
-export const exportRoutes = express.Router();
+export const exportRoutes = apiRouter();
 const SECTIONS: LibrarySection[] = ['songs', 'texts', 'blocks', 'backgrounds', 'images', 'bibles'];
 exportRoutes.use('/export', requireAdmin);
 

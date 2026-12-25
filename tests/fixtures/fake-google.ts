@@ -28,7 +28,7 @@ export function fakeGoogle(store: string): typeof fetch {
       return new Response(null, { status: 200, headers: { Location: 'https://upload.example/session' } });
     }
     if (url === 'https://upload.example/session' && method === 'PUT') {
-      const data = Buffer.from(body as Uint8Array);
+      const data = body instanceof Blob ? Buffer.from(await body.arrayBuffer()) : Buffer.from(body as Uint8Array);
       const files = load();
       const f: StoredFile = { id: `f${files.length + 1}-${Date.now()}`, name: pendingUpload!.name, size: String(data.length), createdTime: new Date().toISOString(), parents: pendingUpload!.parents };
       fs.writeFileSync(path.join(store, f.id), data);
