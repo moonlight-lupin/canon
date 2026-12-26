@@ -17,7 +17,7 @@ Tests run on Windows, macOS and Linux, on Node.js 24, for every change ([CI](../
 ## Upgrading to 0.25.1
 
 - **Melodies with brackets are rewritten once**, the first time it starts, so they look and sound as they did. Canon's window or log says how many, and names any melody it kept as typed: open that one in its song and write a comma (an octave lower) or an apostrophe (an octave higher) after the notes.
-- **Going back to 0.25.0:** rewritten melodies are fine there. A slur typed with parentheses in 0.25.1 is not: 0.25.0 would draw its notes an octave lower.
+- **Going back to 0.24.2:** rewritten melodies are fine there. A slur typed with parentheses in 0.25.1 is not: 0.24.2 would draw its notes an octave lower.
 - Canon by hand: run `npm install --ignore-scripts` (the start scripts do it by themselves). The database's version doesn't change.
 
 ## Upgrading to 0.25.0

@@ -13,7 +13,7 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 - Also rewritten: an open ending (`@volta(…, open=true)`) and `@adjust`'s `dw` and `dh`, which jpFun now writes another way.
 - jpFun 2.0.0 (Apache-2.0) is pinned to that exact version; 1.4.0 before. The database's version doesn't change. Going back: [docs/UPGRADING.md](docs/UPGRADING.md).
 
-## 0.25.0 — AI apps get Canon's skill by themselves, over the newer MCP version
+## 0.25.0 — AI apps get Canon's skill by themselves, over the newer MCP version (first released in 0.25.1)
 
 - **The newer MCP version (2026-07-28)**, beside the ones Canon already spoke, at the same address. Newer AI apps use it by themselves; older ones go on as before. Connections made earlier keep working: nobody has to connect again.
 - **Claude Code loads Canon's skill from Canon itself**, always the one for this version. It asks for skills only over the newer version, so until now the skill had to be installed by hand.
