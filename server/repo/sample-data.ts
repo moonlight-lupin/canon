@@ -248,7 +248,7 @@ function personTies(id: number): string[] {
   const has = (sql: string) => !!get(sql, id);
   return [
     has('SELECT 1 FROM users WHERE person_id = ?') && 'linked to a user account',
-    has('SELECT 1 FROM coworkers WHERE person_id = ?') && 'a co-worker',
+    has('SELECT 1 FROM coworkers WHERE person_id = ?') && 'a leader or staff member',
     has('SELECT 1 FROM lending_loans WHERE person_id = ?') && 'has library loans',
     has('SELECT 1 FROM equipment WHERE custodian_id = ?') && 'looks after equipment',
     has('SELECT 1 FROM bk_claims WHERE person_id = ?') && 'has expense claims',

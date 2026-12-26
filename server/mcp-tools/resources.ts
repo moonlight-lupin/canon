@@ -82,7 +82,7 @@ export const RESOURCE_TOOLS: ToolDef[] = [
       if (a.id) return E.getItem(a.id);
       if (a.number) return E.findItem(a.number);
       return E.listItems({ q: a.q, category: a.category, location: a.location, status: a.status, due: a.due }).slice(0, 300)
-        .map(({ photo_id: _p, created_at: _c, updated_at: _u, ...r }) => r);
+        .map(({ photo_id: _p, created_at: _c, updated_at: _u, label_printed_on: _l, ...r }) => r);
     },
   },
   {

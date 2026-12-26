@@ -21,7 +21,7 @@ const EMP_ALIAS: Record<string, (typeof EMP)[number]> = { fulltime: 'full_time',
 const FIELDS: Field<Coworker>[] = [
   { col: col('position', M('Position', '职位'), M('Title of the post, e.g. Senior Pastor, Youth Worker.', '职位名称，如主任牧师、青年干事。'), { required: true, example: 'Senior Pastor', aliases: ['title', 'post', '职位', '職位'] }), parse: (s) => parseText(s, 'position', 200), get: (c) => c.position },
   { col: col('category', M('Category', '类别'), M('pastor, elder, deacon, ministry_staff, admin_staff or lay_leader.', 'pastor（牧师）、elder（长老）、deacon（执事）、ministry_staff（传道同工）、admin_staff（行政同工）或 lay_leader（平信徒领袖）。'), { required: true, values: [...CATS], example: 'pastor', aliases: ['type', '类别'] }), parse: (s) => parseEnum(s, 'category', CATS, CAT_ALIAS), get: (c) => c.category },
-  { col: col('employment', M('Employment', '聘用'), M('full_time, part_time or volunteer (default).', 'full_time（全职）、part_time（兼职）或 volunteer（义务，默认）。'), { values: [...EMP], example: 'full_time' }), parse: (s) => parseEnum(s, 'employment', EMP, EMP_ALIAS), get: (c) => c.employment },
+  { col: col('employment', M('Employment', '聘用'), M('full_time, part_time or volunteer (unpaid; the default).', 'full_time（全职）、part_time（兼职）或 volunteer（义务，默认）。'), { values: [...EMP], example: 'full_time' }), parse: (s) => parseEnum(s, 'employment', EMP, EMP_ALIAS), get: (c) => c.employment },
   { col: col('ministry_area', M('Ministry area', '事工范围'), M('e.g. Youth, Chinese congregation.', '如青年事工、华文堂。'), { example: 'Chinese congregation', aliases: ['area', 'ministry'] }), parse: (s) => parseText(s, 'ministry_area', 200), get: (c) => c.ministry_area },
   { col: col('ordained', M('Ordained', '已按立'), M('yes or no.', 'yes（是）或 no（否）。'), { values: ['yes', 'no'], example: 'yes' }), parse: (s) => parseBool(s, 'ordained'), get: (c) => c.ordained, fmt: (v) => fmtBool(v as boolean) },
   { col: col('start_date', M('Start date', '开始日期'), M('When the post began.', '任职开始日期。'), { example: '2015-01-01', aliases: ['start', 'from', '开始'] }), parse: (s) => parseDate(s, 'start_date'), get: (c) => c.start_date },
@@ -29,7 +29,7 @@ const FIELDS: Field<Coworker>[] = [
   { col: col('notes', M('Notes', '备注'), M('Anything else.', '其他备注。'), { aliases: ['remarks'] }), parse: (s) => parseText(s, 'notes'), get: (c) => c.notes },
 ];
 
-const ID = col('id', M('Id', '编号'), M('Canon\'s id for this co-worker record (from an export). Leave empty for new records.', 'Canon 的同工记录编号（来自导出文件）。新记录请留空。'));
+const ID = col('id', M('Id', '编号'), M('Canon\'s id for this record (from an export). Leave empty for new records.', 'Canon 的核心同工记录编号（来自导出文件）。新记录请留空。'));
 
 const list = () => {
   const seen = visiblePeopleIds();
@@ -40,7 +40,7 @@ const list = () => {
 
 export const coworkers: Entity = {
   key: 'coworkers',
-  label: M('Co-workers', '同工名册'),
+  label: M('Leaders & staff', '核心同工名册'),
   module: 'coworkers',
   pii: true,
   intro: M(
@@ -65,14 +65,14 @@ export const coworkers: Entity = {
     const idx = personIndex();
     const cur_ = list();
     const byId = new Map(cur_.map((c) => [c.id, c]));
-    const what: Msg = M('co-worker record', '同工记录');
+    const what: Msg = M('leader or staff record', '核心同工记录');
     return input.map((r): RowPlan => {
       const errors: Msg[] = [];
       let cur: Coworker | undefined;
       let personId: number | undefined;
       if (present.has('id') && r.v.id) {
         cur = byId.get(Number(r.v.id));
-        if (!cur) errors.push(M(`No co-worker record with id ${r.v.id}. Leave id empty to add one.`, `没有编号为 ${r.v.id} 的同工记录。新增请把编号留空。`));
+        if (!cur) errors.push(M(`No leader or staff record with id ${r.v.id}. Leave id empty to add one.`, `没有编号为 ${r.v.id} 的核心同工记录。新增请把编号留空。`));
         personId = cur?.person_id;
       }
       if (r.v.person_id || r.v.person || !cur) {

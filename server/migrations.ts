@@ -1427,4 +1427,19 @@ export const MIGRATIONS: (string | Migration)[] = [
     ALTER TABLE bk_claims ADD COLUMN held INTEGER NOT NULL DEFAULT 0;
     `,
   },
+  // 47 (0.24.2): when a copy's or an asset's QR label was printed, so the ones still without a label can be printed
+  // together. A changed number needs a new label, whoever changes it (a form, an import, an AI assistant).
+  {
+    sql: `
+    ALTER TABLE lending_copies ADD COLUMN label_printed_on TEXT;
+    ALTER TABLE equipment ADD COLUMN label_printed_on TEXT;
+    CREATE TRIGGER lending_copy_renumbered AFTER UPDATE OF number ON lending_copies WHEN NEW.number IS NOT OLD.number
+      BEGIN UPDATE lending_copies SET label_printed_on = NULL WHERE id = NEW.id; END;
+    CREATE TRIGGER equipment_renumbered AFTER UPDATE OF number ON equipment WHEN NEW.number IS NOT OLD.number
+      BEGIN UPDATE equipment SET label_printed_on = NULL WHERE id = NEW.id; END;
+    -- the page "Co-workers" is now "Leaders & staff": Canon's own wording of the Secretary role follows
+    UPDATE access_roles SET description = replace(replace(description, 'The registers: members, co-workers, groups', 'The registers: members, leaders and staff, groups'), '名册：会友、同工、群组', '名册：会友、核心同工、群组')
+      WHERE key = 'secretary' AND builtin = 1;
+    `,
+  },
 ];

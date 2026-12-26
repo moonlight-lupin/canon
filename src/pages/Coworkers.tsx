@@ -22,7 +22,7 @@ const CAT_PLURAL: Record<CoworkerCategory, string> = {
   pastor: 'Pastors', elder: 'Elders', deacon: 'Deacons', ministry_staff: 'Ministry staff', admin_staff: 'Admin staff', lay_leader: 'Lay leaders',
 };
 type Employment = 'full_time' | 'part_time' | 'volunteer';
-const EMP_LABEL: Record<Employment, string> = { full_time: 'Full-time', part_time: 'Part-time', volunteer: 'Volunteer' };
+const EMP_LABEL: Record<Employment, string> = { full_time: 'Full-time', part_time: 'Part-time', volunteer: 'Unpaid' };
 
 const isPast = (c: CoworkerRow) => !!c.end_date && c.end_date < today();
 
@@ -45,7 +45,7 @@ export default function Coworkers() {
   const groups = CATS.map((cat) => ({ cat, items: list.filter((c) => c.category === cat) })).filter((g) => g.items.length);
 
   const remove = async (c: CoworkerRow) => {
-    if (!await confirmAction(t('Remove this co-worker record? The person stays in the member register.'), { danger: true, ok: t('Remove') })) return;
+    if (!await confirmAction(t('Remove this position? The person stays in the member register.'), { danger: true, ok: t('Remove') })) return;
     const ok = await run(() => api.del(`/coworkers/${c.id}`), t('Deleted.'));
     if (ok) reload();
   };
@@ -53,16 +53,16 @@ export default function Coworkers() {
 
   return (
     <div className="page people-page">
-      <PageHead eyebrow={t('Congregation')} title={t('Co-worker register')} sub={data ? `${data.length - pastCount} ${t('serving')} · ${pastCount} ${t('past')}` : undefined}>
+      <PageHead eyebrow={t('Congregation')} title={t('Leaders & staff register')} sub={data ? `${data.length - pastCount} ${t('serving')} · ${pastCount} ${t('past')}` : undefined}>
         {view === 'register' && <label className="check">
           <input type="checkbox" checked={showPast} onChange={(e) => setShowPast(e.target.checked)} />
-          {t('Show past co-workers')}
+          {t('Show past leaders & staff')}
         </label>}
-        {view === 'register' && <CsvTools entity="coworkers" label={t('Co-worker register')} onImported={reload} />}
-        {canEdit && view === 'register' && <button className="btn primary" onClick={() => setEdit('new')}><Icon name="plus" />{t('Add co-worker')}</button>}
+        {view === 'register' && <CsvTools entity="coworkers" label={t('Leaders & staff register')} onImported={reload} />}
+        {canEdit && view === 'register' && <button className="btn primary" onClick={() => setEdit('new')}><Icon name="plus" />{t('Add leader or staff')}</button>}
       </PageHead>
       <div className="tabs" role="tablist">
-        <button role="tab" aria-selected={view === 'register'} className={view === 'register' ? 'on' : ''} onClick={() => setView('register')}>{t('Co-workers')}</button>
+        <button role="tab" aria-selected={view === 'register'} className={view === 'register' ? 'on' : ''} onClick={() => setView('register')}>{t('Leaders & staff')}</button>
         <button role="tab" aria-selected={view === 'committees'} className={view === 'committees' ? 'on' : ''} onClick={() => setView('committees')}>
           {t('Committees')}{committees.data ? ` · ${committees.data.committees.length}` : ''}
         </button>
@@ -70,7 +70,7 @@ export default function Coworkers() {
       {view === 'committees' ? <CommitteesTab view={committees} /> : <>
       {error && <ErrorBox error={error} />}
       {loading && !data ? <Loading /> : !groups.length ? (
-        <div className="card"><Empty title={t('No co-workers yet')}><p>{t('Record pastors, elders, deacons, staff and lay leaders here.')}</p></Empty></div>
+        <div className="card"><Empty title={t('No leaders or staff yet')}><p>{t('Record pastors, elders, deacons, staff and lay leaders here.')}</p></Empty></div>
       ) : (
         groups.map((g) => (
           <section key={g.cat} className="cw-section">
@@ -169,7 +169,7 @@ function CoworkerModal({ row, onClose, onSaved, onCommittees }: { row: CoworkerR
 
   return (
     <Modal
-      title={row ? `${row.position} · ${row.person_name}` : t('Add co-worker')}
+      title={row ? `${row.position} · ${row.person_name}` : t('Add leader or staff')}
       onClose={onClose}
       footer={<><button className="btn" onClick={onClose}>{t('Cancel')}</button><button className="btn primary" onClick={save} disabled={busy}>{t('Save')}</button></>}
     >

@@ -71,9 +71,9 @@ export function errorPage(res: Response, status: number, en: string, detail?: st
 // the English wording (translations: locales/<code>/server.json)
 export const MODULE_LABEL: Record<ModuleKey, string> = {
   members: 'Members register',
-  coworkers: 'Co-workers register',
+  coworkers: 'Leaders & staff register',
   groups: 'Groups & committees',
-  volunteers: 'Volunteer rota',
+  volunteers: 'Serving teams and rota',
   services: 'Service planner',
   library: 'Song & liturgy library',
   templates: 'Service templates',

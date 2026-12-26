@@ -37,7 +37,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[‐-―]/g, '-');
 
 test('user guide (EN) mentions every sidebar page and Settings tab', () => {
   const en = norm(read('docs/guide/en.md'));
-  const missing = [...navLabels(), ...settingsTabs()].filter((l) => !en.includes(norm(l)));
+  const missing = [...navLabels(), ...settingsTabs()].filter((l) => !en.includes(norm(l.split('‖')[0]))); // the part before ‖ is what English shows
   assert.deepEqual(missing, [], `docs/guide/en.md does not mention: ${missing.join(', ')}`);
 });
 

@@ -192,6 +192,10 @@
       "个别聚会可用其他模板：在聚会资料中选择，或在投影时临时切换。",
       "個別聚會可用其他模板：在聚會資料中選擇，或在投影時臨時切換。"
     ],
+    "A serving team: its members are the team roster. Rota roles, qualifications and the team itself are managed in Serving teams.": [
+      "这是事奉团队：成员即团队名单。岗位、资格及团队本身在「聚会事奉人员」页面管理。",
+      "這是事奉團隊：成員即團隊名單。崗位、資格及團隊本身在「聚會事奉人員」頁面管理。"
+    ],
     "A short form from a QR code: name, how they came, contact if they wish. The entries wait for you to accept them into this meeting’s record. Saved straight away.": [
       "扫描二维码填写的简短表格：姓名、如何来到、愿意留下的联系方式。填写的资料会等你接受后才加入这次聚会活动的记录。设定会立即保存。",
       "掃描二維碼填寫的簡短表格：姓名、如何來到、願意留下的聯繫方式。填寫的資料會等你接受後才加入這次聚會活動的記錄。設定會立即保存。"
@@ -215,10 +219,6 @@
     "A verse or part has words in one language but not in another.": [
       "某一节或某部分只有一种语言有内容，另一种语言没有。",
       "某一節或某部分只有一種語言有內容，另一種語言沒有。"
-    ],
-    "A volunteer team: its members are the team roster. Rota roles, qualifications and the team itself are managed in Volunteers.": [
-      "这是事奉团队：成员即团队名单。岗位、资格及团队本身在「事奉」页面管理。",
-      "這是事奉團隊：成員即團隊名單。崗位、資格及團隊本身在「事奉」頁面管理。"
     ],
     "A { has no closing }.": [
       "{ 没有对应的 }。",
@@ -484,10 +484,6 @@
       "加入选项",
       "加入選項"
     ],
-    "Add co-worker": [
-      "添加同工",
-      "添加同工"
-    ],
     "Add committee": [
       "新增委员会",
       "新增委員會"
@@ -511,6 +507,10 @@
     "Add item": [
       "添加项目",
       "添加項目"
+    ],
+    "Add leader or staff": [
+      "添加核心同工",
+      "添加核心同工"
     ],
     "Add line": [
       "新增一行",
@@ -1820,9 +1820,9 @@
       "Canon 尚未恢复运行。请在运行 Canon 的电脑上查看 Canon 窗口（或 data/logs/launcher.log）。",
       "Canon 尚未恢復運行。請在運行 Canon 的電腦上查看 Canon 窗口（或 data/logs/launcher.log）。"
     ],
-    "Canon is a local-first system for churches: service planning with bulletins and slides, member and co-worker registers, groups, a volunteer rota, and a permission-controlled MCP server for AI assistants. It is multilingual and self-hosted — on an office PC, the church’s own server or any Docker host — so the church’s data stays under the church’s control.": [
-      "Canon 是为教会设计的本地优先系统：聚会程序与次序单、投影、会友与同工名册、小组、事奉表，以及供 AI 助手使用、权限可控的 MCP 服务器。支持多种语言；可安装在办公室电脑、自己的服务器或 Docker 上，资料始终由教会自己掌管。",
-      "Canon 是為教會設計的本地優先系統：聚會程序與次序單、投影、會友與同工名冊、小組、事奉表，以及供 AI 助手使用、權限可控的 MCP 服務器。支持多種語言；可安裝在辦公室電腦、自己的服務器或 Docker 上，資料始終由教會自己掌管。"
+    "Canon is a local-first system for churches: service planning with bulletins and slides, registers of members, leaders and staff, groups, a serving rota, and a permission-controlled MCP server for AI assistants. It is multilingual and self-hosted — on an office PC, the church’s own server or any Docker host — so the church’s data stays under the church’s control.": [
+      "Canon 是为教会设计的本地优先系统：聚会程序与次序单、投影、会友与核心同工名册、小组、事奉表，以及供 AI 助手使用、权限可控的 MCP 服务器。支持多种语言；可安装在办公室电脑、自己的服务器或 Docker 上，资料始终由教会自己掌管。",
+      "Canon 是為教會設計的本地優先系統：聚會程序與次序單、投影、會友與核心同工名冊、小組、事奉表，以及供 AI 助手使用、權限可控的 MCP 服務器。支持多種語言；可安裝在辦公室電腦、自己的服務器或 Docker 上，資料始終由教會自己掌管。"
     ],
     "Canon is reached through a tunnel or proxy": [
       "Canon 经由隧道或代理访问",
@@ -1852,7 +1852,7 @@
       "Canon 运行在 Docker 中：请在服务器上、docker-compose.yml 所在的文件夹中更新：",
       "Canon 運行在 Docker 中：請在服務器上、docker-compose.yml 所在的文件夾中更新："
     ],
-    "Canon sends volunteer reminder e-mails through the church’s own e-mail account or AgentMail. Nothing is sent automatically: an editor presses “Send reminders” on a service’s Team tab.": [
+    "Canon sends serving reminder e-mails through the church’s own e-mail account or AgentMail. Nothing is sent automatically: an editor presses “Send reminders” on a service’s Team tab.": [
       "Canon 通过教会自己的电邮账户或 AgentMail 发送同工服事提醒。系统不会自动发送：须由编辑者在聚会的“同工”分页按“发送提醒”。",
       "Canon 通過教會自己的電郵賬戶或 AgentMail 發送同工服事提醒。系統不會自動發送：須由編輯者在聚會的“同工”分頁按“發送提醒”。"
     ],
@@ -2280,6 +2280,10 @@
       "清除文字",
       "清除文字"
     ],
+    "Clear ticks": [
+      "清除勾选",
+      "清除勾選"
+    ],
     "Click a name to change its status.": [
       "点击名字可切换状态。",
       "點擊名字可切換狀態。"
@@ -2343,22 +2347,6 @@
     "Closing message": [
       "结束语",
       "結束語"
-    ],
-    "Co-worker": [
-      "同工",
-      "同工"
-    ],
-    "Co-worker positions": [
-      "同工职分",
-      "同工職分"
-    ],
-    "Co-worker register": [
-      "同工名册",
-      "同工名冊"
-    ],
-    "Co-workers": [
-      "同工",
-      "同工"
     ],
     "Code": [
       "代号",
@@ -3272,7 +3260,7 @@
       "电邮",
       "電郵"
     ],
-    "E-mail each volunteer their role, items and times for this service.": [
+    "E-mail each person serving their role, items and times for this service.": [
       "以电邮通知每位同工本次聚会的岗位、负责程序和时间。",
       "以電郵通知每位同工本次聚會的崗位、負責程序和時間。"
     ],
@@ -4840,6 +4828,10 @@
       "名称",
       "名稱"
     ],
+    "Label not printed": [
+      "尚未打印标签",
+      "尚未打印標籤"
+    ],
     "Label printer, 62 × 29 mm (one label per page)": [
       "标签打印机，62 × 29 毫米（每页一个标签）",
       "標籤打印機，62 × 29 毫米（每頁一個標籤）"
@@ -4847,6 +4839,10 @@
     "Labels": [
       "标签语言",
       "標籤語言"
+    ],
+    "Labels for everything in the list below. Tick some to print only those.": [
+      "为下方列表中的全部项目打印标签。勾选几项，则只打印勾选的。",
+      "為下方列表中的全部項目打印標籤。勾選幾項，則只打印勾選的。"
     ],
     "Labels: {n}": [
       "标签：{n} 个",
@@ -4948,9 +4944,21 @@
       "带领 / 岗位",
       "帶領 / 崗位"
     ],
+    "Leaders & staff": [
+      "核心同工",
+      "核心同工"
+    ],
+    "Leaders & staff register": [
+      "核心同工名册",
+      "核心同工名冊"
+    ],
     "Leaders can record this group’s meetings — headcount, visitors and the offering — with their own Canon account, even a read-only one, once it is linked to them (Settings → Users).": [
       "带领者可以用自己的 Canon 帐户（即使是只读帐户）记录这个群组的聚会——人数、新朋友和奉献，前提是帐户已与本人连结（设置 → 用户）。",
       "帶領者可以用自己的 Canon 帳戶（即使是隻讀帳戶）記錄這個群組的聚會——人數、新朋友和奉獻，前提是帳戶已與本人連結（設置 → 用戶）。"
+    ],
+    "Leadership and staff positions": [
+      "核心同工职分",
+      "核心同工職分"
     ],
     "Leads": [
       "带领",
@@ -5276,6 +5284,10 @@
       "标记为已点算并确认",
       "標記為已點算並確認"
     ],
+    "Mark as printed": [
+      "标记为已打印",
+      "標記為已打印"
+    ],
     "Mark reconciled": [
       "标记为已对账",
       "標記為已對賬"
@@ -5283,6 +5295,10 @@
     "Marked as counted and verified.": [
       "已标记为点算并确认。",
       "已標記為點算並確認。"
+    ],
+    "Marked as printed.": [
+      "已标记为已打印。",
+      "已標記為已打印。"
     ],
     "Marked as verified in Canon by": [
       "已在 Canon 中由以下人员确认",
@@ -5408,9 +5424,9 @@
       "会友名册",
       "會友名冊"
     ],
-    "Members, co-workers and households": [
-      "会友、同工和家庭",
-      "會友、同工和家庭"
+    "Members, leaders, staff and households": [
+      "会友、核心同工和家庭",
+      "會友、核心同工和家庭"
     ],
     "Membership": [
       "会友",
@@ -5924,10 +5940,6 @@
       "没有报销申请。",
       "沒有報銷申請。"
     ],
-    "No co-workers yet": [
-      "还没有同工资料",
-      "還沒有同工資料"
-    ],
     "No committees yet": [
       "还没有委员会",
       "還沒有委員會"
@@ -5987,6 +5999,14 @@
     "No journals yet.": [
       "还没有分录。",
       "還沒有分錄。"
+    ],
+    "No labels to print. Go back and choose from the list.": [
+      "没有可打印的标签。请返回列表选择。",
+      "沒有可打印的標籤。請返回列表選擇。"
+    ],
+    "No leaders or staff yet": [
+      "还没有核心同工资料",
+      "還沒有核心同工資料"
     ],
     "No logo": [
       "尚无标志",
@@ -6760,9 +6780,9 @@
       "打开备份设置",
       "打開備份設置"
     ],
-    "Open Volunteers": [
-      "打开事奉页面",
-      "打開事奉頁面"
+    "Open Serving teams": [
+      "打开聚会事奉人员页面",
+      "打開聚會事奉人員頁面"
     ],
     "Open and edit": [
       "打开并编辑",
@@ -6832,7 +6852,7 @@
       "可选",
       "可選"
     ],
-    "Optional — where volunteers’ replies go.": [
+    "Optional — where replies from those serving go.": [
       "可选 — 同工回复的邮件会寄到这里。",
       "可選 — 同工回覆的郵件會寄到這裡。"
     ],
@@ -6956,9 +6976,9 @@
       "PDPA：记录只保存发给谁、何时及主题，从不保存邮件内容。",
       "PDPA：記錄只保存發給誰、何時及主題，從不保存郵件內容。"
     ],
-    "PDPA: while this is off, members’ phone numbers, e-mail and home addresses, birth dates, notes and reasons for absence — and co-workers’ and households’ contact details — are withheld from everything an AI agent receives, and the birthday tool is hidden. Turn it on only if the church has consent to share them with the AI provider.": [
-      "PDPA：关闭时，会友的电话、电邮与住址、出生日期、备注和请假原因——以及同工和家庭的联络资料——都不会提供给 AI 助手，生日工具也会隐藏。只有在教会已取得同意、可与 AI 服务商分享时才开启。",
-      "PDPA：關閉時，會友的電話、電郵與住址、出生日期、備註和請假原因——以及同工和家庭的聯絡資料——都不會提供給 AI 助手，生日工具也會隱藏。只有在教會已取得同意、可與 AI 服務商分享時才開啟。"
+    "PDPA: while this is off, members’ phone numbers, e-mail and home addresses, birth dates, notes and reasons for absence — and leaders’, staff’s and households’ contact details — are withheld from everything an AI agent receives, and the birthday tool is hidden. Turn it on only if the church has consent to share them with the AI provider.": [
+      "PDPA：关闭时，会友的电话、电邮与住址、出生日期、备注和请假原因——以及核心同工和家庭的联络资料——都不会提供给 AI 助手，生日工具也会隐藏。只有在教会已取得同意、可与 AI 服务商分享时才开启。",
+      "PDPA：關閉時，會友的電話、電郵與住址、出生日期、備註和請假原因——以及核心同工和家庭的聯絡資料——都不會提供給 AI 助手，生日工具也會隱藏。只有在教會已取得同意、可與 AI 服務商分享時才開啟。"
     ],
     "PNG, JPEG or WebP, up to 2 MB. Printed about 3 cm wide; shown large on slides.": [
       "PNG、JPEG 或 WebP，最大 2 MB。印刷宽约 3 厘米；在投影片上放大显示。",
@@ -7440,6 +7460,10 @@
       "打印标签",
       "打印標籤"
     ],
+    "Print labels ({n} ticked)": [
+      "打印标签（已勾选 {n} 项）",
+      "打印標籤（已勾選 {n} 項）"
+    ],
     "Print the QR code on the bulletin’s back page": [
       "在次序单封底印出二维码",
       "在次序單封底印出二維碼"
@@ -7864,13 +7888,13 @@
       "移除这位审批人？",
       "移除這位審批人？"
     ],
-    "Remove this co-worker record? The person stays in the member register.": [
-      "确定删除此同工记录？此人仍保留在会友名册中。",
-      "確定刪除此同工記錄？此人仍保留在會友名冊中。"
-    ],
     "Remove this page of sheet music?": [
       "要移除这一页乐谱吗？",
       "要移除這一頁樂譜嗎？"
+    ],
+    "Remove this position? The person stays in the member register.": [
+      "确定删除此核心同工记录？此人仍保留在会友名册中。",
+      "確定刪除此核心同工記錄？此人仍保留在會友名冊中。"
     ],
     "Remove this statement? Journals entered from it stay in the books.": [
       "移除这份对账单？由它录入的分录仍保留在账簿中。",
@@ -8664,6 +8688,10 @@
       "下周服事",
       "下週服事"
     ],
+    "Serving rota": [
+      "事奉表",
+      "事奉表"
+    ],
     "Serving schedule": [
       "事奉安排",
       "事奉安排"
@@ -8676,9 +8704,21 @@
       "事奉团队",
       "事奉團隊"
     ],
+    "Serving teams & rota": [
+      "聚会事奉人员与事奉表",
+      "聚會事奉人員與事奉表"
+    ],
+    "Serving teams and rota": [
+      "聚会事奉人员与事奉表",
+      "聚會事奉人員與事奉表"
+    ],
     "Serving teams, rota roles, who serves at each service, away dates, reminders and the serving report.": [
       "事奉团队、事奉岗位、每次聚会的事奉安排、请假日期、提醒和事奉报表。",
       "事奉團隊、事奉崗位、每次聚會的事奉安排、請假日期、提醒和事奉報表。"
+    ],
+    "Serving teams‖page": [
+      "聚会事奉人员",
+      "聚會事奉人員"
     ],
     "Serving today": [
       "今日事奉",
@@ -8844,9 +8884,9 @@
       "在歌词上方显示旋律",
       "在歌詞上方顯示旋律"
     ],
-    "Show past co-workers": [
-      "显示已卸任同工",
-      "顯示已卸任同工"
+    "Show past leaders & staff": [
+      "显示已卸任核心同工",
+      "顯示已卸任核心同工"
     ],
     "Show past terms": [
       "显示过往任期",
@@ -10156,9 +10196,17 @@
       "勾选以一起配对",
       "勾選以一起配對"
     ],
+    "Tick to print labels: {name}": [
+      "勾选以打印标签：{name}",
+      "勾選以打印標籤：{name}"
+    ],
     "Ticked by visitors who leave contact details or a prayer request (PDPA). Say what the church does with them.": [
       "留下联络资料或代祷事项的新朋友须勾选（PDPA）。请说明教会会如何使用这些资料。",
       "留下聯絡資料或代禱事項的新朋友須勾選（PDPA）。請說明教會會如何使用這些資料。"
+    ],
+    "Ticked for labels": [
+      "勾选打印标签",
+      "勾選打印標籤"
     ],
     "Time": [
       "时间",
@@ -10516,6 +10564,10 @@
       "取消这一组的配对？组内每一行都会取消配对。",
       "取消這一組的配對？組內每一行都會取消配對。"
     ],
+    "Unpaid": [
+      "义务",
+      "義務"
+    ],
     "Unrestricted": [
       "非限定用途",
       "非限定用途"
@@ -10772,30 +10824,6 @@
       "新朋友的资料属个人资料：只记录教会跟进所需的资料（PDPA）。",
       "新朋友的資料屬個人資料：只記錄教會跟進所需的資料（PDPA）。"
     ],
-    "Volunteer": [
-      "义工",
-      "義工"
-    ],
-    "Volunteer rota": [
-      "事奉表",
-      "事奉表"
-    ],
-    "Volunteer teams": [
-      "事奉团队",
-      "事奉團隊"
-    ],
-    "Volunteers": [
-      "事奉",
-      "事奉"
-    ],
-    "Volunteers & rota": [
-      "事奉与事奉表",
-      "事奉與事奉表"
-    ],
-    "Volunteers and rota": [
-      "同工与事奉表",
-      "同工與事奉表"
-    ],
     "Waiting": [
       "已等候",
       "已等候"
@@ -10995,6 +11023,10 @@
     "When it meets": [
       "聚会时间",
       "聚會時間"
+    ],
+    "When the labels have come out well, mark them as printed. They then leave the “Label not printed” list.": [
+      "标签打印无误后，请标记为已打印；它们便不再出现在“尚未打印标签”列表中。",
+      "標籤打印無誤後，請標記為已打印；它們便不再出現在“尚未打印標籤”列表中。"
     ],
     "Where": [
       "位置",
@@ -12444,10 +12476,6 @@
       "请先在 Canon 中设定新密码（您现在的密码是管理员设定的），然后再连接。",
       "請先在 Canon 中設定新密碼（您現在的密碼是管理員設定的），然後再連接。"
     ],
-    "Co-workers register": [
-      "同工名册",
-      "同工名冊"
-    ],
     "Connect an AI app to Canon": [
       "授权 AI 应用连接 Canon",
       "授權 AI 應用連接 Canon"
@@ -12547,6 +12575,10 @@
     "Journals: template": [
       "分录：模板",
       "分錄：模板"
+    ],
+    "Leaders & staff register": [
+      "核心同工名册",
+      "核心同工名冊"
     ],
     "Lending library": [
       "图书馆",
@@ -12664,6 +12696,10 @@
       "服事提醒：{title}（{date}）",
       "服事提醒：{title}（{date}）"
     ],
+    "Serving teams and rota": [
+      "聚会事奉人员与事奉表",
+      "聚會事奉人員與事奉表"
+    ],
     "Shared": [
       "提供",
       "提供"
@@ -12755,10 +12791,6 @@
     "View Canon data in the modules listed below": [
       "查看以下所列模块中的资料",
       "查看以下所列模塊中的資料"
-    ],
-    "Volunteer rota": [
-      "义工轮值",
-      "義工輪值"
     ],
     "What you borrowed from the church library is now overdue. Please bring it back as soon as you can:": [
       "您向教会图书馆借阅的物品已经逾期，请尽快归还：",
@@ -12878,7 +12910,7 @@
     ]
   },
   "guide": [
-    "04fabc68b9a93e56",
-    "d817774a2238c473"
+    "c2df4568ab1f4333",
+    "e02012508e5bf6c6"
   ]
 }

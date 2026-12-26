@@ -89,7 +89,7 @@ export const PEOPLE_TOOLS: ToolDef[] = [
   },
   {
     name: 'canon_get_person', module: 'members', access: 'read', title: 'Get a person', annotations: RO,
-    description: 'One person from the member register: names, status, membership / baptism dates, household, co-worker positions and the church\'s own fields (custom: key → value; Settings → Member fields — sensitive ones only when the administrator exposes personal data). Contact details only when the administrator exposes them.',
+    description: 'One person from the member register: names, status, membership / baptism dates, household, leadership and staff positions and the church\'s own fields (custom: key → value; Settings → Member fields — sensitive ones only when the administrator exposes personal data). Contact details only when the administrator exposes them.',
     input: { id: Id },
     handler: (a, ctx) => {
       const p = reg.people.get(a.id);
@@ -151,8 +151,8 @@ export const PEOPLE_TOOLS: ToolDef[] = [
 
   // ======================================================== co-workers
   {
-    name: 'canon_list_coworkers', module: 'coworkers', access: 'read', title: 'List co-workers', annotations: RO,
-    description: 'Pastors, elders, deacons, staff and lay leaders: position, category, employment, ministry area, ordained, term dates, and the committees each sits on (committee tags with role). active=true (default) hides those whose term has ended.',
+    name: 'canon_list_coworkers', module: 'coworkers', access: 'read', title: 'List leaders and staff', annotations: RO,
+    description: 'Pastors, elders, deacons, staff and lay leaders (the Leaders & staff page, 核心同工; not the people on the rota): position, category, employment (volunteer = unpaid), ministry area, ordained, term dates, and the committees each sits on (committee tags with role). active=true (default) hides those whose term has ended.',
     input: { active: z.boolean().default(true) },
     handler: (a, ctx) => {
       const { tags } = grp.committeesView();
@@ -165,8 +165,8 @@ export const PEOPLE_TOOLS: ToolDef[] = [
     },
   },
   {
-    name: 'canon_save_coworker', module: 'coworkers', access: 'write', title: 'Save a co-worker', annotations: WRITE,
-    description: 'Record a co-worker position for an existing person (no id; fields.person_id, position and category required; category: pastor|elder|deacon|ministry_staff|admin_staff|lay_leader) or update one (id; e.g. set end_date when a term ends). Returns the record.',
+    name: 'canon_save_coworker', module: 'coworkers', access: 'write', title: 'Save a leader or staff position', annotations: WRITE,
+    description: 'Record a leadership or staff position for an existing person (no id; fields.person_id, position and category required; category: pastor|elder|deacon|ministry_staff|admin_staff|lay_leader) or update one (id; e.g. set end_date when a term ends). Returns the record.',
     input: { id: Id.optional(), fields: S.CoworkerInput.partial().default({}) },
     handler: (a, ctx) => {
       refusePersonal(a.fields, COWORKER_FIELDS, ctx.pii);

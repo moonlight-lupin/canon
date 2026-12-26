@@ -1,11 +1,11 @@
 ---
 name: canon-church-assistant
-description: Work in Canon, the church's service planner and registers, through the Canon MCP connector (tools named canon_*). Use whenever the user asks to plan or edit a worship service / order of worship / 崇拜／聚会程序, choose or suggest hymns, psalms or readings for a Sunday or a sermon text, proofread a service or bulletin (次序单) before printing, plan a catechism series (Westminster Shorter / Larger Catechism, 要理问答), check or fill the volunteer rota / roster / 事奉表 (gaps, double bookings, fairness, who is away), look up the hymn library, hymnal numbers or Bible passages, fill missing translations of liturgy, review groups, committees, fellowships (团契) and cell groups (小组), or follow up members' birthdays and visitors (会友关怀) — even if the user doesn't say "Canon".
+description: Work in Canon, the church's service planner and registers, through the Canon MCP connector (tools named canon_*). Use whenever the user asks to plan or edit a worship service / order of worship / 崇拜／聚会程序, choose or suggest hymns, psalms or readings for a Sunday or a sermon text, proofread a service or bulletin (次序单) before printing, plan a catechism series (Westminster Shorter / Larger Catechism, 要理问答), check or fill the serving (volunteer) rota / roster / 事奉表 (gaps, double bookings, fairness, who is away), look up the hymn library, hymnal numbers or Bible passages, fill missing translations of liturgy, review groups, committees, fellowships (团契) and cell groups (小组), or follow up members' birthdays and visitors (会友关怀) — even if the user doesn't say "Canon".
 ---
 
 # Canon church assistant
 
-Canon is a local-first church system (services → bulletins and slides, library, registers, volunteer rota). You work in it only through the **Canon MCP connector**: tools named `canon_*`, prompts (playbooks) and the resource `canon://guide/agents`.
+Canon is a local-first church system (services → bulletins and slides, library, registers, serving rota). You work in it only through the **Canon MCP connector**: tools named `canon_*`, prompts (playbooks) and the resource `canon://guide/agents`.
 
 ## Before you start
 

@@ -33,7 +33,7 @@ export default function AboutPage() {
             <div className="stack tight">
               <Tagline />
               <p style={{ margin: 0 }}>
-                {t('Canon is a local-first system for churches: service planning with bulletins and slides, member and co-worker registers, groups, a volunteer rota, and a permission-controlled MCP server for AI assistants. It is multilingual and self-hosted — on an office PC, the church’s own server or any Docker host — so the church’s data stays under the church’s control.')}
+                {t('Canon is a local-first system for churches: service planning with bulletins and slides, registers of members, leaders and staff, groups, a serving rota, and a permission-controlled MCP server for AI assistants. It is multilingual and self-hosted — on an office PC, the church’s own server or any Docker host — so the church’s data stays under the church’s control.')}
               </p>
               <p className="small muted" style={{ margin: 0 }}>
                 {t('The name comes from the Greek κανών — a measuring reed, a rule (Ezek 40:3; Gal 6:16).')}

@@ -54,6 +54,7 @@ What is planned for Canon after v0.17. Plans change: each release is scoped in d
 | 0.23.1 | AI assistants read sheet music kept as PDFs, page by page as pictures — done, released in 0.24.1 |
 | 0.24.0 | AI assistants: bulletin and slide templates customised through the connection, and Canon's skill delivered by it — done, released in 0.24.1; Claude Code reads the skill when told to, but doesn't load it by itself (below) |
 | 0.24.1 | Backups over 30 MB reach S3-type storage; the recovery key prints with its QR code. The first release since 0.21.9 — done |
+| 0.24.2 | QR labels printed for many books at once, by ticks or only the ones not printed yet; clearer names for Co-workers and Volunteers — built, not released (below) |
 | 0.25.0 | AI connection: the newer MCP version (2026-07-28), beside today's — planned (below) |
 
 **Scope:** Canon stays focused on worship and church records — planning services, the library, the rota, service records and the church's own administration. It is not meant to become a full church CRM: there is no per-person giving (pledges, envelopes, giving statements), and churches that use a CRM can bring their member list in by CSV.
@@ -320,6 +321,15 @@ Decided (2026-12-25), after 0.23.0.
 *Built (2026-12-25)*; the skill has been read, digests checked, by the official MCP client library. A real AI app, Claude Code 2.1.355, read it over the connection on 2026-12-25 when told to, but does not load it as a skill by itself (`docs/ACCEPTANCE.md`, section S4).
 
 *Done when* an assistant has made a copy of a template, changed it and given its preview link in a test, the built-in and default templates are shown to be refused, and the skill has been read over the connection by a real AI app.
+
+## 0.24.2 — Labels in bulk, and clearer names
+
+Decided (2026-12-26). Built, not released.
+
+- **Labels:** the lending library's catalogue prints labels for all the books listed, as the asset register does. Both can print only the ticked rows, or only what has no printed label yet.
+- **Names:** Co-workers → **Leaders & staff** (核心同工), those who hold a position; Volunteers → **Serving teams** (聚会事奉人员), those on the rota. "Volunteer" as an employment → **Unpaid**. The page addresses, module keys, import columns and AI tool names stay.
+
+*Done when* a sheet printed from the catalogue sticks and scans in a real library.
 
 ## 0.25.0 — The newer MCP version
 

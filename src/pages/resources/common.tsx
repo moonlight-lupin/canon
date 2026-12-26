@@ -2,10 +2,10 @@
 // keeper needs no access to the member register), and QR label sheets (A4 sticker sheets or a label printer).
 import { FitToScreen } from '../../components/onscreen.ts';
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
-import { api, useApi } from '../../api.ts';
+import { useLocation, useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { api } from '../../api.ts';
 import { useI18n } from '../../i18n.tsx';
-import { ErrorBox, Field, Loading, useDebounced, useSession } from '../../components/ui.tsx';
+import { ErrorBox, Field, Loading, useAction, useDebounced, useSession } from '../../components/ui.tsx';
 import { Icon } from '../../components/icons.tsx';
 import './resources.css';
 
@@ -78,14 +78,86 @@ export const LABEL_LAYOUTS: Record<LabelLayout, { name: string; sheet: Sheet }> 
 
 export interface LabelData { id: number; number: string; qr: string; line1: string; line2?: string | null }
 
+type LabelKind = 'lending' | 'equipment';
+type RawLabel = Record<string, unknown> & { id: number; number: string; qr: string };
+/** What to print: copies or assets by id, or every copy of some books (`fresh`: only those without a printed label). */
+interface LabelPick { ids?: number[]; books?: number[]; fresh?: boolean }
+/** Asked for in lots, so a whole catalogue prints and no address gets too long. */
+const LOT = 200;
+const lots = (ids: number[]) => Array.from({ length: Math.ceil(ids.length / LOT) }, (_, i) => ids.slice(i * LOT, (i + 1) * LOT));
+
+/** Ticked rows of a list, kept while the search and filters change. */
+export function usePicks() {
+  const [picks, setPicks] = useState<ReadonlySet<number>>(new Set());
+  return {
+    picks,
+    toggle: (id: number) => setPicks((o) => {
+      const n = new Set(o);
+      if (!n.delete(id)) n.add(id);
+      return n;
+    }),
+    clear: () => setPicks(new Set()),
+  };
+}
+
+/** Print labels for the ticked rows, or for the whole list as filtered when none is ticked. */
+export function PrintLabels({ kind, listed, picks, clear, fresh }: { kind: LabelKind; listed: number[]; picks: ReadonlySet<number>; clear: () => void; fresh: boolean }) {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const ids = picks.size ? [...picks] : listed;
+  if (!ids.length) return null;
+  const pick: LabelPick = kind === 'lending' ? { books: ids, fresh } : { ids };
+  return (
+    <>
+      {picks.size > 0 && <button className="btn sm ghost" onClick={clear}>{t('Clear ticks')}</button>}
+      <button className="btn" title={picks.size ? undefined : t('Labels for everything in the list below. Tick some to print only those.')} onClick={() => navigate(`/${kind}/labels`, { state: pick })}>
+        <Icon name="qr" />{picks.size ? t('Print labels ({n} ticked)').replace('{n}', String(picks.size)) : t('Print labels')}
+      </button>
+    </>
+  );
+}
+
+function useLabels(kind: LabelKind, pick: LabelPick) {
+  const [data, setData] = useState<{ base: string; labels: RawLabel[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const key = JSON.stringify(pick);
+  useEffect(() => {
+    let live = true;
+    const p = JSON.parse(key) as LabelPick;
+    const param = p.books ? 'books' : kind === 'lending' ? 'copies' : 'items';
+    setData(null);
+    setError(null);
+    (async () => {
+      const labels: RawLabel[] = [];
+      let base = '';
+      for (const lot of lots(p.books ?? p.ids ?? [])) {
+        const r = await api.get<{ base: string; labels: RawLabel[] }>(`/${kind}/labels?${param}=${lot.join(',')}${p.fresh ? '&fresh=1' : ''}&base=${encodeURIComponent(location.origin)}`);
+        if (!live) return;
+        base = r.base;
+        labels.push(...r.labels);
+      }
+      labels.sort((a, b) => a.number.localeCompare(b.number, 'en', { numeric: true }));
+      setData({ base, labels });
+    })().catch((e) => live && setError((e as Error).message));
+    return () => {
+      live = false;
+    };
+  }, [kind, key]);
+  return { data, error };
+}
+
 /** The print page for labels: choose the layout and where to start on a part-used sheet, then Print. */
-export function LabelsPage({ kind }: { kind: 'lending' | 'equipment' }) {
+export function LabelsPage({ kind }: { kind: LabelKind }) {
   const { t, lt } = useI18n();
-  const { settings } = useSession();
+  const { settings, can } = useSession();
+  const { run, busy } = useAction();
   const [sp] = useSearchParams();
+  // a few by their numbers in the address (one book, one item); a list from the page before, kept over a reload
+  const listed = useLocation().state as LabelPick | null;
   const param = kind === 'lending' ? 'copies' : 'items';
-  const ids = sp.get(param) ?? '';
-  const raw = useApi<{ base: string; labels: (Record<string, unknown> & { id: number; number: string; qr: string })[] }>(ids ? `/${kind}/labels?${param}=${ids}&base=${encodeURIComponent(location.origin)}` : null);
+  const inAddress = (sp.get(param) ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  const raw = useLabels(kind, inAddress.length ? { ids: inAddress } : listed ?? {});
+  const [marked, setMarked] = useState(false);
   const [layout, setLayout] = useState<LabelLayout>(() => {
     try {
       return (localStorage.getItem('canon.labels.layout') as LabelLayout) || 'a4-3x8';
@@ -112,7 +184,14 @@ export function LabelsPage({ kind }: { kind: 'lending' | 'equipment' }) {
   const church = lt(settings?.church_name ?? {});
   const back = kind === 'lending' ? '/lending?tab=catalogue' : '/equipment';
   if (raw.error) return <ErrorBox error={raw.error} />;
-  if (ids && !raw.data) return <Loading />;
+  if (!raw.data) return <Loading />;
+  const mark = async () => {
+    const done = await run(async () => {
+      for (const lot of lots(labels.map((l) => l.id))) await api.post(`/${kind}/labels/printed`, { ids: lot });
+      return true;
+    }, t('Marked as printed.'));
+    if (done) setMarked(true);
+  };
   const small = layout === 'a4-5x13';
   return (
     <div className="labels-screen">
@@ -134,6 +213,13 @@ export function LabelsPage({ kind }: { kind: 'lending' | 'equipment' }) {
         <button className="btn sm primary" disabled={!labels.length} onClick={() => window.print()}><Icon name="print" />{t('Print')}</button>
       </div>
       <p className="small muted no-print labels-tip">{t('Print at 100% (not “fit to page”). The QR code opens the item in Canon at {address}, on a phone on the church network.').replace('{address}', raw.data?.base ?? '')}</p>
+      {!labels.length && <p className="no-print labels-tip">{t('No labels to print. Go back and choose from the list.')}</p>}
+      {!!labels.length && can(kind, 'edit') && !marked && (
+        <div className="callout row no-print labels-tip">
+          <span className="grow small">{t('When the labels have come out well, mark them as printed. They then leave the “Label not printed” list.')}</span>
+          <button className="btn sm" disabled={busy} onClick={mark}><Icon name="check" />{t('Mark as printed')}</button>
+        </div>
+      )}
       <FitToScreen deps={[pages.length, s.page[0]]}>
       {pages.map((page, pi) => (
         <div key={pi} className="label-page" style={{ width: `${s.page[0]}mm`, height: `${s.page[1]}mm`, paddingTop: `${s.top}mm`, paddingLeft: `${s.left}mm` }}>

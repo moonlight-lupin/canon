@@ -13,7 +13,7 @@ export const ENTITY_LABEL: Record<string, { en: string; zh: string }> = {
   spaces: { en: 'Space', zh: '场地' },
   people: { en: 'Member', zh: '会友' },
   households: { en: 'Household', zh: '家庭' },
-  coworkers: { en: 'Co-worker', zh: '同工' },
+  coworkers: { en: 'Leader or staff', zh: '核心同工' },
   groups: { en: 'Group', zh: '小组' },
   group_members: { en: 'Group member', zh: '小组成员' },
   teams: { en: 'Team', zh: '事奉团队' },
@@ -57,7 +57,7 @@ export const ENTITY_LABEL: Record<string, { en: string; zh: string }> = {
 };
 
 /** Columns never written to the log: the row's own bookkeeping and sort orders. */
-const SKIP = new Set(['updated_at', 'created_at', 'sort', 'revision']);
+const SKIP = new Set(['updated_at', 'created_at', 'sort', 'revision', 'label_printed_on']);
 /** `position` is a sort order, except where it is a co-worker's job title. */
 const POSITION_LOGGED = new Set(['coworkers']);
 /**

@@ -10,7 +10,7 @@ import { fetchCover, lookupIsbn } from '../lib/isbn.ts';
 import { getSettings, updateSettings } from '../repo/settings.ts';
 import { qrSvg } from '../repo/presentation.ts';
 import { BadRequest } from '../lib/table.ts';
-import { h, id, str, apiRouter } from './helpers.ts';
+import { h, id, str, apiRouter, idList, IdsInput } from './helpers.ts';
 import { addressForOthers } from '../lib/lan.ts';
 
 export const lendingRoutes = apiRouter();
@@ -34,7 +34,7 @@ const BookInput = z.object({
 
 // ---- the catalogue
 lendingRoutes.get('/lending/books', h((req) => L.listBooks({
-  q: str(req.query.q), kind: str(req.query.kind), category: str(req.query.category), available: req.query.available === '1',
+  q: str(req.query.q), kind: str(req.query.kind), category: str(req.query.category), available: req.query.available === '1', unlabelled: req.query.unlabelled === '1',
 })));
 lendingRoutes.get('/lending/categories', h(() => L.bookCategories()));
 lendingRoutes.get('/lending/books/:id', h((req) => L.getBook(id(req))));
@@ -107,14 +107,11 @@ const base = (v: unknown) => {
   return s;
 };
 lendingRoutes.get('/lending/labels', h(async (req) => {
-  const ids = (str(req.query.copies) ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 500);
   const origin = selfServiceOn() ? publicUrl() : addressForOthers(base(req.query.base));
-  const rows = ids.length
-    ? (await import('../db.ts')).all<{ id: number; number: string; title: string; shelf: string | null }>(
-      `SELECT c.id, c.number, b.title, b.shelf FROM lending_copies c JOIN lending_books b ON b.id = c.book_id WHERE c.id IN (${ids.map(() => '?').join(',')}) ORDER BY c.number`, ...ids)
-    : [];
+  const rows = L.copyLabels({ copies: idList(req.query.copies), books: idList(req.query.books), fresh: req.query.fresh === '1' });
   return { base: origin, labels: await Promise.all(rows.map(async (r) => ({ ...r, qr: await qrSvg(`${origin}/lending/copy/${encodeURIComponent(r.number)}`) }))) };
 }));
+lendingRoutes.post('/lending/labels/printed', h((req) => ({ marked: L.markLabelsPrinted('lending_copies', IdsInput.parse(req.body).ids) })));
 
 // ---- lending, returns, renewals
 lendingRoutes.get('/lending/borrowers', h((req) => L.borrowers(str(req.query.q) ?? '')));

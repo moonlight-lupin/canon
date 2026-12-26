@@ -111,7 +111,7 @@ function applyRotaOp(o: RotaOp, touched: Set<number>, teams: Set<number>) {
 export const VOLUNTEER_TOOLS: ToolDef[] = [
   {
     name: 'canon_get_rota', module: 'volunteers', access: 'read', title: 'Get the rota', annotations: RO,
-    description: 'The volunteer rota for services between two dates (default: the next 8 weeks): each service with its assignments (assignment id, role, person, status); every team with its roles (id, how many needed, people qualified), its roster (members, leaders); and who is unavailable (unavailability ids). With person_id: that person\'s upcoming schedule, teams and unavailability instead. Names only, no contact details. Example: {"from":"2026-10-01","to":"2026-10-31"}.',
+    description: 'The serving rota (Serving teams page, 聚会事奉人员) for services between two dates (default: the next 8 weeks): each service with its assignments (assignment id, role, person, status); every team with its roles (id, how many needed, people qualified), its roster (members, leaders); and who is unavailable (unavailability ids). With person_id: that person\'s upcoming schedule, teams and unavailability instead. Names only, no contact details. Example: {"from":"2026-10-01","to":"2026-10-31"}.',
     input: { from: DateStr.optional(), to: DateStr.optional(), person_id: Id.optional() },
     handler: (a, ctx) => {
       const from = a.from ?? today();

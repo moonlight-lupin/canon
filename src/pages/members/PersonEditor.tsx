@@ -310,7 +310,7 @@ ${t('Expense claims kept for the auditors, with a masked name: {n}.').replace('{
                 ) : <p className="muted small">{t('Not scheduled to serve.')}</p>}
                 {detail.data.coworker.length > 0 && (
                   <>
-                    <h3 className="sect mt">{t('Co-worker positions')}</h3>
+                    <h3 className="sect mt">{t('Leadership and staff positions')}</h3>
                     <ul className="plain small">
                       {detail.data.coworker.map((c) => (
                         <li key={c.id} className="row between">
@@ -422,7 +422,7 @@ export function GroupsTeamsEditor({ personId, onQualsRemoved }: { personId: numb
             )}
           </div>
           <div>
-            <div className="small muted" style={{ marginBottom: 4 }}>{t('Volunteer teams')}</div>
+            <div className="small muted" style={{ marginBottom: 4 }}>{t('Serving teams')}</div>
             {mt.length ? (
               <ul className="plain small pg-list">
                 {mt.map((x) => (

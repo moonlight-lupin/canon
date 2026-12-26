@@ -6,7 +6,8 @@ import { all } from '../db.ts';
 import * as E from '../repo/equipment.ts';
 import { qrSvg } from '../repo/presentation.ts';
 import { BadRequest } from '../lib/table.ts';
-import { h, id, str, apiRouter } from './helpers.ts';
+import { h, id, str, apiRouter, idList, IdsInput } from './helpers.ts';
+import { markLabelsPrinted } from '../repo/lending.ts';
 import { sendXlsx } from '../lib/xlsx-export.ts';
 import { uiLang } from './csv.ts';
 import { addressForOthers } from '../lib/lan.ts';
@@ -36,7 +37,7 @@ const ItemInput = z.object({
 });
 
 equipmentRoutes.get('/equipment/items', h((req) => E.listItems({
-  q: str(req.query.q), category: str(req.query.category), location: str(req.query.location), status: str(req.query.status), due: req.query.due === '1',
+  q: str(req.query.q), category: str(req.query.category), location: str(req.query.location), status: str(req.query.status), due: req.query.due === '1', unlabelled: req.query.unlabelled === '1',
 })));
 equipmentRoutes.get('/equipment/lists', h(() => E.itemLists()));
 equipmentRoutes.get('/equipment/summary', h(() => E.equipmentCounts()));
@@ -93,7 +94,7 @@ equipmentRoutes.delete('/equipment/files/:id', h((req) => {
 
 // ---- labels and the register as a spreadsheet
 equipmentRoutes.get('/equipment/labels', h(async (req) => {
-  const ids = (str(req.query.items) ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 500);
+  const ids = idList(req.query.items);
   const given = str(req.query.base) ?? '';
   if (!/^https?:\/\/[^\s/?#]+$/.test(given)) throw new BadRequest('Bad address for the labels.');
   const origin = addressForOthers(given);
@@ -102,6 +103,7 @@ equipmentRoutes.get('/equipment/labels', h(async (req) => {
     : [];
   return { base: origin, labels: await Promise.all(rows.map(async (r) => ({ ...r, qr: await qrSvg(`${origin}/equipment/item/${encodeURIComponent(r.number)}`) }))) };
 }));
+equipmentRoutes.post('/equipment/labels/printed', h((req) => ({ marked: markLabelsPrinted('equipment', IdsInput.parse(req.body).ids) })));
 equipmentRoutes.get('/equipment/maintenance-due.xlsx', h((req, res) => {
   const rows = E.listItems({ due: true });
   sendXlsx(req, res, uiLang(req), {

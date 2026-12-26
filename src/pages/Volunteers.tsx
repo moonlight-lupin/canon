@@ -27,7 +27,7 @@ export default function Volunteers() {
   const people = useApi<{ total: number; rows: PersonRow[] }>('/people?limit=5000');
   return (
     <div className="page wide people-page vol-page">
-      <PageHead eyebrow={t('Congregation')} title={t('Volunteer rota')} />
+      <PageHead eyebrow={t('Congregation')} title={t('Serving rota')} />
       <div className="tabs no-print" role="tablist">
         {([['rota', 'Rota'], ['teams', 'Teams & roles'], ['away', 'Unavailability']] as [Tab, string][]).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t(l)}</button>

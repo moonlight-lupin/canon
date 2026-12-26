@@ -11,7 +11,7 @@ import * as grp from '../repo/groups.ts';
 import { findCongregation } from '../repo/congregations.ts';
 import { DESTRUCTIVE, DateStr, Id, L10N_MERGE_NOTE, RO, mergeL10nFields, need, runBatch, type ToolDef } from './common.ts';
 
-const KIND_TEXT = 'kind: committee (Session 堂会, Board of Deacons 执事会, missions committee…) | fellowship 团契 | cell_group 小组 | sunday_school 主日学 (a class: teachers lead, pupils are members) | ministry | serving_team (a volunteer team: its members are the team roster; teams themselves are made in Volunteers) | other';
+const KIND_TEXT = 'kind: committee (Session 堂会, Board of Deacons 执事会, missions committee…) | fellowship 团契 | cell_group 小组 | sunday_school 主日学 (a class: teachers lead, pupils are members) | ministry | serving_team (its members are the team roster; teams themselves are made on the Serving teams page) | other';
 const ROLE_TEXT = 'role is free text, e.g. Moderator, Chair 主席, Secretary 书记, Clerk, Treasurer 财务, Leader 组长, Member 组员';
 
 const groupSummary = (g: ReturnType<typeof grp.listGroups>[number]) => ({

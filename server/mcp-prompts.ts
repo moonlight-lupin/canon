@@ -180,8 +180,8 @@ export const PROMPTS: PromptDef[] = [
 
   {
     name: 'roster_check',
-    title: 'Check the volunteer rota',
-    description: 'Check the coming weeks of the volunteer rota for gaps, conflicts and fairness, and propose changes — applied only after you approve.',
+    title: 'Check the serving rota',
+    description: 'Check the coming weeks of the serving rota for gaps, conflicts and fairness, and propose changes — applied only after you approve.',
     needs: { volunteers: 'read' },
     args: { weeks: 'How many weeks ahead to check (default 4)' },
     build: (a, c) => {

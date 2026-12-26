@@ -116,14 +116,14 @@ export function groupDetail(id: number) {
 }
 
 export function createGroup(input: Record<string, unknown>) {
-  if (input.kind === 'serving_team') throw new BadRequest('Serving teams are added in Volunteers (Add team), where their rota roles are set.');
+  if (input.kind === 'serving_team') throw new BadRequest('Serving teams are added on the Serving teams page (Add team), where their rota roles are set.');
   return groups.insert(inWall(input));
 }
 
 export function updateGroup(id: number, patch: Record<string, unknown>) {
   const cur = groups.get(id);
   if (patch.kind !== undefined && patch.kind !== cur.kind && (patch.kind === 'serving_team' || cur.kind === 'serving_team')) {
-    throw new BadRequest('A serving team stays a serving team (and other groups cannot become one): teams are managed in Volunteers.');
+    throw new BadRequest('A serving team stays a serving team (and other groups cannot become one): teams are managed on the Serving teams page.');
   }
   const g = groups.update(id, patch);
   // the team's name, description and colour follow its group
@@ -136,7 +136,7 @@ export function updateGroup(id: number, patch: Record<string, unknown>) {
 export function deleteGroup(id: number) {
   const g = groups.get(id);
   if (g.kind === 'serving_team' && get('SELECT 1 FROM teams WHERE group_id = ?', id)) {
-    throw new BadRequest('This is a volunteer team: delete it in Volunteers (its rota roles go with it).');
+    throw new BadRequest('This is a serving team: delete it on the Serving teams page (its rota roles go with it).');
   }
   groups.remove(id);
 }

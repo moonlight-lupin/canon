@@ -40,7 +40,7 @@ export function TeamTab({ svc, teams, canEdit, onChange }: { svc: ServiceFull; t
       <div className="stack">
         {canEdit && (
           <div className="row between">
-            <span className="muted small">{t('E-mail each volunteer their role, items and times for this service.')}</span>
+            <span className="muted small">{t('E-mail each person serving their role, items and times for this service.')}</span>
             <button className="btn sm" onClick={() => setRemind(true)}><Icon name="mail" />{t('Send reminders')}</button>
             {remind && <ReminderDialog svc={svc} onClose={() => setRemind(false)} />}
           </div>
@@ -95,7 +95,7 @@ export function TeamTab({ svc, teams, canEdit, onChange }: { svc: ServiceFull; t
             </table>
           </div>
         ))}
-        {!teams.length && <div className="empty">{t('Teams')}: —  <Link to="/volunteers">{t('Volunteers')} →</Link></div>}
+        {!teams.length && <div className="empty">{t('Teams')}: —  <Link to="/volunteers">{t('Serving teams‖page')} →</Link></div>}
       </div>
       <div className="card">
         <h3 style={{ marginBottom: 8 }}>{t('Warnings')}</h3>

@@ -26,9 +26,9 @@ https://github.com/user-attachments/assets/b7a61902-bf0a-46b3-9207-0d46c07c2f66
 - **People:**
   - congregations;
   - members and households;
-  - co-workers;
+  - leaders and staff;
   - groups and committees, Sunday school classes, with custom member fields;
-  - a volunteer rota with e-mail reminders.
+  - serving teams and their rota, with e-mail reminders.
 - **Resources** (optional):
   - a lending library of books, DVDs and curricula: ISBN lookup, numbered copies with QR labels, loans, overdue lists and e-mail reminders;
   - an asset register of the church's equipment: where it is, who looks after it, photos and receipts, maintenance.

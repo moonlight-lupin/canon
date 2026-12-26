@@ -14,6 +14,12 @@ What changed in each version: [CHANGELOG.md](../CHANGELOG.md).
 
 Tests run on Windows, macOS and Linux, on Node.js 24, for every change ([CI](../.github/workflows/ci.yml)); the Docker image is built and started for every change too, with a backup, `docker stop` and a restore ([Docker check](../.github/workflows/docker-check.yml)).
 
+## Upgrading to 0.24.2
+
+- **Two pages have new names:** Co-workers is now **Leaders & staff**, and Volunteers is now **Serving teams**. Nothing moves, and links to them still work.
+- **Labels printed before this version** aren't known to Canon, so every book and asset starts under **Label not printed**. To clear the ones that have theirs, see "Only the new ones" in the guide's lending library part.
+- The database gets two new columns; Canon does this itself and keeps a copy from before.
+
 ## Upgrading to 0.24.1
 
 - **From 0.21.9 or older:** 0.22.0 to 0.24.0 were not released on their own, so read the parts for 0.22.0 to 0.24.0 below as well. On Docker, take the new `docker-compose.yml` too.

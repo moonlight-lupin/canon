@@ -83,7 +83,7 @@ export const templatesCsv: Entity = {
     col('stanzas', M('Stanzas / questions', '诗节／问题'), M('Only some stanzas of the song, or some questions of a catechism, e.g. 1-4 or 1, 2, 4. Empty = the usual.', '只用诗歌的部分诗节，或要理问答的部分问题，如 1-4 或 1, 2, 4。留空则照常。'), { example: '1-4', aliases: ['parts', 'questions', 'verses'] }),
     col('scripture_ref', M('Scripture', '经文'), M('A fixed reading, e.g. Psalm 100. Usually empty.', '固定的经文，如 Psalm 100。通常留空。'), { aliases: ['scripture', 'reference', 'passage'] }),
     col('duration_min', M('Minutes', '分钟'), M('Planned length in minutes.', '预计时长（分钟）。'), { example: '4', aliases: ['duration', 'minutes', 'mins'] }),
-    col('role', M('Role', '负责岗位'), M('Who leads it: an English role name from Volunteers, e.g. Liturgist, Scripture Reader.', '负责的岗位：义工事奉中的英文岗位名称，如 Liturgist、Scripture Reader。'), { example: 'Liturgist' }),
+    col('role', M('Role', '负责岗位'), M('Who leads it: an English role name from Serving teams, e.g. Liturgist, Scripture Reader.', '负责的岗位：聚会事奉人员页面中的英文岗位名称，如 Liturgist、Scripture Reader。'), { example: 'Liturgist' }),
     col('leader', M('Leader', '负责人'), M('A fixed leader by name, when not tied to a role.', '不按岗位时的固定负责人姓名。'), {}),
     col('in_bulletin', M('In bulletin', '印在次序单'), M('no to leave it out of the printed bulletin (default yes).', '填 no 则不印在次序单上（默认 yes）。'), { values: ['yes', 'no'] }),
     col('on_slides', M('On slides', '显示在投影'), M('no to leave it out of the slides.', '填 no 则不显示在投影片上。'), { values: ['yes', 'no'] }),
@@ -193,7 +193,7 @@ export const templatesCsv: Entity = {
         if (stanzas.length) it.stanzas = stanzas;
         if (role) {
           it.role = role;
-          if (!roleByName(role)) warnings.push(at(r.row, M(`no volunteer role is called "${role}"; nobody will be linked to this item.`, `没有名为「${role}」的岗位；此项目不会连到任何人。`)));
+          if (!roleByName(role)) warnings.push(at(r.row, M(`no rota role is called "${role}"; nobody will be linked to this item.`, `没有名为「${role}」的岗位；此项目不会连到任何人。`)));
         }
         if (leader) it.leader = leader;
         if (notes) it.notes = notes;

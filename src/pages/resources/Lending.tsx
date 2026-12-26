@@ -9,7 +9,7 @@ import { Icon } from '../../components/icons.tsx';
 import { InfoTip } from '../../components/InfoTip.tsx';
 import { CsvTools } from '../../components/CsvTools.tsx';
 import { langInfo } from '../../../shared/languages.ts';
-import { PersonSearch, type PersonHit } from './common.tsx';
+import { PersonSearch, PrintLabels, usePicks, type PersonHit } from './common.tsx';
 import { CopyCard, saveSession, type Session as SelfSession } from '../self/SelfService.tsx';
 import './resources.css';
 
@@ -336,8 +336,10 @@ function CatalogueTab() {
   const [kind, setKind] = useState('');
   const [category, setCategory] = useState('');
   const [available, setAvailable] = useState(false);
+  const [unlabelled, setUnlabelled] = useState(false);
+  const { picks, toggle, clear } = usePicks();
   const cats = useApi<string[]>('/lending/categories');
-  const { data, error, reload } = useApi<BookRow[]>(`/lending/books?q=${encodeURIComponent(dq)}&kind=${kind}&category=${encodeURIComponent(category)}${available ? '&available=1' : ''}`);
+  const { data, error, reload } = useApi<BookRow[]>(`/lending/books?q=${encodeURIComponent(dq)}&kind=${kind}&category=${encodeURIComponent(category)}${available ? '&available=1' : ''}${unlabelled ? '&unlabelled=1' : ''}`);
   const [open, setOpen] = useState<number | 'new' | null>(null);
   return (
     <div className="stack">
@@ -354,19 +356,23 @@ function CatalogueTab() {
           </select>
         )}
         <label className="check small"><input type="checkbox" checked={available} onChange={(e) => setAvailable(e.target.checked)} />{t('Available now')}</label>
+        <label className="check small"><input type="checkbox" checked={unlabelled} onChange={(e) => setUnlabelled(e.target.checked)} />{t('Label not printed')}</label>
         <div className="grow" />
+        <PrintLabels kind="lending" listed={(data ?? []).filter((b) => b.copies > 0).map((b) => b.id)} picks={picks} clear={clear} fresh={unlabelled} />
         <CsvTools entity="books" label={t('Lending library')} onImported={() => { reload(); cats.reload(); }} />
         {canEdit && <button className="btn primary" onClick={() => setOpen('new')}><Icon name="plus" />{t('New book')}</button>}
       </div>
       {error && <ErrorBox error={error} />}
       {!data ? <Loading /> : !data.length ? (
-        <Empty title={dq || kind || category || available ? t('Nothing matches.') : t('The catalogue is empty.')}>
-          {canEdit && !dq && <p className="small muted">{t('Add books one by one with New book (an ISBN fills in the rest), or bring in a whole list with Import….')}</p>}
+        <Empty title={dq || kind || category || available || unlabelled ? t('Nothing matches.') : t('The catalogue is empty.')}>
+          {canEdit && !dq && !unlabelled && <p className="small muted">{t('Add books one by one with New book (an ISBN fills in the rest), or bring in a whole list with Import….')}</p>}
         </Empty>
       ) : (
         <div className="res-cards">
           {data.map((b) => (
-            <button key={b.id} className="card res-card" onClick={() => setOpen(b.id)}>
+            <div key={b.id} className="res-pick">
+            {b.copies > 0 && <input type="checkbox" checked={picks.has(b.id)} onChange={() => toggle(b.id)} aria-label={t('Tick to print labels: {name}').replace('{name}', b.title)} />}
+            <button className="card res-card" onClick={() => setOpen(b.id)}>
               {coverUrl(b) ? <img className="book-cover" style={{ width: 48 }} src={coverUrl(b)!} alt="" /> : <div className="book-cover-ph" style={{ width: 48, height: 66 }}><Icon name="book" /></div>}
               <div className="grow">
                 <div className="title">{b.title}</div>
@@ -379,6 +385,7 @@ function CatalogueTab() {
                 </div>
               </div>
             </button>
+            </div>
           ))}
         </div>
       )}
