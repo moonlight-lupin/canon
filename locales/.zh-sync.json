@@ -9996,6 +9996,10 @@
       "这里没有可读取的 @{value}。",
       "這裡沒有可讀取的 @{value}。"
     ],
+    "There is no note inside these parentheses.": [
+      "这对括号里没有音符。",
+      "這對括號裡沒有音符。"
+    ],
     "There is no recovery key yet.": [
       "还没有恢复密钥。",
       "還沒有恢復密鑰。"
@@ -10003,6 +10007,10 @@
     "There is no recovery key yet. Without one, the data can’t be recovered if this computer or its Windows account is lost.": [
       "还没有恢复密钥。没有它，若这台电脑或其 Windows 帐户遗失，资料将无法恢复。",
       "還沒有恢復密鑰。沒有它，若這臺電腦或其 Windows 帳戶遺失，資料將無法恢復。"
+    ],
+    "There is one note inside these parentheses: a slur or a tie needs two or more, as in (1 2). For an octave lower write a comma after the note (5,), for an octave higher an apostrophe (5').": [
+      "这对括号里只有一个音：连音线需要两个或更多的音，如 (1 2)。低八度请在音符后加逗号（5,），高八度加撇号（5'）。",
+      "這對括號裡只有一個音：連音線需要兩個或更多的音，如 (1 2)。低八度請在音符後加逗號（5,），高八度加撇號（5'）。"
     ],
     "There is something between two lines of notes. Put a melody that runs over several lines inside N: { … }.": [
       "两行音符之间有其他内容。跨多行的旋律请放在 N: { … } 里面。",
@@ -10031,6 +10039,18 @@
     "They will be signed out everywhere, and their AI assistants disconnected.": [
       "对方会在所有设备上被登出，连接的 AI 助手也会断开。",
       "對方會在所有設備上被登出，連接的 AI 助手也會斷開。"
+    ],
+    "This ( has no closing ). Parentheses draw a slur or a tie over the notes inside: (1 2).": [
+      "这个 ( 没有对应的 )。圆括号在其中的音符上画连音线：(1 2)。",
+      "這個 ( 沒有對應的 )。圓括號在其中的音符上畫連音線：(1 2)。"
+    ],
+    "This ) has no ( before it. Parentheses draw a slur or a tie over the notes inside: (1 2).": [
+      "这个 ) 前面没有 (。圆括号在其中的音符上画连音线：(1 2)。",
+      "這個 ) 前面沒有 (。圓括號在其中的音符上畫連音線：(1 2)。"
+    ],
+    "This / has no note just before it. Inside a slur, write it with its note: (1/ 2/).": [
+      "这个 / 前面没有紧接的音符。在连音线内，请把它和音符写在一起：(1/ 2/)。",
+      "這個 / 前面沒有緊接的音符。在連音線內，請把它和音符寫在一起：(1/ 2/)。"
     ],
     "This bar has {beats} beats, but the time signature is {meter}.": [
       "这一小节有 {beats} 拍，但拍号是 {meter}。",
@@ -12910,7 +12930,7 @@
     ]
   },
   "guide": [
-    "93c6c3e3f57a4ff1",
-    "75adb431abd6288c"
+    "0f850ad35c8b7187",
+    "692413facf9387b7"
   ]
 }

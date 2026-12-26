@@ -56,6 +56,7 @@ What is planned for Canon after v0.17. Plans change: each release is scoped in d
 | 0.24.1 | Backups over 30 MB reach S3-type storage; the recovery key prints with its QR code. The first release since 0.21.9 — done |
 | 0.24.2 | QR labels printed for many books at once, by ticks or only the ones not printed yet; clearer names for Co-workers and Volunteers — done; a printed sheet still to be scanned (below) |
 | 0.25.0 | AI connection: the newer MCP version (2026-07-28), beside the earlier ones, and Claude Code loads Canon's skill by itself — built; claude.ai still to be tried (below) |
+| 0.25.1 | jpFun 2.0.0: slurs and ties in parentheses; melodies that used brackets for octaves are rewritten once so they look and sound the same — built (below) |
 
 **Scope:** Canon stays focused on worship and church records — planning services, the library, the rota, service records and the church's own administration. It is not meant to become a full church CRM: there is no per-person giving (pledges, envelopes, giving statements), and churches that use a CRM can bring their member list in by CSV.
 
@@ -343,9 +344,18 @@ Canon spoke MCP up to version 2025-11-25, with the 1.x library, which gets fixes
 
 *Done when* claude.ai has used it too, or the write-up says that it can't yet.
 
+## 0.25.1 — jpFun 2.0.0
+
+Decided and built (2026-12-26).
+
+- **Slurs:** `(1 2)`. jpFun 2.0.0 took the parentheses, which were octave marks until then.
+- **Saved melodies** are rewritten once (`server/lib/jianpu-upgrade.ts`), as for 0.21.6. Checked against jpFun 1.4.0 and 0.8.0 themselves on thousands of random melodies with brackets: every one that was rewritten kept each note's pitch and length. The bundled hymns draw the same.
+
+*Done when* the first start on a church's own data has rewritten its melodies, or found none to rewrite.
+
 ## Later
 
 - **AI apps that say who they are with an address** (Client ID Metadata Documents) instead of registering with Canon. MCP 2026-07-28 prefers it; registering stays at least until the middle of 2027.
 - **Melodies in the FreeShow export** (after 0.21.3): the stanza's melody above its words, as on Canon's own slides and in the PowerPoint download.
-- **Melodies from MusicXML** (jpFun already reads it): a hymn's melody brought in from a MusicXML file instead of typed.
+- **Melodies from MusicXML** (jpFun's separate package `@jpfun/convert` reads it): a hymn's melody brought in from a MusicXML file instead of typed.
 - **Child check-in and pick-up** for Sunday school: name labels and a collection code for the guardian.

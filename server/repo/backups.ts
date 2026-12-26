@@ -357,7 +357,7 @@ async function restoreInto(incoming: string, name: string, keepSession: string |
   }
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   migrate();
-  // melodies in an older backup (written for jpFun 0.8.0), in today's notation
+  // melodies in an older backup (written for an earlier jpFun), in today's notation
   void upgradeMelodies().catch((e) => console.warn(`melodies: ${(e as Error).message}`));
   // two-step secrets an older backup kept in plain are sealed with this Canon's keys
   sealTotpSecrets(db);

@@ -29,7 +29,7 @@ function draw(source: string): Promise<MelodyResult> {
     };
     const failed = (code: string, message = ''): MelodyResult => ({ svgs: [], problems: [{ code, error: true, line: 1, column: 1, message }], changed: [], autoBreaks: 0, lineCount: 0 });
     const onMessage = (e: MessageEvent<{ id: number; result: MelodyResult }>) => { if (e.data.id === id) done(e.data.result); };
-    const onError = (e: ErrorEvent) => { worker = null; w.terminate(); done(failed('E_BUG', e.message)); };
+    const onError = (e: ErrorEvent) => { worker = null; w.terminate(); done(failed('C_BUG', e.message)); };
     // too long (or out of memory): end this worker; the next melody gets a new one
     const timer = setTimeout(() => { worker = null; w.terminate(); done(failed('C_TOO_SLOW')); }, DRAW_TIME_LIMIT_MS);
     w.addEventListener('message', onMessage);

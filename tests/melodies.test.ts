@@ -152,7 +152,7 @@ test('the guide’s melody examples are drawn by the pinned jpFun without errors
   }
 });
 
-test('Canon’s words for jpFun’s problems: the details come from jpFun’s params (1.4.0)', async () => {
+test('Canon’s words for jpFun’s problems: the details come from jpFun’s params', async () => {
   const jp = await import('jpfun');
   const { runJianpu } = await import('../shared/jianpu-prep.ts');
   const { jianpuHint, fillHint, JIANPU_HINTS } = await import('../shared/jianpu-messages.ts');
@@ -173,6 +173,12 @@ test('Canon’s words for jpFun’s problems: the details come from jpFun’s pa
     ['@meter(4, 4, beats=2)\nN: 1', 'W_UNKNOWN_ARG', /^@meter has no value named “beats”/],
     ['@br(1q)\nN: 1', 'E_INVALID_LENGTH', /^“1q” is not a size/],
     ['L: abc', 'E_LYRICS_WITHOUT_VOICE_NOTES', /^An L: line/],
+    // 0.25.1: parentheses are a slur
+    ['N: (1 2', 'W_TIE_UNCLOSED', /^This \( has no closing \)/],
+    ['N: 1 2)', 'W_TIE_UNMATCHED_CLOSE', /^This \) has no \(/],
+    ['N: 1 (5)', 'W_TIE_SINGLE_ENDPOINT', /^There is one note inside these parentheses/],
+    ['N: () 1', 'W_TIE_EMPTY', /^There is no note inside/],
+    ['N: (1 2)/', 'W_DIV_NO_TARGET', /^This \/ has no note just before it/],
   ];
   for (const [src, code, said] of cases) {
     const p = runJianpu(jp as never, src, { draw: false }).problems.find((x) => x.code === code);
@@ -188,7 +194,7 @@ test('Canon’s words for jpFun’s problems: the details come from jpFun’s pa
   for (const t of Object.values(JIANPU_HINTS)) assert.ok(/^[\x20-\x7e’“”…]+$/.test(t), `English: ${t}`);
   // jpFun stops at an error it can't get past: what it met before is still said (from 1.4.0)
   assert.deepEqual(runJianpu(jp as never, '@metre(1)\n@meter(4)\nN: 1', { draw: false }).problems.map((x) => x.code), ['W_UNKNOWN_FUNCTION', 'E_MISSING_REQUIRED_ARG']);
-  // every jpFun code with a hint still exists in the pinned jpFun (0.8.0 dropped five, 1.4.0 two more)
+  // every jpFun code with a hint still exists in the pinned jpFun (0.8.0 dropped five, 1.4.0 two more, 2.0.0 one)
   const dist = path.join(path.dirname(fileURLToPath(import.meta.resolve('jpfun'))));
   const codes = new Set<string>();
   const walk = (dir: string) => {
