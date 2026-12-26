@@ -54,7 +54,7 @@ What is planned for Canon after v0.17. Plans change: each release is scoped in d
 | 0.23.1 | AI assistants read sheet music kept as PDFs, page by page as pictures — done, released in 0.24.1 |
 | 0.24.0 | AI assistants: bulletin and slide templates customised through the connection, and Canon's skill delivered by it — done, released in 0.24.1; Claude Code reads the skill when told to, but doesn't load it by itself (below) |
 | 0.24.1 | Backups over 30 MB reach S3-type storage; the recovery key prints with its QR code. The first release since 0.21.9 — done |
-| 0.24.2 | QR labels printed for many books at once, by ticks or only the ones not printed yet; clearer names for Co-workers and Volunteers — built, not released (below) |
+| 0.24.2 | QR labels printed for many books at once, by ticks or only the ones not printed yet; clearer names for Co-workers and Volunteers — done; a printed sheet still to be scanned (below) |
 | 0.25.0 | AI connection: the newer MCP version (2026-07-28), beside today's — planned (below) |
 
 **Scope:** Canon stays focused on worship and church records — planning services, the library, the rota, service records and the church's own administration. It is not meant to become a full church CRM: there is no per-person giving (pledges, envelopes, giving statements), and churches that use a CRM can bring their member list in by CSV.
@@ -324,7 +324,7 @@ Decided (2026-12-25), after 0.23.0.
 
 ## 0.24.2 — Labels in bulk, and clearer names
 
-Decided (2026-12-26). Built, not released.
+Decided and released (2026-12-26). A printed sheet is still to be scanned in a real library.
 
 - **Labels:** the lending library's catalogue prints labels for all the books listed, as the asset register does. Both can print only the ticked rows, or only what has no printed label yet.
 - **Names:** Co-workers → **Leaders & staff** (核心同工), those who hold a position; Volunteers → **Serving teams** (聚会事奉人员), those on the rota. "Volunteer" as an employment → **Unpaid**. The page addresses, module keys, import columns and AI tool names stay.
@@ -333,7 +333,7 @@ Decided (2026-12-26). Built, not released.
 
 ## 0.25.0 — The newer MCP version
 
-Decided (2026-12-25), after 0.24.0 is released. Not started.
+Decided (2026-12-25). Not started.
 
 Canon speaks MCP up to version 2025-11-25, with the 1.x library (`@modelcontextprotocol/sdk`). Newer AI apps try 2026-07-28 first and fall back, so nothing is broken today; but the fallback may not stay for ever, and Claude Code asks a server for its skills only over the newer version.
 
