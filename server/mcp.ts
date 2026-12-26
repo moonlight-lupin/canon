@@ -1,5 +1,9 @@
 // MCP server (Streamable HTTP, stateless) exposing Canon to AI agents such as claude.ai.
 //
+// One address, two versions of MCP (0.25.0): 2026-07-28, where every request stands alone, and the 2025 versions
+// that begin with "initialize". Both get a server of their own per request from buildServer, so what a connection
+// may do is worked out in one place whichever version the app speaks.
+//
 // Exposure control: every tool belongs to a module and needs 'read' or 'write'. For each request the effective level
 // per module is min(admin setting in Settings → AI / MCP, token scope, user's current role). Only tools allowed for
 // this request are registered, so hidden tools never show up in tools/list and calls to them fail as unknown tools.
@@ -11,9 +15,9 @@
 // something is annotated destructive.
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { McpServer, ProtocolError, ProtocolErrorCode, createMcpHandler, isLegacyRequest } from '@modelcontextprotocol/server';
+import type { AuthInfo, CallToolResult } from '@modelcontextprotocol/server';
+import { NodeStreamableHTTPServerTransport, toNodeHandler, toWebRequest } from '@modelcontextprotocol/node';
 import { MODULES, MODULE_PARENT, READ_ONLY_MODULES, configuredAccess, DRAFT_ONLY_MODULES } from '../shared/types.ts';
 import type { McpConfig, MelodyAccess, ModuleAccess, ModuleKey, Role } from '../shared/types.ts';
 import { LANG_CODE_RE, langInfo } from '../shared/languages.ts';
@@ -40,7 +44,7 @@ import { SCORE_TOOLS } from './mcp-tools/scores.ts';
 import { MELODY_TOOLS } from './mcp-tools/melodies.ts';
 import { ADMIN_TOOLS } from './mcp-tools/admin.ts';
 import { allowedPrompts, guideText, registerPrompts, registerResources } from './mcp-prompts.ts';
-import { canonSkill, registerSkills } from './mcp-skills.ts';
+import { canonSkill, skillsExtension } from './mcp-skills.ts';
 import { effectiveAccess, melodiesFor, piiFor, roleAccess, scoresFor, sensitiveFor, switchedOff, visitorsFor } from './lib/mcp-access.ts';
 import { toolOffered } from '../shared/mcp-exposure.ts';
 export { effectiveAccess, melodiesFor, piiFor, scoresFor, sensitiveFor, switchedOff, visitorsFor };
@@ -323,30 +327,28 @@ function resultError(r: CallToolResult | undefined): string | null {
   return text;
 }
 
-type RawHandler = (request: { params?: { name?: unknown; arguments?: unknown } }, extra: unknown) => Promise<CallToolResult>;
-
 /**
- * Audit every tools/call, including calls the SDK rejects before reaching a tool (unknown/hidden tool,
- * input validation errors), by wrapping the server's tools/call request handler.
+ * Audit every tools/call once, including calls the SDK rejects before reaching a tool (unknown/hidden tool, input
+ * validation errors). An app on a 2025 version is told of an unknown tool in the tool's answer, as before 0.25.0,
+ * so the model reads it; 2026-07-28 makes it an error of the request.
  */
-function wrapToolsCall(server: McpServer, auth: McpAuth): boolean {
-  const map = (server.server as unknown as { _requestHandlers?: Map<string, RawHandler> })._requestHandlers;
-  const orig = map?.get('tools/call');
-  if (!map || !orig) return false;
-  map.set('tools/call', async (request, extra) => {
-    const name = request?.params?.name;
-    const args = request?.params?.arguments;
+function auditCalls(server: McpServer, auth: McpAuth, era: Era) {
+  server.server.use('tools/call', async (request, ctx, next) => {
+    const { name, arguments: args } = (request.params ?? {}) as { name?: unknown; arguments?: unknown };
     try {
-      const r = await orig(request, extra);
-      const err = resultError(r);
+      const r = await next(request, ctx);
+      const err = resultError(r as CallToolResult);
       audit(auth, name, args, !err, err, null);
       return r;
     } catch (e) {
-      audit(auth, name, args, false, (e as Error)?.message ?? String(e), null);
+      const message = (e as Error)?.message ?? String(e);
+      audit(auth, name, args, false, message, null);
+      if (era === 'legacy' && typeof name === 'string' && e instanceof ProtocolError && e.code === ProtocolErrorCode.InvalidParams) {
+        return { content: [{ type: 'text', text: message }], isError: true };
+      }
       throw e;
     }
   });
-  return true;
 }
 
 const MAX_SAFE = Number.MAX_SAFE_INTEGER;
@@ -390,34 +392,33 @@ export function compactSchema(node: unknown): unknown {
   return out;
 }
 
-type ListHandler = (request: unknown, extra: unknown) => Promise<{ tools?: { inputSchema?: unknown; outputSchema?: unknown }[] }>;
-
 function compactToolsList(server: McpServer) {
-  const map = (server.server as unknown as { _requestHandlers?: Map<string, ListHandler> })._requestHandlers;
-  const orig = map?.get('tools/list');
-  if (!map || !orig) return;
-  map.set('tools/list', async (request, extra) => {
-    const r = await orig(request, extra);
-    for (const t of r.tools ?? []) t.inputSchema = compactSchema(t.inputSchema);
-    return r;
+  server.server.use('tools/list', async (request, ctx, next) => {
+    const r = (await next(request, ctx)) as { tools?: { inputSchema?: unknown }[] };
+    return { ...r, tools: (r.tools ?? []).map((t) => ({ ...t, inputSchema: compactSchema(t.inputSchema) })) };
   });
 }
 
 // ---------------------------------------------------------------- per-request server
 
-export function buildServer(auth: McpAuth, base = '') {
+/** The version of MCP a request speaks: 2026-07-28 ("modern"), or one of 2025 and before ("legacy"). */
+type Era = 'modern' | 'legacy';
+
+export function buildServer(auth: McpAuth, base = '', era: Era = 'legacy') {
   const settings = getSettings();
   const cfg = settings.mcp;
   const levels = Object.fromEntries(MODULES.map((m) => [m, effectiveAccess(m, cfg, auth.scopes, auth.user.role)])) as Record<ModuleKey, ModuleAccess>;
   const pii = piiFor(cfg, auth.user.role);
   const ctx: Ctx = { auth, pii, sensitive: sensitiveFor(cfg, auth.user.role), visitors: visitorsFor(cfg, auth.user.role), scores: scoresFor(cfg), melodies: melodiesFor(cfg), levels, base };
-  const server = new McpServer({ name: 'canon', title: 'Canon', version: VERSION }, { instructions: instructions(levels, pii, settings.languages, melodiesFor(cfg)) });
+  const server = new McpServer({ name: 'canon', title: 'Canon', version: VERSION }, {
+    instructions: instructions(levels, pii, settings.languages, melodiesFor(cfg)),
+    extensions: skillsExtension(),
+  });
   const tools = allowedTools(cfg, auth.scopes, auth.user.role);
-  let auditInHandlers = false;
   const register = (t: ToolDef) =>
     server.registerTool(
       t.name,
-      { title: t.title, description: descriptionOf(t), inputSchema: t.input, annotations: t.annotations },
+      { title: t.title, description: descriptionOf(t), inputSchema: z.object(t.input), annotations: t.annotations },
       async (args: Args) => {
         let r: CallToolResult;
         try {
@@ -428,20 +429,21 @@ export function buildServer(auth: McpAuth, base = '') {
         } catch (e) {
           r = fail(errorMessage(e), e instanceof BatchError ? e.errors : undefined);
         }
-        if (auditInHandlers) audit(auth, t.name, args, !r.isError, resultError(r), null);
         return r;
       },
     );
   for (const t of tools) register(t);
   if (!tools.length) {
     // Initialise the tools capability so tools/list answers with an empty list.
-    server.registerTool('canon_placeholder', { description: 'placeholder', inputSchema: {} }, async () => ok(null)).remove();
+    server.registerTool('canon_placeholder', { description: 'placeholder' }, async () => ok(null)).remove();
   }
   // Playbooks (prompts) are filtered by the same effective access; the handbook and user guide are always readable.
-  registerPrompts(server, { levels, pii, melodies: melodiesFor(cfg), languages: settings.languages, today: churchToday() });
+  const prompts = registerPrompts(server, { levels, pii, melodies: melodiesFor(cfg), languages: settings.languages, today: churchToday() });
   registerResources(server);
-  registerSkills(server);
-  auditInHandlers = !wrapToolsCall(server, auth);
+  // Canon never sends "the list has changed": said so, or an app would keep a connection open to wait for it
+  const never = { listChanged: false };
+  server.server.registerCapabilities({ tools: never, resources: never, ...(prompts.length ? { prompts: never } : {}) });
+  auditCalls(server, auth, era);
   compactToolsList(server);
   return server;
 }
@@ -454,23 +456,39 @@ export const mcpRouter = express.Router();
 mcpRouter.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, GET, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Accept, Mcp-Protocol-Version, Mcp-Session-Id, Last-Event-ID');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Accept, Mcp-Protocol-Version, Mcp-Method, Mcp-Name, Mcp-Session-Id, Last-Event-ID');
   res.setHeader('Access-Control-Expose-Headers', 'WWW-Authenticate, Mcp-Session-Id, Mcp-Protocol-Version');
   if (req.method === 'OPTIONS') return res.status(204).end();
   next();
 });
 
-// `/mcp` and `/mcp/` both land on '/' here (no redirect).
-mcpRouter.post('/', bearerAuth, express.json({ limit: '4mb' }), async (req: Request, res: Response) => {
+// 2026-07-28. Answers may be kept by the app for itself only, and not at all unless a list says how long (the
+// library's default): which tools, playbooks and instructions there are depends on the person and their role.
+const modern = toNodeHandler(createMcpHandler(({ authInfo }) => {
+  const { auth, base } = authInfo!.extra as { auth: McpAuth; base: string };
+  return buildServer(auth, base, 'modern');
+}, { legacy: 'reject', onerror: (e) => console.error('[mcp]', e.message.slice(0, 300)) }));
+
+/** 2025-11-25 and before. */
+async function answerLegacy(req: Request, res: Response) {
   const server = buildServer(req.mcpAuth!, externalBase(req));
-  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+  const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   res.on('close', () => {
     void transport.close();
     void server.close();
   });
+  await server.connect(transport);
+  await transport.handleRequest(req, res, req.body);
+}
+
+// `/mcp` and `/mcp/` both land on '/' here (no redirect).
+mcpRouter.post('/', bearerAuth, express.json({ limit: '4mb' }), async (req: Request, res: Response) => {
   try {
-    await server.connect(transport);
-    await transport.handleRequest(req, res, req.body);
+    // no body read (empty, or not JSON): the 2025 side says what is wrong with it
+    if (req.body === undefined || (await isLegacyRequest(await toWebRequest(req, req.body), req.body))) return await answerLegacy(req, res);
+    const { user, clientId, scopes } = req.mcpAuth!;
+    const authInfo: AuthInfo = { token: '', clientId, scopes: [...scopes], extra: { auth: req.mcpAuth, base: externalBase(req), user: user.id } };
+    await modern(Object.assign(req, { auth: authInfo }), res, req.body);
   } catch (e) {
     console.error('[mcp] request failed', e);
     if (!res.headersSent) res.status(500).json({ jsonrpc: '2.0', error: { code: -32603, message: 'Internal error' }, id: null });

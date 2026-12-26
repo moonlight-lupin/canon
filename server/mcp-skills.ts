@@ -5,11 +5,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { z } from 'zod';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import { SkillsExtension } from '@modelcontextprotocol/server/ext/skills';
 
-export const SKILLS_EXTENSION = 'io.modelcontextprotocol/skills';
 const DIR = path.resolve(import.meta.dirname, '../skills/canon');
 
 interface SkillFile {
@@ -57,27 +54,30 @@ const entry = (s: Skill) => ({
   uri: s.uri, frontmatter: { name: s.name, description: s.description },
   resources: s.files.map(({ uri, digest, size }) => ({ uri, digest, size })),
 });
-/** How long an app may keep an answer (an hour), and that it is the same for everyone. */
-const KEEP = { resultType: 'complete', ttlMs: 3_600_000, cacheScope: 'public' } as const;
 
-const ListRequest = z.object({ method: z.literal('skills/list'), params: z.looseObject({}).optional() });
-const GetRequest = z.object({ method: z.literal('skills/get'), params: z.looseObject({ uri: z.string() }) });
-
-/** Before the server connects: its capabilities can't be added to afterwards. */
-export function registerSkills(server: McpServer) {
+/**
+ * The skill as an extension of the MCP server, for both versions of MCP. Claude asks for skills only over 2026-07-28
+ * (0.25.0). An app may keep them for an hour, and they are the same for everyone.
+ */
+let extension: SkillsExtension[] | undefined;
+export function skillsExtension(): SkillsExtension[] {
+  if (extension) return extension;
   const s = canonSkill();
-  if (!s) return;
-  for (const f of s.files) {
-    const file = f.uri.slice(`skill://${s.name}/`.length);
-    server.registerResource(`${s.name}/${file}`, f.uri, {
-      title: file === 'SKILL.md' ? 'Canon skill' : `Canon skill: ${file}`,
-      description: file === 'SKILL.md' ? s.description : `Part of the skill ${s.uri}`, mimeType: 'text/markdown', size: f.size,
-    }, () => ({ contents: [{ uri: f.uri, mimeType: 'text/markdown', text: f.text }] }));
-  }
-  server.server.registerCapabilities({ extensions: { [SKILLS_EXTENSION]: {} } });
-  server.server.setRequestHandler(ListRequest, () => ({ ...KEEP, skills: [entry(s)] }));
-  server.server.setRequestHandler(GetRequest, (r) => {
-    if (r.params.uri !== s.uri) throw new McpError(ErrorCode.InvalidParams, `There is no skill ${r.params.uri}`);
-    return { ...KEEP, skill: entry(s) };
-  });
+  if (!s) return (extension = []);
+  const file = (f: SkillFile) => f.uri.slice(`skill://${s.name}/`.length);
+  return (extension = [new SkillsExtension({
+    cacheHint: { ttlMs: 3_600_000, cacheScope: 'public' },
+    source: {
+      list: async () => ({ skills: [entry(s)] }),
+      get: async (uri) => (uri === s.uri ? entry(s) : undefined),
+      read: async (uri) => {
+        const f = s.files.find((x) => x.uri === uri);
+        return f && { text: f.text, mimeType: 'text/markdown' };
+      },
+      listResources: async () => s.files.map((f) => ({
+        name: `${s.name}/${file(f)}`, uri: f.uri, title: f.uri === s.uri ? 'Canon skill' : `Canon skill: ${file(f)}`,
+        description: f.uri === s.uri ? s.description : `Part of the skill ${s.uri}`, mimeType: 'text/markdown', size: f.size,
+      })),
+    },
+  })]);
 }

@@ -14,6 +14,12 @@ What changed in each version: [CHANGELOG.md](../CHANGELOG.md).
 
 Tests run on Windows, macOS and Linux, on Node.js 24, for every change ([CI](../.github/workflows/ci.yml)); the Docker image is built and started for every change too, with a backup, `docker stop` and a restore ([Docker check](../.github/workflows/docker-check.yml)).
 
+## Upgrading to 0.25.0
+
+- **AI assistants that are connected stay connected.** Close and open the AI app once, so that it finds the newer MCP version.
+- If you installed Canon's skill by hand in Claude Code, you can remove it once the app shows Canon's own (see [skills/README.md](../skills/README.md)); with both, Claude sees the same skill twice.
+- Canon by hand: run `npm install --ignore-scripts` (the start scripts do it by themselves); the MCP library is a new one. The database doesn't change, so going back to 0.24.2 needs nothing else.
+
 ## Upgrading to 0.24.2
 
 - **Two pages have new names:** Co-workers is now **Leaders & staff**, and Volunteers is now **Serving teams**. Nothing moves, and links to them still work.

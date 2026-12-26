@@ -9,8 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { GetPromptResult } from '@modelcontextprotocol/sdk/types.js';
+import type { GetPromptResult, McpServer } from '@modelcontextprotocol/server';
 import type { Lang, MelodyAccess, ModuleAccess, ModuleKey } from '../shared/types.ts';
 import { langInfo } from '../shared/languages.ts';
 import { SEASONS, seasonOf } from '../shared/season.ts';
@@ -572,7 +571,7 @@ export function allowedPrompts(levels: Record<ModuleKey, ModuleAccess>, pii: boo
 export function registerPrompts(server: McpServer, ctx: PromptCtx) {
   const prompts = allowedPrompts(ctx.levels, ctx.pii, ctx.melodies);
   for (const p of prompts) {
-    const argsSchema = Object.fromEntries(Object.entries(p.args).map(([k, d]) => [k, z.string().max(200).optional().describe(d)]));
+    const argsSchema = z.object(Object.fromEntries(Object.entries(p.args).map(([k, d]) => [k, z.string().max(200).optional().describe(d)])));
     server.registerPrompt(p.name, { title: p.title, description: p.description, argsSchema }, (args: PromptArgs): GetPromptResult => ({
       description: p.title,
       messages: [{ role: 'user', content: { type: 'text', text: p.build(args ?? {}, ctx) } }],

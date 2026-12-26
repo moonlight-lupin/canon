@@ -59,15 +59,18 @@ With an AI app that supports the MCP Skills extension, signed in, and connected 
 
 | # | What to do | What should happen |
 |---|---|---|
-| S4.1 | Ask which skills the Canon connection offers | `canon-church-assistant` is named |
+| S4.1 | Ask which skills the Canon connection offers (in Claude Code: an ordinary window, not `claude -p`) | `canon-church-assistant` is named |
 | S4.2 | Ask it to load the skill and quote its first heading | "Canon church assistant" |
 | S4.3 | With Templates at Read & write, ask for a slide template with another background colour | It asks first, then gives a link that opens the new template in Canon; the church's own templates are as they were |
 
 | Date | AI app and version | S4.1–S4.3 | Notes |
 |---|---|---|---|
 | 2026-12-25 | Claude Code 2.1.355, made-up data | S4.1 partly, S4.2 read but not loaded, S4.3 partly | S4.1: it named the skill from Canon's instructions, but the skill was not in its own list of skills. S4.2: told to read the skill over the connection, it read `skill://canon-church-assistant/SKILL.md` and quoted "Canon church assistant"; it could not load it as a skill. S4.3: it made the new template and gave the link, and every other template was unchanged, but it did not ask first. |
+| 2026-12-26 | Claude Code 2.1.355 with Canon 0.25.0, made-up data | S4.1 and loading yes; S4.3 not repeated | S4.1: it named `canon-church-assistant` as the one skill of the connection. Then, asked only to suggest three hymns, it loaded the skill by itself before anything else, and looked at past services and the library as the skill says. Everything went over MCP 2026-07-28. |
 
-Claude Code connected with MCP version 2025-11-25, the newest Canon speaks, and never sent `skills/list`. Its program text says that it sends this only over version 2026-07-28 or later. A small test server that speaks the newer version wasn't asked either, so the newer version alone may not be enough. Until an app loads the skill by itself, install the folder (`skills/README.md`).
+**Why it didn't load on 2026-12-25:** Claude Code asks for skills only over MCP 2026-07-28, which Canon speaks from 0.25.0; and that trial, like the one with a small test server on the newer version, used `claude -p`, which never loads skills from a connection. Try it in an ordinary Claude Code window.
+
+**Still to try:** claude.ai, with a Canon that has a public address. It can take a day to show a connector's skills.
 
 ## B. Windows, in the background
 

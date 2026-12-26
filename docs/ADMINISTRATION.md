@@ -207,4 +207,6 @@ For each module, an agent's access is the most restrictive of three things:
 
 Tools an agent may not use never appear in its tool list, and `canon_whoami` tells an agent who it acts for and what it may do. Batch tools (`canon_edit_order`, `canon_update_rota`, …) apply all or nothing. Agents can't send e-mail, delete people, or see accounts, settings or OAuth data. Every call is logged, with argument names but not the personal data itself.
 
-The [agent handbook](AGENT-PLAYBOOKS.md) describes the tools and playbooks; the server also offers it as the resource `canon://guide/agents`. The [Claude skill](../skills/README.md) packages it for claude.ai and Claude Code; AI apps that support the MCP Skills extension get it over the connection (0.24.0), without installing anything.
+The [agent handbook](AGENT-PLAYBOOKS.md) describes the tools and playbooks; the server also offers it as the resource `canon://guide/agents`. The [Claude skill](../skills/README.md) packages it for claude.ai and Claude Code; AI apps that support the MCP Skills extension get it over the connection, without installing anything (Claude Code from Canon 0.25.0).
+
+Canon answers two generations of MCP at the same address: 2026-07-28, and 2025-11-25 and before. The app chooses; what it may do is the same.
