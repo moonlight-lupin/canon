@@ -50,7 +50,7 @@ What is planned for Canon after v0.17. Plans change: each release is scoped in d
 | 0.21.9 | Fixes from a review of 0.21.8: melodies on two pages, Chinese words on a Linux server without a Chinese font, bulk upload links after uploads — done |
 | 0.22.0 | Recovery and operational acceptance: real-machine write-ups (a NAS, Windows) and a pilot cycle with a church — fixes released in 0.24.1; the write-ups are still open (below) |
 | 0.22.1 | Several roles for one account; claims approvers shown in User accounts — done, released in 0.24.1 (below) |
-| 0.23.0 | Off-site backups to S3-type storage, beside Google Drive — done, released in 0.24.1; one real bucket still to be tried (below) |
+| 0.23.0 | Off-site backups to S3-type storage, beside Google Drive — done, released in 0.24.1; sent to a real bucket and read back (2026-12-26); restoring from it onto an empty Canon still to be tried (below) |
 | 0.23.1 | AI assistants read sheet music kept as PDFs, page by page as pictures — done, released in 0.24.1 |
 | 0.24.0 | AI assistants: bulletin and slide templates customised through the connection, and Canon's skill delivered by it — done, released in 0.24.1; Claude Code loads the skill by itself from 0.25.0 (below) |
 | 0.24.1 | Backups over 30 MB reach S3-type storage; the recovery key prints with its QR code. The first release since 0.21.9 — done |
