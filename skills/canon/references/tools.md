@@ -11,9 +11,9 @@ Whether a tool appears depends on the administrator's module settings (off / rea
 | services | `canon_find_services`, `canon_get_service`, `canon_get_calendar` (services, meetings and events by date) | `canon_create_service`, `canon_update_service`, `canon_edit_order` (batch) |
 | templates | `canon_get_templates` | `canon_save_service_as_template`, `canon_save_template` |
 | library | `canon_search_library`, `canon_get_library_item`, `canon_bible` | `canon_save_song`, `canon_save_text` |
-| volunteers | `canon_get_rota` | `canon_update_rota` (batch: rota; `team_add` / `team_set_leader` / `team_remove`; `unavailable_add` / `unavailable_remove`) |
+| volunteers (the Serving teams page, 聚会事奉人员) | `canon_get_rota` | `canon_update_rota` (batch: rota; `team_add` / `team_set_leader` / `team_remove`; `unavailable_add` / `unavailable_remove`) |
 | members | `canon_find_people`, `canon_get_person` (+ the church's own fields in `custom`) | `canon_save_person` (`fields.custom` for own fields; can't change an e-mail address already there), `canon_save_household` |
-| coworkers | `canon_list_coworkers` | `canon_save_coworker` |
+| coworkers (the Leaders & staff page, 核心同工) | `canon_list_coworkers` | `canon_save_coworker` |
 | groups | `canon_find_groups` (kinds include `sunday_school`) | `canon_save_group` (with `members`, a batch; `leads` = leads the group) |
 | records | `canon_list_service_records`, `canon_get_service_record`, `canon_attendance_report` | `canon_save_service_record` (attendance, notes, visitors — never money) |
 | contributions (inside records, read only) | `canon_offerings_report` (+ offerings in the record tools) | — |
@@ -89,7 +89,7 @@ Call to Worship → Invocation → Hymn of praise (stand) → Reading of the Law
 
 ## Troubleshooting
 
-- Tool or prompt missing → module off or read-only in Settings → AI / MCP, a read-only connection, the user's role doesn't allow it, or that part of Canon is switched off (Settings → Modules; `canon_whoami` says so; with Volunteers off, no roster in `canon_get_service`, no `roster_summary`, and `with_roster` is refused).
+- Tool or prompt missing → module off or read-only in Settings → AI / MCP, a read-only connection, the user's role doesn't allow it, or that part of Canon is switched off (Settings → Modules; `canon_whoami` says so; with Serving teams off, no roster in `canon_get_service`, no `roster_summary`, and `with_roster` is refused).
 - Result too large (`ok: false`, "The result is too large …", over ~500 KB of text or 12 MB of pictures) → narrow it: a shorter period, one congregation, a smaller `limit` or the next page, fewer pictures.
 - Without personal data shared: `canon_find_people` `q` matches names only; the save tools refuse contact details, address, birth date and notes; `canon_admin` change_log `q` searches names and summaries only.
 - `member_care` missing → members off, or member details not exposed (the default).

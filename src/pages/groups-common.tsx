@@ -321,8 +321,8 @@ export function GroupDetailModal({ groupId, onClose, onChanged }: { groupId: num
               {data.description && <p className="small" style={{ margin: 0 }}>{data.description}</p>}
               {data.kind === 'serving_team' && (
                 <p className="small muted" style={{ margin: 0 }}>
-                  {t('A volunteer team: its members are the team roster. Rota roles, qualifications and the team itself are managed in Volunteers.')}{' '}
-                  <Link to="/volunteers?tab=teams">{t('Open Volunteers')} →</Link>
+                  {t('A serving team: its members are the team roster. Rota roles, qualifications and the team itself are managed in Serving teams.')}{' '}
+                  <Link to="/volunteers?tab=teams">{t('Open Serving teams')} →</Link>
                 </p>
               )}
             </div>

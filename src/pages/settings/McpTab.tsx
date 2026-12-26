@@ -32,9 +32,9 @@ export type Audit = {
 
 export const MOD_LABEL: Record<ModuleKey, string> = {
   members: 'Members register',
-  coworkers: 'Co-workers',
+  coworkers: 'Leaders & staff',
   groups: 'Groups & committees',
-  volunteers: 'Volunteers & rota',
+  volunteers: 'Serving teams & rota',
   services: 'Services & planner',
   library: 'Library (hymns, texts, Bible)',
   templates: 'Templates',
@@ -178,8 +178,8 @@ export function McpTab() {
                   <div className="row between">
                     <div>
                       <strong>{t('Contact details & birthdays')}</strong>
-                      <InfoTip text={t('PDPA: while this is off, members’ phone numbers, e-mail and home addresses, birth dates, notes and reasons for absence — and co-workers’ and households’ contact details — are withheld from everything an AI agent receives, and the birthday tool is hidden. Turn it on only if the church has consent to share them with the AI provider.')} />
-                      <div className="small muted">{t('Members, co-workers and households')}</div>
+                      <InfoTip text={t('PDPA: while this is off, members’ phone numbers, e-mail and home addresses, birth dates, notes and reasons for absence — and leaders’, staff’s and households’ contact details — are withheld from everything an AI agent receives, and the birthday tool is hidden. Turn it on only if the church has consent to share them with the AI provider.')} />
+                      <div className="small muted">{t('Members, leaders, staff and households')}</div>
                     </div>
                     {level === 'off' ? <span className="badge">{t('Off')}</span> : (
                       <Seg<'off' | 'on'> value={d.expose_member_pii ? 'on' : 'off'} onChange={(v) => setD((x) => x && { ...x, expose_member_pii: v === 'on' })}

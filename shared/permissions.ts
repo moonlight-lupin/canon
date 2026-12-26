@@ -14,8 +14,8 @@ export const PERM_MODULES = ['services', 'templates', 'library', 'volunteers', '
 export type PermModule = (typeof PERM_MODULES)[number];
 
 export const MODULE_LABEL: Record<PermModule, string> = {
-  services: 'Services', templates: 'Templates', library: 'Library', volunteers: 'Volunteers and rota', members: 'Members',
-  coworkers: 'Co-workers', groups: 'Groups', meetings: 'Meetings and calendar', records: 'Service records and reports', contributions: 'Offerings',
+  services: 'Services', templates: 'Templates', library: 'Library', volunteers: 'Serving teams and rota', members: 'Members',
+  coworkers: 'Leaders & staff', groups: 'Groups', meetings: 'Meetings and calendar', records: 'Service records and reports', contributions: 'Offerings',
   lending: 'Lending library', equipment: 'Asset register', bookkeeping: 'Book-keeping',
 };
 
@@ -67,7 +67,7 @@ export const BUILTIN_ROLES: Omit<RoleDef, 'builtin'>[] = [
     admin: false, access: with_('read', { records: 'edit', contributions: 'edit', equipment: 'edit', bookkeeping: 'edit' }), member_details: false, sensitive_fields: false, reopen_counts: true, sort: 40,
   },
   {
-    key: 'secretary', name: { en: 'Secretary', zh: '文书' }, description: { en: 'The registers: members, co-workers, groups, meetings and service records (not offerings).', zh: '名册：会友、同工、群组、聚会活动和聚会记录（不包括奉献）。' },
+    key: 'secretary', name: { en: 'Secretary', zh: '文书' }, description: { en: 'The registers: members, leaders and staff, groups, meetings and service records (not offerings).', zh: '名册：会友、核心同工、群组、聚会活动和聚会记录（不包括奉献）。' },
     admin: false, access: with_('read', { members: 'edit', coworkers: 'edit', groups: 'edit', meetings: 'edit', records: 'edit', contributions: 'none', lending: 'edit', bookkeeping: 'none' }), member_details: true, sensitive_fields: false, reopen_counts: false, sort: 50,
   },
   {

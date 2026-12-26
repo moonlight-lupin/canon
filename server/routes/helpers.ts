@@ -1,5 +1,6 @@
 // Helpers shared by the REST route modules.
 import express from 'express';
+import { z } from 'zod';
 import type { NextFunction, Request, Response } from 'express';
 import { toCsv } from '../../shared/reports.ts';
 import type { DownloadFile } from '../repo/downloads.ts';
@@ -54,6 +55,14 @@ export const id = (req: Request, name = 'id') => {
   if (!n) throw Object.assign(new Error(`Bad ${name}`), { status: 400 });
   return n;
 };
+/** Record numbers in a query, "1,2,3". Too many is refused, never cut short: the screens ask in smaller lots. */
+export const MAX_IDS = 500;
+export const idList = (v: unknown) => {
+  const ids = [...new Set((str(v) ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  if (ids.length > MAX_IDS) throw Object.assign(new Error(`Up to ${MAX_IDS} at a time.`), { status: 400 });
+  return ids;
+};
+export const IdsInput = z.object({ ids: z.array(z.number().int().positive()).max(MAX_IDS) });
 export const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
 /** Send a built file as a download. */
 export function sendFile(res: Response, f: DownloadFile) {

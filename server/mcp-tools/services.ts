@@ -350,7 +350,7 @@ export const SERVICE_TOOLS: ToolDef[] = [
     },
     handler: (a, ctx) => {
       const { template: tplRef, template_id: tplId, slide_template, bulletin_template, copy_from: copyRef, with_roster, ...input } = a;
-      if (with_roster && ctx.levels?.volunteers !== 'write') throw new InputError('Copying the rota needs write access to Volunteers on this connection (it may be switched off in Settings → Modules, or not shared).');
+      if (with_roster && ctx.levels?.volunteers !== 'write') throw new InputError('Copying the rota needs write access to Serving teams and rota on this connection (it may be switched off in Settings → Modules, or not shared).');
       const template_id = tplRef != null ? resolveRef('service_template', tplRef) : tplId;
       const copy_from = copyRef != null ? resolveRef('service', copyRef) : undefined;
       if (slide_template != null) input.slide_theme_id = resolveRef('slide_template', slide_template);

@@ -36,8 +36,8 @@ const NAV: { group: string; items: { to: string; label: string; icon: IconName; 
     items: [
       { to: '/groups', label: 'Groups', icon: 'layout' },
       { to: '/members', label: 'Members', icon: 'users' },
-      { to: '/coworkers', label: 'Co-workers', icon: 'shield' },
-      { to: '/volunteers', label: 'Volunteers', icon: 'hands' },
+      { to: '/coworkers', label: 'Leaders & staff', icon: 'shield' },
+      { to: '/volunteers', label: 'Serving teams‖page', icon: 'hands' },
     ],
   },
   { group: 'Records', items: [{ to: '/records', label: 'Service records', icon: 'list' }, { to: '/reports', label: 'Reports', icon: 'chart' }] },

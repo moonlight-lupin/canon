@@ -119,7 +119,7 @@ export interface BookSummary extends Book {
   numbers: string[];
 }
 
-export function listBooks(q: { q?: string; kind?: string; category?: string; available?: boolean } = {}): BookSummary[] {
+export function listBooks(q: { q?: string; kind?: string; category?: string; available?: boolean; unlabelled?: boolean } = {}): BookSummary[] {
   const where: string[] = [];
   const params: SqlValue[] = [];
   if (q.q?.trim()) {
@@ -138,6 +138,7 @@ export function listBooks(q: { q?: string; kind?: string; category?: string; ava
     where.push('b.category = ?');
     params.push(q.category.trim());
   }
+  if (q.unlabelled) where.push("b.id IN (SELECT book_id FROM lending_copies WHERE status = 'in' AND label_printed_on IS NULL)");
   const rows = all<Record<string, unknown>>(
     `SELECT b.*,
        (SELECT COUNT(*) FROM lending_copies c WHERE c.book_id = b.id AND c.status = 'in') AS copies,
@@ -151,6 +152,22 @@ export function listBooks(q: { q?: string; kind?: string; category?: string; ava
     return { ...b, available: Math.max(0, b.copies - b.on_loan), numbers: b.numbers ? b.numbers.split(' ') : [] } as BookSummary;
   });
   return q.available ? out.filter((b) => b.available > 0) : out;
+}
+
+export interface CopyLabel { id: number; number: string; title: string; shelf: string | null }
+/** What goes on the labels of these copies, or of every copy in the library of these books (`fresh`: not printed yet). */
+export function copyLabels(q: { copies?: number[]; books?: number[]; fresh?: boolean }): CopyLabel[] {
+  const ids = q.copies?.length ? q.copies : q.books ?? [];
+  if (!ids.length) return [];
+  const which = q.copies?.length ? 'c.id' : `c.status = 'in' ${q.fresh ? 'AND c.label_printed_on IS NULL ' : ''}AND c.book_id`;
+  return all<CopyLabel>(
+    `SELECT c.id, c.number, b.title, b.shelf FROM lending_copies c JOIN lending_books b ON b.id = c.book_id WHERE ${which} IN (${ids.map(() => '?').join(',')}) ORDER BY c.number`, ...ids);
+}
+
+/** Remember that these labels were printed (a note for the desk, not a change to the record: not in the change log). */
+export function markLabelsPrinted(tableName: 'lending_copies' | 'equipment', ids: number[]): number {
+  if (!ids.length) return 0;
+  return Number(run(`UPDATE ${tableName} SET label_printed_on = ? WHERE id IN (${ids.map(() => '?').join(',')})`, localToday(), ...ids).changes);
 }
 
 /** The categories in use (for the filter and the form's suggestions). */

@@ -71,9 +71,11 @@ export interface ItemRow extends Item {
   custodian: string | null;
   photo_id: number | null;
   maintenance_due: boolean;
+  /** when its QR label was last marked as printed */
+  label_printed_on?: string | null;
 }
 
-export function listItems(q: { q?: string; category?: string; location?: string; status?: string; due?: boolean } = {}): ItemRow[] {
+export function listItems(q: { q?: string; category?: string; location?: string; status?: string; due?: boolean; unlabelled?: boolean } = {}): ItemRow[] {
   const where: string[] = [];
   const params: SqlValue[] = [];
   if (q.q?.trim()) {
@@ -87,6 +89,7 @@ export function listItems(q: { q?: string; category?: string; location?: string;
       params.push(q[k]!.trim());
     }
   }
+  if (q.unlabelled) where.push('e.label_printed_on IS NULL');
   if (q.status && ITEM_STATUSES.includes(q.status as ItemStatus)) {
     where.push('e.status = ?');
     params.push(q.status);
@@ -121,7 +124,7 @@ export function itemLists() {
 }
 
 export function getItem(id: number) {
-  const item = items.get(id);
+  const { label_printed_on: _label, ...item } = items.get(id) as Item & { label_printed_on?: string | null };
   const custodian = item.custodian_id ? get<{ name: string }>(`SELECT ${PERSON_NAME} AS name FROM people p WHERE id = ?`, item.custodian_id)?.name ?? null : null;
   return {
     ...item, custodian,

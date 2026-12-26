@@ -55,7 +55,7 @@ const VERSION = '0.1.0';
 /** The full tool table: core tools plus feature modules. */
 const MODULE_TEXT: Record<ModuleKey, string> = {
   services: 'services, the order of service and downloads', templates: 'service templates, and how slides and bulletins look (with write: new slide and bulletin templates, never the church’s own)', library: 'songs, liturgy, hymnals and Bibles',
-  volunteers: 'teams, roles, rota and away dates', members: 'the member register', coworkers: 'co-workers', groups: 'groups, committees and serving teams',
+  volunteers: 'teams, roles, rota and away dates', members: 'the member register', coworkers: 'leaders and staff', groups: 'groups, committees and serving teams',
   records: 'service records: attendance, new visitors (names and follow-up) and notes for the team, and their reports',
   contributions: 'offerings and cash counts on service records, and the offerings report (read only; part of records)',
   lending: 'the lending library: catalogue, copies and loans', equipment: 'the asset register: equipment and its maintenance',

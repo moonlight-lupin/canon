@@ -8,7 +8,7 @@ import { Empty, ErrorBox, Field, Loading, Modal, PageHead, SearchBox, confirmAct
 import { Icon } from '../../components/icons.tsx';
 import { InfoTip } from '../../components/InfoTip.tsx';
 import { CsvTools } from '../../components/CsvTools.tsx';
-import { PersonSearch, type PersonHit } from './common.tsx';
+import { PersonSearch, PrintLabels, usePicks, type PersonHit } from './common.tsx';
 import './resources.css';
 
 type Condition = 'good' | 'fair' | 'poor' | 'broken';
@@ -41,8 +41,10 @@ export default function Equipment() {
   const [location, setLocation] = useState('');
   const [status, setStatus] = useState('');
   const [due, setDue] = useState(false);
+  const [unlabelled, setUnlabelled] = useState(false);
+  const { picks, toggle, clear } = usePicks();
   const lists = useApi<{ categories: string[]; locations: string[] }>('/equipment/lists');
-  const { data, error, reload } = useApi<Row[]>(`/equipment/items?q=${encodeURIComponent(dq)}&category=${encodeURIComponent(category)}&location=${encodeURIComponent(location)}&status=${status}${due ? '&due=1' : ''}`);
+  const { data, error, reload } = useApi<Row[]>(`/equipment/items?q=${encodeURIComponent(dq)}&category=${encodeURIComponent(category)}&location=${encodeURIComponent(location)}&status=${status}${due ? '&due=1' : ''}${unlabelled ? '&unlabelled=1' : ''}`);
   const openId = Number(sp.get('open')) || null;
   const [open, setOpen] = useState<number | 'new' | null>(openId);
   const close = () => {
@@ -72,19 +74,21 @@ export default function Equipment() {
             {(Object.keys(STATUS_LABEL) as Status[]).map((s) => <option key={s} value={s}>{t(STATUS_LABEL[s])}</option>)}
           </select>
           <label className="check small"><input type="checkbox" checked={due} onChange={(e) => setDue(e.target.checked)} />{t('Maintenance due')}</label>
+          <label className="check small"><input type="checkbox" checked={unlabelled} onChange={(e) => setUnlabelled(e.target.checked)} />{t('Label not printed')}</label>
           <div className="grow" />
-          {!!data?.length && <Link className="btn" to={`/equipment/labels?items=${data.map((r) => r.id).join(',')}`}><Icon name="qr" />{t('Print labels')}</Link>}
+          <PrintLabels kind="equipment" listed={(data ?? []).map((r) => r.id)} picks={picks} clear={clear} fresh={unlabelled} />
           <CsvTools entity="equipment" label={t('Asset register')} onImported={() => { reload(); lists.reload(); }} />
           {canEdit && <button className="btn primary" onClick={() => setOpen('new')}><Icon name="plus" />{t('New item')}</button>}
         </div>
         {error && <ErrorBox error={error} />}
-        {!data ? <Loading /> : !data.length ? <Empty title={dq || category || location || status || due ? t('Nothing matches.') : t('The register is empty.')} /> : (
+        {!data ? <Loading /> : !data.length ? <Empty title={dq || category || location || status || due || unlabelled ? t('Nothing matches.') : t('The register is empty.')} /> : (
           <div className="card flush table-wrap">
             <table className="t">
-              <thead><tr><th>{t('Number')}</th><th>{t('Item')}</th><th>{t('Place')}</th><th>{t('Looked after by')}</th><th>{t('Condition')}</th><th>{t('Next maintenance')}</th></tr></thead>
+              <thead><tr><th className="pick" aria-label={t('Ticked for labels')} /><th>{t('Number')}</th><th>{t('Item')}</th><th>{t('Place')}</th><th>{t('Looked after by')}</th><th>{t('Condition')}</th><th>{t('Next maintenance')}</th></tr></thead>
               <tbody>
                 {data.map((r) => (
-                  <tr key={r.id} className="clickable" onClick={() => setOpen(r.id)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setOpen(r.id)}>
+                  <tr key={r.id} className="clickable" onClick={() => setOpen(r.id)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && setOpen(r.id)}>
+                    <td className="pick" onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={picks.has(r.id)} onChange={() => toggle(r.id)} aria-label={t('Tick to print labels: {name}').replace('{name}', `${r.number} ${r.name}`)} /></td>
                     <td className="nowrap"><span className="code">{r.number}</span></td>
                     <td>
                       <div className="row" style={{ gap: 8, flexWrap: 'nowrap', alignItems: 'center' }}>

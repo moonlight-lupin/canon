@@ -85,7 +85,7 @@ export default function Dashboard() {
             <div className="stat"><span className="n">{count('member')}</span><span className="l">{t('Member')}</span></div>
             <div className="stat"><span className="n">{count('regular')}</span><span className="l">{t('Regular')}</span></div>
             <div className="stat"><span className="n">{count('visitor')}</span><span className="l">{t('Visitor')}</span></div>
-            {data.coworkers !== null && <div className="stat"><span className="n">{data.coworkers}</span><span className="l">{t('Co-workers')}</span></div>}
+            {data.coworkers !== null && <div className="stat"><span className="n">{data.coworkers}</span><span className="l">{t('Leaders & staff')}</span></div>}
           </div>
           <hr />
           <h3 style={{ marginBottom: 8 }}><Icon name="cake" width={15} height={15} style={{ verticalAlign: -2, marginRight: 6 }} />{t('Upcoming birthdays')}</h3>
@@ -105,7 +105,7 @@ export default function Dashboard() {
       {data.upcoming && <div className="card flush mt">
         <div className="card-head" style={{ padding: '14px 18px 0' }}>
           <h2>{t('Upcoming')}</h2>
-          {can('volunteers', 'read') && settings?.modules?.volunteers !== false && <Link to="/volunteers" className="small">{t('Volunteer rota')} →</Link>}
+          {can('volunteers', 'read') && settings?.modules?.volunteers !== false && <Link to="/volunteers" className="small">{t('Serving rota')} →</Link>}
         </div>
         <div className="table-wrap">
           <table className="t">

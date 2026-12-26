@@ -168,7 +168,7 @@ export default function EmailTab() {
   return (
     <div className="stack">
       <div className="callout lapis">
-        {t('Canon sends volunteer reminder e-mails through the church’s own e-mail account or AgentMail. Nothing is sent automatically: an editor presses “Send reminders” on a service’s Team tab.')}
+        {t('Canon sends serving reminder e-mails through the church’s own e-mail account or AgentMail. Nothing is sent automatically: an editor presses “Send reminders” on a service’s Team tab.')}
       </div>
 
       <div className="card stack">
@@ -220,7 +220,7 @@ export default function EmailTab() {
             hint={agent ? t('The AgentMail inbox the e-mails are sent from. The sender name is the inbox’s display name in AgentMail.') : undefined}>
             <input type="email" value={d.from_email} onChange={(e) => set('from_email', e.target.value)} placeholder={agent ? 'church@agentmail.to' : 'office@your-church.org'} />
           </Field>
-          <Field label={t('Reply-to address')} hint={t('Optional — where volunteers’ replies go.')}>
+          <Field label={t('Reply-to address')} hint={t('Optional — where replies from those serving go.')}>
             <input type="email" value={d.reply_to} onChange={(e) => set('reply_to', e.target.value)} />
           </Field>
         </div>

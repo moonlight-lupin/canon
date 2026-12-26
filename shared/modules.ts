@@ -11,7 +11,7 @@ export const DEFAULT_MODULES: ModuleSwitches = { meetings: true, volunteers: tru
 
 export const OPTIONAL_LABEL: Record<OptionalModule, { name: string; description: string }> = {
   meetings: { name: 'Meetings and calendar', description: 'Fellowship meetings, cell groups, Sunday school and one-off meetings with their records, recurring meetings, and the church calendar.' },
-  volunteers: { name: 'Volunteers and rota', description: 'Serving teams, rota roles, who serves at each service, away dates, reminders and the serving report.' },
+  volunteers: { name: 'Serving teams and rota', description: 'Serving teams, rota roles, who serves at each service, away dates, reminders and the serving report.' },
   visitor_form: { name: 'Visitor form', description: 'The form new visitors fill in on their phones (QR codes on the bulletin and slides), reviewed before it joins the record.' },
   lending: { name: 'Lending library', description: 'The church’s books, DVDs and curricula lent to members: a catalogue with numbered copies and QR labels, loans with due dates, and reminders by e-mail.' },
   equipment: { name: 'Asset register', description: 'The church’s equipment and property: where each item is, who looks after it, what it cost, its condition, photos and receipts, and maintenance.' },

@@ -20,8 +20,8 @@ export const teamMembersCsv: Entity = {
   module: 'volunteers',
   pii: true,
   intro: M(
-    'One row per person in a volunteer team. Teams and roles must already exist (Volunteers → Teams); people must be in the member register. When the roles column is present it sets exactly which roles in that team the person is qualified for.',
-    '每行是事奉团队中的一位成员。团队和岗位必须已存在（义工事奉 → 团队）；成员必须已在会友名册中。若有 roles 栏位，它会设定此人在该团队中可担任的岗位（以此为准）。',
+    'One row per person in a serving team. Teams and roles must already exist (Serving teams → Teams); people must be in the member register. When the roles column is present it sets exactly which roles in that team the person is qualified for.',
+    '每行是事奉团队中的一位成员。团队和岗位必须已存在（聚会事奉人员 → 团队）；成员必须已在会友名册中。若有 roles 栏位，它会设定此人在该团队中可担任的岗位（以此为准）。',
   ),
   columns: () => [
     col('team', M('Team', '团队'), M('Team name in any language, e.g. AV & Media or 影音.', '任何语言的团队名称，如 AV & Media 或 影音。'), { required: true, example: 'AV & Media', aliases: ['team_name', '团队', '團隊'] }),
@@ -62,7 +62,7 @@ export const teamMembersCsv: Entity = {
       const errors: Msg[] = [];
       const team = r.v.team ? teamBy.get(nameKey(r.v.team)) : undefined;
       if (!r.v.team) errors.push(M('Team is empty.', '团队是空的。'));
-      else if (!team) errors.push(M(`No team called "${r.v.team}". Teams are set up under Volunteers → Teams.`, `没有名为「${r.v.team}」的团队。团队请在「义工事奉 → 团队」中设定。`));
+      else if (!team) errors.push(M(`No team called "${r.v.team}". Teams are set up under Serving teams → Teams.`, `没有名为「${r.v.team}」的团队。团队请在「聚会事奉人员 → 团队」中设定。`));
       const p = collect(errors, () => idx.resolve(r));
       const leader = present.has('leader') ? collect(errors, () => parseBool(r.v.leader, 'leader')) : undefined;
       let roleIds: number[] | undefined;

@@ -4,6 +4,14 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 
 "Database" lines say when a version upgrades the database. Canon does this by itself on start and keeps a copy of the database from before (from 0.11.0).
 
+## 0.24.2 — Labels for many books at once, and clearer names for two pages
+
+- **QR labels for many books at once:** **Print labels** on the lending library's Catalogue tab prints every copy of the books listed there. Before, labels were printed one book at a time. In the library and the asset register, tick rows to print only those.
+- **Labels not printed yet:** a new filter in both lists. After printing, **Mark as printed** takes those labels off it.
+- **More than 500 labels:** the asset register left out the rest without saying so; now every label is printed.
+- **Co-workers is now "Leaders & staff"** (核心同工): pastors, elders, deacons, staff and lay leaders. **Volunteers is now "Serving teams"** (聚会事奉人员): the people on the rota. A position's employment "Volunteer" is now "Unpaid". Only the words change: page addresses, imports, roles and AI tools stay as they were.
+- Database: library copies and assets each get one new column, for when the label was printed.
+
 ## 0.24.1 — Large backups reach the storage, and the recovery key prints with its QR code
 
 The first release since 0.21.9: it brings everything under 0.22.0 to 0.24.0 below as well. Coming from 0.21.9, read [docs/UPGRADING.md](docs/UPGRADING.md) first.

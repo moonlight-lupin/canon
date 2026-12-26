@@ -266,7 +266,7 @@ test('audit stores the fields a call used, with values only of safe fields (ids,
   assert.match(team.map((r) => r.args).join(), /"cascade":"…"/, 'every module: other values withheld');
 });
 
-test('serving teams: a team is a group; names stay in step; made and deleted only from Volunteers', async () => {
+test('serving teams: a team is a group; names stay in step; made and deleted only from the Serving teams page', async () => {
   const grp = await import('../server/repo/groups.ts');
   const vol = await import('../server/repo/volunteers.ts');
   const tid = grp.createTeam({ name: { en: 'Ushers Zt' }, color: '#123456' });
@@ -278,9 +278,9 @@ test('serving teams: a team is a group; names stay in step; made and deleted onl
   assert.deepEqual(grp.groups.get(gid).name, { en: 'Ushers & Welcome Zt' }, 'renaming the team renames its group');
   grp.updateGroup(gid, { name: { en: 'Welcome Team Zt' } });
   assert.deepEqual(vol.teams.get(tid).name, { en: 'Welcome Team Zt' }, 'renaming the group renames its team');
-  assert.throws(() => grp.createGroup({ name: { en: 'X' }, kind: 'serving_team' }), /Volunteers/);
+  assert.throws(() => grp.createGroup({ name: { en: 'X' }, kind: 'serving_team' }), /Serving teams page/);
   assert.throws(() => grp.updateGroup(gid, { kind: 'committee' }), /serving team/);
-  assert.throws(() => grp.deleteGroup(gid), /Volunteers/);
+  assert.throws(() => grp.deleteGroup(gid), /Serving teams page/);
   // the roster is the group's members; a leader role makes a team leader
   const p = reg.people.insert({ first_name: 'Roster', last_name: 'Zt', status: 'member' });
   grp.addTeamMember(tid, p.id, true);

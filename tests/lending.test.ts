@@ -303,3 +303,45 @@ test('the dashboard’s next service is the soonest, not the furthest, when seve
   const up = (await call(as.admin, 'GET', '/dashboard')).body.upcoming as { date: string }[];
   assert.deepEqual(up.map((s) => s.date).slice(0, 3), [day(6), day(13), day(20)]);
 });
+
+test('labels in bulk: by book, only the ones not printed yet, and a changed number needs a new one', async () => {
+  const base = `base=${encodeURIComponent('http://192.168.1.20:3000')}`;
+  const a = L.saveBook(null, { title: 'Bulk label book A' }, 3);
+  const b = L.saveBook(null, { title: 'Bulk label book B' }, 1);
+  const copies = L.getBook(a.id).copies;
+  L.updateCopy(copies[2].id, { status: 'lost' });
+  const numbers = async (extra = '') => (await call(as.librarian, 'GET', `/lending/labels?books=${a.id},${b.id}${extra}&${base}`)).body.labels.map((l: Json) => l.number);
+  assert.equal((await numbers()).length, 3, 'every copy in the library; the lost one has no label');
+  const listed = async () => (await call(as.librarian, 'GET', '/lending/books?q=Bulk%20label&unlabelled=1')).body.map((x: Json) => x.id);
+  assert.deepEqual(await listed(), [a.id, b.id]);
+
+  // a viewer may print, but not mark
+  assert.equal((await call(as.viewer, 'POST', '/lending/labels/printed', { ids: [copies[0].id] })).status, 403);
+  const logged = () => get<{ n: number }>('SELECT COUNT(*) n FROM change_log')!.n;
+  const before = logged();
+  assert.equal((await call(as.librarian, 'POST', '/lending/labels/printed', { ids: [copies[0].id, L.getBook(b.id).copies[0].id] })).body.marked, 2);
+  assert.equal(logged(), before, 'printing labels is not a change to the books');
+  assert.deepEqual(await numbers('&fresh=1'), [copies[1].number]);
+  assert.deepEqual(await listed(), [a.id]);
+
+  L.updateCopy(copies[0].id, { notes: 'torn cover' });
+  assert.equal((await numbers('&fresh=1')).length, 1, 'other changes keep the label');
+  L.updateCopy(copies[0].id, { number: 'LBL-9' });
+  assert.deepEqual(await numbers('&fresh=1'), [copies[1].number, 'LBL-9'], 'a new number needs a new label');
+
+  // too many at once is refused, never cut short
+  const many = Array.from({ length: 501 }, (_, i) => i + 1).join(',');
+  assert.equal((await call(as.librarian, 'GET', `/lending/labels?books=${many}&${base}`)).status, 400);
+  assert.equal((await call(as.keeper, 'GET', `/equipment/labels?items=${many}&${base}`)).status, 400);
+});
+
+test('assets: the list of labels not printed yet', async () => {
+  const e = await call(as.keeper, 'POST', '/equipment/items', { name: 'Label test lamp' });
+  const listed = async () => (await call(as.keeper, 'GET', '/equipment/items?q=Label%20test&unlabelled=1')).body.length;
+  assert.equal(await listed(), 1);
+  assert.equal((await call(as.librarian, 'POST', '/equipment/labels/printed', { ids: [e.body.id] })).status, 403);
+  assert.equal((await call(as.keeper, 'POST', '/equipment/labels/printed', { ids: [e.body.id] })).body.marked, 1);
+  assert.equal(await listed(), 0);
+  await call(as.keeper, 'PATCH', `/equipment/items/${e.body.id}`, { number: 'LAMP-1' });
+  assert.equal(await listed(), 1);
+});
