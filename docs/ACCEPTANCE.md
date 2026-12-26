@@ -40,7 +40,7 @@ Set up as in [DOCKER.md](DOCKER.md). Use a **test copy** for A7 (below), never t
 
 ## S3. One real storage bucket (0.23.0)
 
-Still needed once. Use a bucket and a key made for this test, and remove both afterwards. A test Canon with made-up members will do; not one with `CANON_TEST_COPY=1`, which sends nothing.
+S1–S3 passed on 2026-12-26; **S4 is still needed once**. Use a bucket and a key made for this test, and remove both afterwards. A test Canon with made-up members will do; not one with `CANON_TEST_COPY=1`, which sends nothing.
 
 | # | Do | Expect |
 |---|---|---|
@@ -51,7 +51,7 @@ Still needed once. Use a bucket and a key made for this test, and remove both af
 
 | Date | Version | Storage (provider, region) | S1–S4 | Notes |
 |---|---|---|---|---|
-| | | | | |
+| 2026-12-26 | 0.25.1 | Cloudflare R2 | S1–S3 **Pass**; S4 not done | Reported by the maintainer. An earlier try failed before sending anything (backups over 30 MB); fixed in 0.24.1 |
 
 ## S4. The skill in a real AI app (0.24.0)
 
