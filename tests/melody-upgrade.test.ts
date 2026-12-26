@@ -1,8 +1,9 @@
 // 0.21.6: Canon draws melodies with jpFun 1.4.0 (0.8.0 before). Three things changed in jpFun that would have moved a
-// church's melodies: a held beat (-) takes a word, @br(2) is a space and not two lines, and * _ ^ style the words. The
-// melodies written before are turned into today's notation, once: every melody in a database from before (migration
-// 45 marks them), and those in an older Canon's library file. Each word stays under the note it was under. Fictional
-// melodies.
+// church's melodies: a held beat (-) takes a word, @br(2) is a space and not two lines, and * _ ^ style the words.
+// 0.25.1: jpFun 2.0.0. Brackets, which moved notes by an octave, are a slur now; @volta's open and @adjust's dw and dh
+// are written another way. The melodies written before are turned into today's notation, once: every melody in a database
+// from before (migration 45 marks the oldest), and those in an older Canon's library file. Each word stays under the note
+// it was under, each note in its octave. Fictional melodies.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -41,7 +42,7 @@ test('a held beat gets {} in every line of words, where words come after it', ()
   const old = `${B}N: { 3 - 2 - | 1 0 7, - | 6, 2 1 7, | 1 - - - || }\nL(1): A- men, A- {} men, A- {} {} {} men.\nL(2): 阿们，阿{}们，阿{}{}{}们。`;
   assert.deepEqual(turn(old), {
     text: `${B}N: { 3 - 2 - | 1 0 7, - | 6, 2 1 7, | 1 - - - || }\nL(1): A- {} men, {} A- {} men, {} A- {} {} {} men.\nL(2): 阿{}们，{}阿{}们，{}阿{}{}{}们。`,
-    held: true,
+    left: [],
   });
   // as jpFun 1.x reads it: nothing under a held beat, nothing left over
   assert.deepEqual(runJianpu(jp as never, turn(old).text, { draw: false }).problems.map((p) => p.code), []);
@@ -71,7 +72,7 @@ test('@br(2) becomes @br() @br(); @pagebreak() becomes @page(); * _ ^ in the wor
 });
 
 test('a melody jpFun can’t read is kept, with its line breaks turned', () => {
-  assert.deepEqual(turn(`@meter(4)\nN: { 1 - 2 | @br(2) 3 }\nL: a b c`), { text: `@meter(4)\nN: { 1 - 2 | @br() @br() 3 }\nL: a b c`, held: false });
+  assert.deepEqual(turn(`@meter(4)\nN: { 1 - 2 | @br(2) 3 }\nL: a b c`), { text: `@meter(4)\nN: { 1 - 2 | @br() @br() 3 }\nL: a b c`, left: ['held'] });
 });
 
 test('a database from before: every melody is marked, turned once on the next start, and the change is logged by Canon', async () => {
@@ -87,11 +88,11 @@ test('a database from before: every melody is marked, turned once on the next st
   const old = `${B}N: { 5 - 3 1 | @br(2) 2 - - - || }\nL: Lord, hear our prayer.`;
   const typed = `${B}N: { 5 - 3 1 | 2 - - - || }\nL: Lord, {} hear our prayer.`;
   const [a, b, c, e] = ['From Before', 'Typed Today', 'Unreadable', 'Changed Meanwhile'].map((t) => newSong(t).id);
-  mel.setMelody(a, old, { written_for_old_jpfun: true });
+  mel.setMelody(a, old, { notation: 0 });
   mel.setMelody(b, typed);
-  mel.setMelody(c, `@meter(4)\nN: { 1 - 2 }\nL: a b`, { written_for_old_jpfun: true });
-  mel.setMelody(e, old, { written_for_old_jpfun: true });
-  assert.deepEqual([a, b, c, e].map(notation), [0, 1, 0, 0]);
+  mel.setMelody(c, `@meter(4)\nN: { 1 - 2 }\nL: a b`, { notation: 0 });
+  mel.setMelody(e, old, { notation: 0 });
+  assert.deepEqual([a, b, c, e].map(notation), [0, 2, 0, 0]);
   // a musician saves while the old ones are being turned: theirs is kept
   const turning = asSystem(upgradeMelodies);
   mel.setMelody(e, typed);
@@ -100,11 +101,11 @@ test('a database from before: every melody is marked, turned once on the next st
   assert.equal(mel.melodyFor(b), typed);
   assert.equal(mel.melodyFor(c), `@meter(4)\nN: { 1 - 2 }\nL: a b`, 'kept as written');
   assert.equal(mel.melodyFor(e), typed);
-  assert.deepEqual([a, b, c, e].map(notation), [1, 1, 1, 1]);
+  assert.deepEqual([a, b, c, e].map(notation), [2, 2, 2, 2]);
   const log = all<{ user_name: string; via: string; summary: string; changes: string }>('SELECT user_name, via, summary, changes FROM change_log WHERE entity = ? AND entity_id = ?', 'songs', a);
   assert.equal(log.length, 1);
   assert.equal(log[0].user_name, 'Canon');
-  assert.match(log[0].summary, /jpFun 1\.x/);
+  assert.match(log[0].summary, /jpFun 2\.0/);
   assert.match(log[0].changes, /@br\(2\)/, 'the melody as it was is in the change log');
   // once: the next start changes nothing (turning twice would add {} twice)
   assert.deepEqual(await asSystem(upgradeMelodies), { changed: 0, kept: 0 });
@@ -112,7 +113,7 @@ test('a database from before: every melody is marked, turned once on the next st
   // a melody saved again is today's
   run('UPDATE song_melodies SET notation = 0 WHERE song_id = ?', b);
   mel.setMelody(b, `${typed}\n% checked`);
-  assert.equal(notation(b), 1);
+  assert.equal(notation(b), 2);
 });
 
 test('a library file from an older Canon: its melodies are turned; one from this Canon is not', async () => {
@@ -121,11 +122,11 @@ test('a library file from an older Canon: its melodies are turned; one from this
   mel.setMelody(song.id, typed);
   const read = (buf: Buffer) => JSON.parse(zlib.gunzipSync(buf).toString('utf8')) as { melody_notation?: number; songs: { title: { en?: string }; melody?: string }[] };
   const file = read(exportLibrary());
-  assert.equal(file.melody_notation, 2);
+  assert.equal(file.melody_notation, 3);
   // this Canon's file: as typed
   mel.setMelody(song.id, '');
   importLibrary(exportLibraryOf(file));
-  assert.equal(notation(song.id), 1);
+  assert.equal(notation(song.id), 2);
   assert.deepEqual(await upgradeMelodies(), { changed: 0, kept: 0 });
   assert.equal(mel.melodyFor(song.id), typed);
   // an older Canon's file (no melody_notation), with the melody as it was written then
@@ -136,6 +137,79 @@ test('a library file from an older Canon: its melodies are turned; one from this
   assert.equal(notation(song.id), 0);
   assert.deepEqual(await upgradeMelodies(), { changed: 1, kept: 0 });
   assert.equal(mel.melodyFor(song.id), typed);
+});
+
+// ---------------------------------------------------------------- 0.25.1: from jpFun 1.4.0 to 2.0.0
+
+const P = '@1(C4)\nN: ';
+/** Each note's sound (a MIDI number) in today's jpFun, in order. What 1.4.0 gave is written beside each melody below. */
+const sounds = (source: string) => [...jp.compileScore(source).lowering.astToTemporal].filter(([n]) => n instanceof jp.NoteNode)
+  .map(([, t]) => (t as unknown as { resolvedMidi: number | null }[])[0].resolvedMidi);
+
+test('brackets that moved notes by an octave become , and \' on each note, and it sounds as it did', () => {
+  const cases: [string, string, number[]][] = [
+    ['(5) 5', '5, 5', [55, 67]],
+    ['[5] 5', "5' 5", [79, 67]],
+    ['((5)) 5 [1 2] 3', "5,, 5 1' 2' 3", [43, 67, 72, 74, 64]],
+    // on their own, over bars and new lines, and never closed
+    ['(5 6 | @br() 5', '5, 6, | @br() 5,', [55, 57, 55]],
+    // on notes with marks of their own, letters, half beats and dots, held beats and rests
+    ["(5,) (1') (#4,) (C#4) ([5])", '5,, 1 #4,, C#3 5', [43, 60, 42, 49, 67]],
+    ['(5/ 6/) (5)/ (3. 0 - 5)', '5,/ 6,/ 5,/ 3,. 0 - 5,', [55, 57, 55, 52, 55].flatMap((n, i) => (i === 4 ? [NaN, n] : [n]))],
+    // what a { … } moved ends with it
+    ['{(5 6} 5', '{5, 6,} 5', [55, 57, 67]],
+    ['5(6)#3', '5 6, #3', [67, 57, 65]],
+  ];
+  for (const [old, now, midi] of cases) {
+    const r = up.upgradeMelodySource(jp as never, P + old, 1);
+    assert.deepEqual(r, { text: P + now, left: [] }, old);
+    assert.deepEqual(sounds(r.text).filter((n) => n != null), midi.filter((n) => !Number.isNaN(n)), old);
+  }
+  // each part by itself; words, quoted text and comments keep their brackets
+  assert.equal(up.upgradeMelodySource(jp as never, '@1(C4)\nN(alto): (5 6 % (low)\nL(1): (one) [two]\nN: 5 @text("(x)") 1', 1).text, '@1(C4)\nN(alto): 5, 6, % (low)\nL(1): (one) [two]\nN: 5 @text("(x)") 1');
+  // one never closed stops at the end of its part
+  for (const from of [0, 1]) assert.equal(up.upgradeMelodySource(jp as never, '@1(C4)\nN: (5 6\nN: 5 1', from).text, '@1(C4)\nN: 5, 6,\nN: 5 1');
+  // nothing to do: a melody without them is not touched, whatever else it has
+  const plain = `${B}N: { 5@a - | 5@b @/(1 2) @up(1, 3) 1/. | } @tie(a, b)\nL(R): Lord* (all) ^ {} have`;
+  assert.deepEqual(up.upgradeMelodySource(jp as never, plain, 1), { text: plain, left: [] });
+});
+
+test('brackets that can’t be turned safely are left, and said', () => {
+  for (const odd of ['@/((6,) 5) 1', '(@n(5) 6) 1']) assert.deepEqual(up.upgradeMelodySource(jp as never, P + odd, 1), { text: P + odd, left: ['octaves'] }, odd);
+});
+
+test('an open ending and @adjust are written today’s way', () => {
+  const v = (end: string) => `${P}|: 1 2 | 3@a 4@b :| 5@c 1@d || @volta(a, b, 1) @volta(c, d, 2${end})`;
+  assert.equal(up.upgradeNamedValues(v(', open=true')), v(', open=d'));
+  assert.equal(up.upgradeNamedValues(v(', open=false')), v(''));
+  assert.deepEqual(jp.compileScore(up.upgradeNamedValues(v(', open=true'))).diagnostics, []);
+  assert.ok(jp.compileScore(v(', open=true')).diagnostics.length, 'unturned, jpFun looks for a label called true');
+  assert.equal(up.upgradeNamedValues(`${P}@adjust(1, dw=6px, dh=2em) @adj(2, 1px, 2px, 4px, 3px) @adjust(3, dx=1px)`), `${P}@adjust(1, dl=3px, dr=3px, db=2em) @adj(2, 1px, 2px, dl=2px, dr=2px, db=3px) @adjust(3, dx=1px)`);
+});
+
+test('melodies saved with jpFun 1.4.0 are turned on the next start, without the steps for older ones', async () => {
+  const [a, b] = ['Low Notes', 'Two Endings'].map((t) => newSong(t).id);
+  // @br(2) and * are today's notation already: kept
+  mel.setMelody(a, `${B}N: { (5 6) 1 2 | @br(2em) 3 - - - || }\nL: One* two* three four five`, { notation: 1 });
+  mel.setMelody(b, `${B}N: { 1 2 3 4 || }`, { notation: 1 });
+  assert.deepEqual(await asSystem(upgradeMelodies), { changed: 1, kept: 0 });
+  assert.equal(mel.melodyFor(a), `${B}N: { 5, 6, 1 2 | @br(2em) 3 - - - || }\nL: One* two* three four five`);
+  assert.deepEqual([a, b].map(notation), [2, 2]);
+  // written today, ( ) is a slur and stays one
+  mel.setMelody(b, `${B}N: { (1 2) 3 4 || }`);
+  assert.deepEqual(await asSystem(upgradeMelodies), { changed: 0, kept: 0 });
+  assert.equal(mel.melodyFor(b), `${B}N: { (1 2) 3 4 || }`);
+});
+
+test('a library file of Canon 0.21.6 to 0.25.0: its brackets are turned', async () => {
+  const song = newSong('A Carried Low Tune');
+  mel.setMelody(song.id, `${B}N: { 5 1 2 3 || }`);
+  const file = JSON.parse(zlib.gunzipSync(exportLibrary()).toString('utf8')) as { melody_notation?: number; songs: { title: { en?: string }; melody?: string }[] };
+  mel.setMelody(song.id, '');
+  importLibrary(exportLibraryOf({ ...file, melody_notation: 2, songs: file.songs.map((x) => (x.title.en === 'A Carried Low Tune' ? { ...x, melody: `${B}N: { (5) 1 2 3 || }` } : x)) }));
+  assert.equal(notation(song.id), 1);
+  assert.deepEqual(await upgradeMelodies(), { changed: 1, kept: 0 });
+  assert.equal(mel.melodyFor(song.id), `${B}N: { 5, 1 2 3 || }`);
 });
 
 function exportLibraryOf(file: unknown): Buffer {

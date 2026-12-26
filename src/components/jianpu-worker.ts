@@ -20,7 +20,7 @@ self.onmessage = (e: MessageEvent<{ id: number; source: string }>) => {
       svgOptions: { background: '#fff' },
     });
   } catch (err) {
-    result = { svgs: [], problems: [{ code: 'E_BUG', error: true, line: 1, column: 1, message: String((err as Error)?.message ?? err) }], changed: [], autoBreaks: 0, lineCount: 0 };
+    result = { svgs: [], problems: [{ code: 'C_BUG', error: true, line: 1, column: 1, message: String((err as Error)?.message ?? err) }], changed: [], autoBreaks: 0, lineCount: 0 };
   }
   (self as unknown as Worker).postMessage({ id: e.data.id, result });
 };

@@ -9,8 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { GetPromptResult } from '@modelcontextprotocol/sdk/types.js';
+import type { GetPromptResult, McpServer } from '@modelcontextprotocol/server';
 import type { Lang, MelodyAccess, ModuleAccess, ModuleKey } from '../shared/types.ts';
 import { langInfo } from '../shared/languages.ts';
 import { SEASONS, seasonOf } from '../shared/season.ts';
@@ -544,7 +543,7 @@ export const PROMPTS: PromptDef[] = [
       `1. Find the song: canon_search_library {"q":${a.song ? q(a.song) : '"…"'},"type":"songs"}, then canon_melody {"song_id":…} — it says whether the song may be done here and shows any melody it has already.`,
       '2. The tune: if sheet music is shared on this connection, canon_sheet_music {"song_id":…,"pictures":true} and read the pages (key, time signature, notes, where the lines break). Otherwise ask the user for the tune (a photo of the hymnal page, or the numbers). Never guess a melody from memory.',
       '3. The words: canon_get_library_item {"type":"song","id":…} for the stanzas. Write one L: line per stanza and language, named after the stanza (L(1):, L(2):, L(R): for a refrain; a plain L: only for a one-verse song), one syllable per note (English: split words with "- ", e.g. "bless- ings"; Chinese: one character per note). Only the stanzas the hymnal prints under the music, unless the user asks for more.',
-      '4. Write the jianpu text: @1(key) and @meter(n, d) first, then N: { … } with a @br() where the hymnal starts a new line, then the L: lines. A rest (0) and a held beat (-) each take a word like a note: put {} in the L: lines for each rest and each held beat that has words after it (and for the second note of a tie or of a syllable held over two notes), or the words after it slip one place early. Leave @br() empty: a number in it is not a count of lines.',
+      '4. Write the jianpu text: @1(key) and @meter(n, d) first, then N: { … } with a @br() where the hymnal starts a new line, then the L: lines. A rest (0) and a held beat (-) each take a word like a note: put {} in the L: lines for each rest and each held beat that has words after it (and for each note after the first under a slur or tie), or the words after it slip one place early. Leave @br() empty: a number in it is not a count of lines. Put a slur or a tie in parentheses, (1 2); they never mean a low note: that is a comma, 5,.',
       '5. Check it: canon_melody {"source":…}. Fix every error; fix warnings too unless you are sure (a short first bar before an upbeat is fine). Check again until ok is true.',
       '6. Show the user the text and a short summary (key, time signature, lines, stanzas), and ask before saving. If the song already has a melody, say what would change — replace it only if they agree.',
       '7. Save: canon_save_melody {"song_id":…,"source":…} (with "replace":true only after a yes). Ask the user to look at the drawing in Library → the song → Melody in numbered notation, and to compare it with the hymnal.',
@@ -572,7 +571,7 @@ export function allowedPrompts(levels: Record<ModuleKey, ModuleAccess>, pii: boo
 export function registerPrompts(server: McpServer, ctx: PromptCtx) {
   const prompts = allowedPrompts(ctx.levels, ctx.pii, ctx.melodies);
   for (const p of prompts) {
-    const argsSchema = Object.fromEntries(Object.entries(p.args).map(([k, d]) => [k, z.string().max(200).optional().describe(d)]));
+    const argsSchema = z.object(Object.fromEntries(Object.entries(p.args).map(([k, d]) => [k, z.string().max(200).optional().describe(d)])));
     server.registerPrompt(p.name, { title: p.title, description: p.description, argsSchema }, (args: PromptArgs): GetPromptResult => ({
       description: p.title,
       messages: [{ role: 'user', content: { type: 'text', text: p.build(args ?? {}, ctx) } }],

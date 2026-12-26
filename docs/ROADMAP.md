@@ -52,10 +52,11 @@ What is planned for Canon after v0.17. Plans change: each release is scoped in d
 | 0.22.1 | Several roles for one account; claims approvers shown in User accounts — done, released in 0.24.1 (below) |
 | 0.23.0 | Off-site backups to S3-type storage, beside Google Drive — done, released in 0.24.1; one real bucket still to be tried (below) |
 | 0.23.1 | AI assistants read sheet music kept as PDFs, page by page as pictures — done, released in 0.24.1 |
-| 0.24.0 | AI assistants: bulletin and slide templates customised through the connection, and Canon's skill delivered by it — done, released in 0.24.1; Claude Code reads the skill when told to, but doesn't load it by itself (below) |
+| 0.24.0 | AI assistants: bulletin and slide templates customised through the connection, and Canon's skill delivered by it — done, released in 0.24.1; Claude Code loads the skill by itself from 0.25.0 (below) |
 | 0.24.1 | Backups over 30 MB reach S3-type storage; the recovery key prints with its QR code. The first release since 0.21.9 — done |
 | 0.24.2 | QR labels printed for many books at once, by ticks or only the ones not printed yet; clearer names for Co-workers and Volunteers — done; a printed sheet still to be scanned (below) |
-| 0.25.0 | AI connection: the newer MCP version (2026-07-28), beside today's — planned (below) |
+| 0.25.0 | AI connection: the newer MCP version (2026-07-28), beside the earlier ones, and Claude Code loads Canon's skill by itself — done, released in 0.25.1; claude.ai still to be tried (below) |
+| 0.25.1 | jpFun 2.0.0: slurs and ties in parentheses; melodies that used brackets for octaves are rewritten once so they look and sound the same — done (below) |
 
 **Scope:** Canon stays focused on worship and church records — planning services, the library, the rota, service records and the church's own administration. It is not meant to become a full church CRM: there is no per-person giving (pledges, envelopes, giving statements), and churches that use a CRM can bring their member list in by CSV.
 
@@ -333,18 +334,28 @@ Decided and released (2026-12-26). A printed sheet is still to be scanned in a r
 
 ## 0.25.0 — The newer MCP version
 
-Decided (2026-12-25). Not started.
+Decided (2026-12-25), built (2026-12-26), released in 0.25.1.
 
-Canon speaks MCP up to version 2025-11-25, with the 1.x library (`@modelcontextprotocol/sdk`). Newer AI apps try 2026-07-28 first and fall back, so nothing is broken today; but the fallback may not stay for ever, and Claude Code asks a server for its skills only over the newer version.
+Canon spoke MCP up to version 2025-11-25, with the 1.x library, which gets fixes only until about the end of January 2027. Newer AI apps try 2026-07-28 first.
 
-1. **Find out why the skill isn't asked for.** A small test server on the newer version, offering Canon's skill, wasn't asked for it by Claude Code 2.1.355 either (`docs/ACCEPTANCE.md`, section S4). The answer tells whether the upgrade brings the skill to Claude Code or is upkeep only.
-2. **Move to the new library** (`@modelcontextprotocol/server`) and answer both versions, so existing connections keep working without connecting again. The tools, their names and arguments stay as they are.
-3. **Test both versions:** signing in and renewing, each permission level, read-only connections, the limits, and every tool, prompt and resource; then by hand in Claude Code and claude.ai.
+1. **Why the skill wasn't asked for:** Claude Code asks only over the newer version, and `claude -p`, used in the trials, never loads skills from a connection.
+2. **The new library** (`@modelcontextprotocol/server`) answers both versions at the same address. Tools, their names and arguments stay as they were: 91 answers recorded before and after differ only in the wording of errors and in a few fields of the protocol itself.
+3. **Tested on both versions** (`tests/mcp-versions.test.ts`): permission levels, read-only connections, the activity log, playbooks, guides and the skill. A connection made with 0.24.2 worked on both after the update, and renewed. Claude Code 2.1.355 used Canon over the newer version and loaded the skill by itself (`docs/ACCEPTANCE.md`, section S4).
 
-*Done when* the same tests pass over both versions, a connection made before the upgrade still works after it, and Claude Code and claude.ai have each used Canon over the newer version, or the write-up says which can't yet.
+*Done when* claude.ai has used it too, or the write-up says that it can't yet.
+
+## 0.25.1 — jpFun 2.0.0
+
+Decided, built and released (2026-12-26).
+
+- **Slurs:** `(1 2)`. jpFun 2.0.0 took the parentheses, which were octave marks until then.
+- **Saved melodies** are rewritten once (`server/lib/jianpu-upgrade.ts`), as for 0.21.6. Checked against jpFun 1.4.0 and 0.8.0 themselves on thousands of random melodies with brackets: every one that was rewritten kept each note's pitch and length. The bundled hymns draw the same.
+
+*Done when* the first start on a church's own data has rewritten its melodies, or found none to rewrite.
 
 ## Later
 
+- **AI apps that say who they are with an address** (Client ID Metadata Documents) instead of registering with Canon. MCP 2026-07-28 prefers it; registering stays at least until the middle of 2027.
 - **Melodies in the FreeShow export** (after 0.21.3): the stanza's melody above its words, as on Canon's own slides and in the PowerPoint download.
-- **Melodies from MusicXML** (jpFun already reads it): a hymn's melody brought in from a MusicXML file instead of typed.
+- **Melodies from MusicXML** (jpFun's separate package `@jpfun/convert` reads it): a hymn's melody brought in from a MusicXML file instead of typed.
 - **Child check-in and pick-up** for Sunday school: name labels and a collection code for the guardian.

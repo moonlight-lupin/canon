@@ -12,8 +12,11 @@ import { logChange } from './changelog.ts';
 
 export { MAX_MELODY_CHARS };
 
-/** The notation a melody saved now is written in: 1 = jpFun 1.x (0.21.6). 0 = jpFun 0.8.0, from before. */
-export const NOTATION = 1;
+/**
+ * The notation a melody saved now is written in: 2 = jpFun 2.0.0 (0.25.1). From before: 1 = jpFun 1.4.0 (0.21.6), 0 = jpFun
+ * 0.8.0. (The column's default is 1: a melody saved before 0.25.1 has 0 or 1.)
+ */
+export const NOTATION = 2;
 
 export const melodyFor = (songId: number): string | null =>
   get<{ source: string }>('SELECT source FROM song_melodies WHERE song_id = ?', songId)?.source ?? null;
@@ -21,10 +24,10 @@ export const melodyFor = (songId: number): string | null =>
 /**
  * Save a song's melody; an empty one removes it. Returns what is kept: Chinese-keyboard punctuation in the notes is kept
  * as the notation's own ("，" → ","), and a melody that asks for more than a hymn ever needs (it would freeze the pages
- * that draw it) is refused — shared/jianpu-prep.ts. `written_for_old_jpfun`: it comes from a Canon before 0.21.6 (a
- * library file): kept as it is and marked, for server/repo/melody-upgrade.ts to turn into today's notation.
+ * that draw it) is refused — shared/jianpu-prep.ts. `notation`: it comes from an older Canon (a library file) and
+ * is written in that notation: kept as it is and marked, for server/repo/melody-upgrade.ts to turn into today's notation.
  */
-export function setMelody(songId: number, source: string, o: { written_for_old_jpfun?: boolean } = {}): string | null {
+export function setMelody(songId: number, source: string, o: { notation?: number } = {}): string | null {
   const song = get<{ title: string }>('SELECT title FROM songs WHERE id = ?', songId);
   if (!song) throw new NotFound('That song does not exist.');
   const text = normalizeJianpu(source.replace(/\r\n?/g, '\n').replace(/\s+$/, '')).text;
@@ -36,7 +39,7 @@ export function setMelody(songId: number, source: string, o: { written_for_old_j
   if (text) {
     run(`INSERT INTO song_melodies (song_id, source, notation) VALUES (?, ?, ?)
          ON CONFLICT (song_id) DO UPDATE SET source = excluded.source, notation = excluded.notation, updated_at = datetime('now')`,
-    songId, text, o.written_for_old_jpfun ? 0 : NOTATION);
+    songId, text, o.notation ?? NOTATION);
   } else {
     run('DELETE FROM song_melodies WHERE song_id = ?', songId);
   }

@@ -2,7 +2,7 @@
 // people.ts, groups.ts) exports a ToolDef[] array which server/mcp.ts merges into the tool table.
 import { isSqliteError } from '../lib/sqlite.ts';
 import { z, ZodError } from 'zod';
-import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
+import type { ToolAnnotations } from '@modelcontextprotocol/server';
 import type { FieldPrivacy, ModuleAccess, ModuleKey } from '../../shared/types.ts';
 import type { OptionalModule } from '../../shared/modules.ts';
 import { RefError } from '../../shared/bible.ts';

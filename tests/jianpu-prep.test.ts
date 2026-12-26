@@ -105,19 +105,22 @@ test('words left over are reported at their L: line; a held syllable ({}) and a 
 // docs/JIANPU-NOTATION.md, wordsOffNotes — and melodies already saved need turning, as in 0.21.6.
 test('jpFun gives a word to each note, rest (0), held beat (-) and tied note, but none to a whole-bar rest', () => {
   const under = (notes: string, words: string) => {
-    const r = jp.compileScore(`${B}N: { ${notes} }\nL: ${words}`, {}) as unknown as {
-      layout: { objects: { ast?: { name?: string }; box: { x: number }; ports: { lyric?: { x: number } } }[]; attachments: { kind?: string; regions?: { runs?: { text: string }[]; x: number; w: number }[] }[] };
+    const src = `${B}N: { ${notes} }\nL: ${words}`;
+    const r = jp.compileScore(src, {}) as unknown as {
+      layout: { hosts: { node: { ast?: { name?: string } }; box: { x: number }; ports: { lyric?: { x: number } } }[]; attachments: { kind?: string; regions?: { sourceSpan?: { start: number; end: number }; x: number; w: number }[] }[] };
     };
     const at = (x: number) => {
-      const o = r.layout.objects.find((n) => n.ports.lyric && Math.abs(n.box.x + n.ports.lyric.x - x) < 1);
-      return o ? (o.ast instanceof jp.DashNode ? '-' : o.ast?.name) : undefined;
+      const o = r.layout.hosts.find((n) => n.ports.lyric && Math.abs(n.box.x + n.ports.lyric.x - x) < 1);
+      return o ? (o.node.ast instanceof jp.DashNode ? '-' : o.node.ast?.name) : undefined;
     };
-    return r.layout.attachments.filter((a) => a.kind === 'lyrics').flatMap((a) => a.regions ?? []).map((g) => `${(g.runs ?? []).map((x) => x.text).join('')}:${at(g.x + g.w / 2)}`).join(' ');
+    return r.layout.attachments.filter((a) => a.kind === 'lyrics').flatMap((a) => a.regions ?? []).map((g) => `${src.slice(g.sourceSpan!.start, g.sourceSpan!.end)}:${at(g.x + g.w / 2)}`).join(' ');
   };
   assert.equal(under('1 2 0 3 | 4 - - - |', 'a b c d e f g h'), 'a:1 b:2 c:0 d:3 e:4 f:- g:- h:-');
   assert.equal(under('1 2 0 3 | 4 - - 5 |', 'a b {} c d {} {} e'), 'a:1 b:2 c:3 d:4 e:5');
   assert.equal(under('1 Z 2 3 | @rest() | 4 - - - |', 'a b c d e'), 'a:1 b:0 c:2 d:3 e:4');
   assert.equal(under('1 2 3 5@a | 5@b 4 3 2 | @tie(a, b)', 'a b c d e f'), 'a:1 b:2 c:3 d:5 e:5 f:4');
+  // 0.25.1: a slur in parentheses, the same
+  assert.equal(under('(1 2) 3 (5 | 5) 4 3 2 |', 'a {} b c {} d'), 'a:1 b:3 c:5 d:4');
 });
 
 test('a word under a held beat is reported at its L: line, with the first one; {} for the held beat is not', () => {

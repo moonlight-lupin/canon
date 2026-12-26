@@ -20,7 +20,7 @@ let server: http.Server | null = null;
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP'] as const) process.on(sig, () => (server ? stop(server, sig) : process.exit(0)));
 
 await seed();
-// melodies written for jpFun 0.8.0 (before 0.21.6), in today's notation before anyone sees them
+// melodies written for an earlier jpFun (before 0.25.1), in today's notation before anyone sees them
 await asSystem(upgradeMelodies);
 sweepScratch();
 // two-step secrets kept in plain (before 0.19.9, or before this Canon was encrypted): sealed with its keys

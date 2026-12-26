@@ -2,9 +2,9 @@
 
 How to write a song's melody for `canon_melody` and `canon_save_melody`. Canon draws melodies with
 [jpFun](https://github.com/madderscientist/jpFun) (Apache-2.0); this is a short guide, in our words, to the part of its
-notation a hymn needs. jpFun's own full reference (in Chinese) is its `grammar.md`. This describes jpFun 1.4.0 (Canon
-0.21.6); two things differ from what Canon drew with before — **a held beat (`-`) now takes a word**, and **`@br()`
-takes no count of lines** — both below.
+notation a hymn needs. jpFun's own full reference (in Chinese) is its `grammar.md`. This describes jpFun 2.0.0 (Canon
+0.25.1). If you know an older version: **parentheses are a slur or a tie** (they moved notes down an octave before), **a
+held beat (`-`) takes a word**, and **`@br()` takes no count of lines**. All three are below.
 
 Check every melody with `canon_melody {"source": …}` before saving it. Its problems come back by line and column, in
 plain English.
@@ -48,7 +48,12 @@ A plain note is one beat (a crotchet). Then:
 | `1 -` | the note held one more beat (a minim); `1 - - -` is four beats. A `-` can carry a note over a bar line: `3 - | - 2`. Each `-` takes a word: write `{}` for it |
 | `1/` | half a beat (a quaver); `1//` a quarter beat (a semiquaver) |
 | `1.` | dotted: one and a half beats; `1/.` a dotted quaver |
-| `5@a … 5@b` with `@tie(a, b)` after the notes | a tie: the same note held over, sung as one (its second note still takes a word: write `{}` for it) |
+| `(5 6)` | a slur: a curve from the first note to the last, for one syllable sung over them. Every note in it still takes a word: write `{}` for each after the first |
+| `(5 - \| 5)` | a tie, written the same way: the same note held over, sung as one, also over a bar line or `@br()` |
+
+Write what belongs to a note inside the parentheses, with it: `(1/ 2/)`, not `(1 2)/`. One note alone in parentheses is
+pointed out (`W_TIE_SINGLE_ENDPOINT`): `(5)` is **not** a low 5, write `5,`. Square brackets mean nothing. Curves can share a
+note: `(1 (2) 3)` joins 1 to 2 and 2 to 3. (The longer form still works: `5@a … 5@b`, with `@tie(a, b)` after the notes.)
 
 Bar lines: `|` a bar line, `||` a double bar (the end), `|:` and `:|` repeat signs.
 
@@ -89,7 +94,7 @@ lines, write `@br() @br()`; for more room above a line, give a size: `@br(2em)`.
 - **English**: separate words with spaces, and split a word into syllables with a hyphen and a space: `bless- ings`,
   `crea- tures`. The hyphen is printed.
 - **A syllable held over two different notes** (a slur), **or over a tie**: write `{}` for the second note, which gives
-  it no word: `L: a {} b c`.
+  it no word: `(1 2) 3 4` with `L: a {} b c`.
 - **Two characters on one note**: wrap them in braces: `{你好}`.
 - Keep each `L:` on one source line.
 - More words than notes: the words left over are not drawn, and the check says so (`C_WORDS_LEFT_OVER`, with the first

@@ -4,6 +4,22 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 
 "Database" lines say when a version upgrades the database. Canon does this by itself on start and keeps a copy of the database from before (from 0.11.0).
 
+## 0.25.1 — Slurs in melodies: jpFun 2.0.0
+
+- **Slurs and ties are easy to write:** put the notes in parentheses, `(1 2)`. It works over a bar line and a new line too. The labelled form (`@tie`) still works.
+- **Melodies already saved look and sound the same.** Before, brackets moved notes by an octave; jpFun 2.0.0 gave parentheses their new meaning. The first time this version starts, Canon rewrites the melodies that used brackets, putting a comma or an apostrophe on each note. The melody as it was stays in the Change log. Backups and library files from an older Canon are rewritten the same way.
+- **A melody Canon can't rewrite safely** (brackets inside a function) is kept as typed and named in Canon's window or log.
+- **Clear messages** for a parenthesis left open, one note alone in parentheses, and a `/` written outside them.
+- Also rewritten: an open ending (`@volta(…, open=true)`) and `@adjust`'s `dw` and `dh`, which jpFun now writes another way.
+- jpFun 2.0.0 (Apache-2.0) is pinned to that exact version; 1.4.0 before. The database's version doesn't change. Going back: [docs/UPGRADING.md](docs/UPGRADING.md).
+
+## 0.25.0 — AI apps get Canon's skill by themselves, over the newer MCP version (first released in 0.25.1)
+
+- **The newer MCP version (2026-07-28)**, beside the ones Canon already spoke, at the same address. Newer AI apps use it by themselves; older ones go on as before. Connections made earlier keep working: nobody has to connect again.
+- **Claude Code loads Canon's skill from Canon itself**, always the one for this version. It asks for skills only over the newer version, so until now the skill had to be installed by hand.
+- The tools, what each account may do, and the activity log are the same on both versions. An app is told never to keep one person's list of tools for another.
+- Underneath, Canon moved to the new MCP library; the old one gets fixes only until about the end of January 2027.
+
 ## 0.24.2 — Labels for many books at once, and clearer names for two pages
 
 - **QR labels for many books at once:** **Print labels** on the lending library's Catalogue tab prints every copy of the books listed there. Before, labels were printed one book at a time. In the library and the asset register, tick rows to print only those.

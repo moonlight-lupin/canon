@@ -11,7 +11,7 @@ import { all, db, get, tx } from '../db.ts';
 import { BadRequest } from '../lib/table.ts';
 import * as lib from './library.ts';
 import { addScore, scoreData, scoresFor } from './scores.ts';
-import { melodyFor, setMelody } from './melodies.ts';
+import { melodyFor, NOTATION, setMelody } from './melodies.ts';
 import { createBlock, listBlocks, setBlockImage } from './presentation.ts';
 import { backgroundKey, backgroundByName, backgrounds as bgTable, saveBackground } from './backgrounds.ts';
 import { imageIdsByName, imageKey, images as imageTable, saveImage, updateImage } from './images.ts';
@@ -20,8 +20,11 @@ export const LIBRARY_FORMAT = 'canon-library';
 const VERSION = 1;
 
 interface FileBlob { mime: string; data: string }
-/** The notation its melodies are written in: 2 = jpFun 1.x (Canon 0.21.6). A file without it is from before (jpFun 0.8.0). */
-const MELODY_NOTATION = 2;
+/**
+ * The notation its melodies are written in: 3 = jpFun 2.0.0 (Canon 0.25.1), 2 = jpFun 1.4.0 (0.21.6). A file without it is
+ * from before (jpFun 0.8.0). One more than song_melodies.notation (NOTATION in melodies.ts).
+ */
+const MELODY_NOTATION = NOTATION + 1;
 
 interface LibraryFile {
   format: string;
@@ -201,7 +204,7 @@ export function importLibrary(buf: Buffer, o: { dryRun?: boolean; biblePermissio
         if (!o.dryRun) {
           try {
             // from an older Canon: kept as written, then turned into today's notation (the route does it)
-            setMelody(songId, melody, { written_for_old_jpfun: (f.melody_notation ?? 1) < MELODY_NOTATION });
+            setMelody(songId, melody, { notation: Math.max(0, Math.min(f.melody_notation ?? 1, MELODY_NOTATION) - 1) });
           } catch (e) {
             sum.problems.push(`${titleKey(s.title)}: ${(e as Error).message}`);
           }

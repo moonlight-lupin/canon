@@ -1,6 +1,6 @@
 // What jpFun's problems mean, in Canon's words (0.21.0). jpFun writes its messages in Chinese; each has a stable code
 // and, from jpFun 0.8.0, its details as params (asked for upstream: madderscientist/jpFun issue 4; the codes here are
-// those of jpFun 1.4.0, pinned from Canon 0.21.6). For the codes
+// those of jpFun 2.0.0, pinned from Canon 0.25.1). For the codes
 // someone typing a hymn meets, this gives an English sentence (translated like any other: t() on screen) with jpFun's
 // details in it. Other codes keep jpFun's own message. Used by the song editor; English for AI assistants.
 
@@ -30,8 +30,14 @@ export const JIANPU_HINTS: Record<string, string> = {
   W_EMPTY_LYRIC: 'A line of words is empty.',
   E_BREAK_INSIDE_EVENT: 'A line break cuts through a note that is still sounding. Move the @br() to a bar line.',
   E_PAGE_OVERFLOW: 'A line is too tall for the page.',
-  E_BUG: 'jpFun could not read this (a fault in jpFun itself).',
-  // Canon's own (shared/jianpu-prep.ts)
+  // parentheses are a slur or tie from jpFun 2.0.0 (Canon 0.25.1)
+  W_TIE_UNCLOSED: 'This ( has no closing ). Parentheses draw a slur or a tie over the notes inside: (1 2).',
+  W_TIE_UNMATCHED_CLOSE: 'This ) has no ( before it. Parentheses draw a slur or a tie over the notes inside: (1 2).',
+  W_TIE_SINGLE_ENDPOINT: 'There is one note inside these parentheses: a slur or a tie needs two or more, as in (1 2). For an octave lower write a comma after the note (5,), for an octave higher an apostrophe (5\').',
+  W_TIE_EMPTY: 'There is no note inside these parentheses.',
+  W_DIV_NO_TARGET: 'This / has no note just before it. Inside a slur, write it with its note: (1/ 2/).',
+  // Canon's own (shared/jianpu-prep.ts; C_BUG: jpFun failed without a problem of its own to show)
+  C_BUG: 'jpFun could not read this (a fault in jpFun itself).',
   C_BR_NUMBER: 'In @br({value}), the number is the space above the next line, not a count of lines, so the lines run into each other. Write @br() for a new line (twice for an empty line between).',
   C_NUMBER_TOO_LARGE: '{value} is far larger than a melody needs (at most {max}).',
   C_TOO_MANY_BARS: 'This has {value} bars: a melody here can have up to {max}.',
@@ -45,7 +51,7 @@ export const JIANPU_HINTS: Record<string, string> = {
   C_TOO_SLOW: 'This melody takes too long to draw. Look for a very large number or a very long line.',
 };
 
-/** jpFun's params (1.4.0) under the names Canon's sentences use. */
+/** jpFun's params under the names Canon's sentences use. */
 export function jpFunVars(params: Record<string, string> | undefined): Record<string, string> {
   const p = params ?? {};
   return {

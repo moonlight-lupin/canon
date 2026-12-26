@@ -1,7 +1,7 @@
 // Before and after jpFun draws a melody (0.21.0, from an adversarial test of the melody editor). Shared by the browser
 // (src/components/jianpu-worker.ts) and the server's check for AI assistants (server/lib/jianpu-worker.ts), so both say
-// the same. jpFun 1.4.0 from Canon 0.21.6 (0.8.0 before: server/lib/jianpu-upgrade.ts turns melodies written for it into
-// today's notation). Four things jpFun doesn't do for us:
+// the same. jpFun 2.0.0 from Canon 0.25.1 (0.8.0 until 0.21.6, then 1.4.0: server/lib/jianpu-upgrade.ts turns melodies
+// written for them into today's notation). Four things jpFun doesn't do for us:
 //  1. Chinese-keyboard punctuation — a full-width comma "，" for an octave lower, "’" for higher, "－" or "—" for a held
 //     beat, "｜" for a bar line, full-width digits — was silently dropped: wrong notes, no warning. In the notes (not the
 //     words, not quoted text) it is turned into the notation's own characters, one for one.
@@ -157,26 +157,28 @@ export function originalOffset(offset: number, at: number[]): number {
 interface Run { text?: string }
 interface LyricLine { name: string; tokens: (Run[] | null)[] }
 interface Span { start: number; end: number }
-interface Region { runs?: Run[]; x?: number; w?: number; y?: number; h?: number; line?: number; sourceSpan?: Span }
+interface Region { x?: number; w?: number; y?: number; h?: number; line?: number; sourceSpan?: Span }
+interface Ast { name?: string; lyrics?: LyricLine[]; lyricSpans?: (Span | null)[][]; constructor?: unknown }
+/** Something placed on the page (a note, a bar line …): what it is (node) and where. */
 interface LaidOut {
-  ast?: { name?: string; lyrics?: LyricLine[]; lyricSources?: ({ span?: Span | null } | undefined)[]; constructor?: unknown };
+  node?: { ast?: Ast };
   box?: { x: number; y: number; h: number };
   ports?: { lyric?: { x: number } };
 }
-/** The parts of jpFun's compileScore result read here (only these are typed; jpFun 1.4.0). */
-type Layout = { objects?: LaidOut[]; attachments?: { kind?: string; regions?: Region[] }[]; lineOf?: (o: unknown) => number };
-type Compiled = { layout?: Layout; lowering?: { astToTemporal?: Map<NonNullable<LaidOut['ast']>, unknown> } };
+/** The parts of jpFun's compileScore result read here (only these are typed; jpFun 2.0.0). */
+type Layout = { hosts?: LaidOut[]; attachments?: { kind?: string; regions?: readonly Region[] }[]; lineOf?: (node: unknown) => number };
+type Compiled = { layout?: Layout; lowering?: { astToTemporal?: Map<Ast, unknown> } };
 
 const textOf = (runs: Run[] | null | undefined) => (runs ?? []).map((r) => r.text ?? '').join('');
-const lineOfObject = (l: Layout, o: unknown) => {
+const lineOfHost = (l: Layout, o: LaidOut) => {
   try {
-    return l.lineOf?.(o) ?? 0;
+    return l.lineOf?.(o.node) ?? 0;
   } catch {
     return 0;
   }
 };
 /** Is this laid-out object a held beat (jpFun's @dash, written -)? */
-const isHeld = (o: LaidOut) => !!(o.ast?.constructor as { def?: { name?: string[] } } | undefined)?.def?.name?.includes('dash');
+const isHeld = (o: LaidOut) => !!(o.node?.ast?.constructor as { def?: { name?: string[] } } | undefined)?.def?.name?.includes('dash');
 
 /**
  * The words jpFun drew, each with the L: line it came from (0 = the first), and the L: lines of the one part — null when
@@ -188,17 +190,15 @@ function drawnWords(compiled: unknown): { lyrics: LyricLine[]; words: { region: 
   const voices = [...((compiled as Compiled).lowering?.astToTemporal?.keys() ?? [])].filter((a) => Array.isArray(a?.lyrics) && a.lyrics.length);
   if (voices.length !== 1) return null;
   const voice = voices[0]!;
-  // a word knows where it was typed (the stanza's name before the line, which jpFun draws too, does not)
-  const regions = (l.attachments ?? []).filter((a) => a.kind === 'lyrics').flatMap((a) => a.regions ?? [])
-    .filter((g) => g.sourceSpan && g.y != null && textOf(g.runs).trim());
-  const sources = voice.lyricSources ?? [];
-  const rowBySource = (g: Region) => sources.findIndex((src) => src?.span && g.sourceSpan!.start >= src.span.start && g.sourceSpan!.start <= src.span.end);
-  // otherwise: within each line of music, the rows of words top to bottom are the L: lines in order
-  const ys = new Map<number, number[]>();
-  for (const g of regions) ys.set(g.line ?? 0, [...new Set([...(ys.get(g.line ?? 0) ?? []), Math.round(g.y!)])].sort((a, b) => a - b));
-  const words = regions.map((g) => {
-    const row = rowBySource(g);
-    return { region: g, text: textOf(g.runs), row: row >= 0 ? row : ys.get(g.line ?? 0)!.indexOf(Math.round(g.y!)) };
+  // a drawn word is known by where it was typed (the stanza's name before the line, which jpFun draws too, has no place)
+  const typed = new Map<number, { text: string; row: number }>();
+  voice.lyrics!.forEach((line, row) => line.tokens.forEach((t, i) => {
+    const span = voice.lyricSpans?.[row]?.[i];
+    if (span && textOf(t).trim()) typed.set(span.start, { text: textOf(t), row });
+  }));
+  const words = (l.attachments ?? []).filter((a) => a.kind === 'lyrics').flatMap((a) => a.regions ?? []).flatMap((g) => {
+    const word = g.sourceSpan ? typed.get(g.sourceSpan.start) : undefined;
+    return word ? [{ region: g, ...word }] : [];
   });
   return { lyrics: voice.lyrics!, words };
 }
@@ -240,9 +240,9 @@ export function wordsOffNotes(compiled: unknown, source: string): PrepProblem[] 
   const drawn = drawnWords(compiled);
   if (!drawn) return [];
   const l = (compiled as Compiled).layout ?? {};
-  const slots = (l.objects ?? [])
+  const slots = (l.hosts ?? [])
     .filter((o) => o.box && o.ports?.lyric)
-    .map((o) => ({ kind: isHeld(o) ? 'held' as const : o.ast?.name === '0' ? 'rest' as const : 'note' as const, line: lineOfObject(l, o), x: o.box!.x + o.ports!.lyric!.x }));
+    .map((o) => ({ kind: isHeld(o) ? 'held' as const : o.node?.ast?.name === '0' ? 'rest' as const : 'note' as const, line: lineOfHost(l, o), x: o.box!.x + o.ports!.lyric!.x }));
   type Found = { first: string; count: number; x: number; line: number };
   const under = { rest: [] as Found[], held: [] as Found[] };
   for (const { region: g, text, row } of drawn.words) {
@@ -278,7 +278,7 @@ export interface JpFunLike {
   renderLayoutPagesToSvg: (layout: never, options?: Record<string, unknown>) => string[];
   ErrorDiagnostic: abstract new (...a: never[]) => unknown;
 }
-/** A jpFun problem; one it stops at is thrown, carrying those it met before (`diagnostics`, itself last; jpFun 1.4.0). */
+/** A jpFun problem; one it stops at is thrown, carrying those it met before (`diagnostics`, itself last). */
 type Diag = { code?: string; message?: string; span?: { start: number }; params?: Record<string, string>; diagnostics?: readonly Diag[] };
 
 /**
@@ -433,7 +433,7 @@ export function onePage(source: string): string {
 
 export interface LineBox { top: number; bottom: number }
 
-/** Each music line's top and bottom: everything placed on it, notes and words (jpFun's layout objects and regions). */
+/** Each music line's top and bottom: everything placed on it, notes and words (jpFun's layout hosts and regions). */
 export function lineBoxes(layout: unknown): LineBox[] {
   const l = layout as Layout;
   const out: LineBox[] = [];
@@ -443,7 +443,7 @@ export function lineBoxes(layout: unknown): LineBox[] {
     b.top = Math.min(b.top, y);
     b.bottom = Math.max(b.bottom, y + h);
   };
-  for (const o of l.objects ?? []) if (o.box) add(lineOfObject(l, o), o.box.y, o.box.h);
+  for (const o of l.hosts ?? []) if (o.box) add(lineOfHost(l, o), o.box.y, o.box.h);
   for (const a of l.attachments ?? []) for (const g of a.regions ?? []) add(g.line, g.y, g.h);
   return out.filter(Boolean);
 }

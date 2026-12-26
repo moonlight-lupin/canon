@@ -1,7 +1,7 @@
 // A worker thread that checks — or draws — one melody (0.21.0; drawing 0.21.3): jpFun runs here, with a memory limit and
 // a time limit set by its caller (server/lib/jianpu-check.ts, server/lib/jianpu-image.ts), so a melody that asks for
-// too much ends this thread — never Canon itself. It also turns melodies written for jpFun 0.8.0 into today's notation
-// (0.21.6: server/lib/jianpu-upgrade.ts, asked for by server/repo/melody-upgrade.ts).
+// too much ends this thread — never Canon itself. It also turns melodies written for an earlier jpFun into today's notation
+// (0.21.6, 0.25.1: server/lib/jianpu-upgrade.ts, asked for by server/repo/melody-upgrade.ts).
 import { parentPort, workerData } from 'node:worker_threads';
 import * as jp from 'jpfun';
 import { runJianpu, type JpFunLike } from '../../shared/jianpu-prep.ts';
@@ -18,7 +18,7 @@ const textMeasurer = {
 };
 
 if (Array.isArray(workerData.upgrade)) {
-  parentPort!.postMessage((workerData.upgrade as string[]).map((source) => upgradeMelodySource(jp as unknown as JpFunForUpgrade, source)));
+  parentPort!.postMessage((workerData.upgrade as { source: string; from: number }[]).map((m) => upgradeMelodySource(jp as unknown as JpFunForUpgrade, m.source, m.from)));
   process.exit(0);
 }
 
