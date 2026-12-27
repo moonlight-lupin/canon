@@ -4,6 +4,10 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 
 "Database" lines say when a version upgrades the database. Canon does this by itself on start and keeps a copy of the database from before (from 0.11.0).
 
+## 0.25.3 — Borders on printed labels
+
+- **Labels print with a border to cut along,** in the lending library and the asset register, for those who print on plain paper. The border was on the screen but not on the paper. Untick **Borders for cutting** on the print page for sticker sheets that are cut already; Canon remembers it on that computer. A label printer prints none: each label comes out by itself.
+
 ## 0.25.2 — AI apps find Canon's skill first
 
 - **Canon's skill is easier for an AI app to find.** An app may show only the start of a skill's description, so it now begins with what people ask for: services, hymns, rota, bulletins 崇拜, members, lending, accounts, claims and reports. The rest names the parts that were missing: equipment, melodies, templates, the monthly report and administration.

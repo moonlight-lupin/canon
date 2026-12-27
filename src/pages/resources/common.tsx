@@ -166,6 +166,20 @@ export function LabelsPage({ kind }: { kind: LabelKind }) {
     }
   });
   const [start, setStart] = useState(1);
+  // lines to cut along, for plain paper; off for sheets that are cut already, where a line shows if the paper shifts
+  const [borders, setBorders] = useState(() => {
+    try {
+      return localStorage.getItem('canon.labels.borders') !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const chooseBorders = (on: boolean) => {
+    setBorders(on);
+    try {
+      localStorage.setItem('canon.labels.borders', on ? 'on' : 'off');
+    } catch { /* not remembered */ }
+  };
   const choose = (l: LabelLayout) => {
     setLayout(l);
     setStart(1);
@@ -208,6 +222,11 @@ export function LabelsPage({ kind }: { kind: LabelKind }) {
             <input type="number" min={1} max={perPage} value={start} style={{ width: 80 }} onChange={(e) => setStart(Math.max(1, Math.min(perPage, Number(e.target.value) || 1)))} />
           </Field>
         )}
+        {perPage > 1 && (
+          <label className="labels-borders" title={t('Lines to cut along, on plain paper. Untick for sticker sheets that are cut already.')}>
+            <input type="checkbox" checked={borders} onChange={(e) => chooseBorders(e.target.checked)} />{t('Borders for cutting')}
+          </label>
+        )}
         <div className="grow" />
         <span className="small muted">{t('Labels: {n}').replace('{n}', String(labels.length))}</span>
         <button className="btn sm primary" disabled={!labels.length} onClick={() => window.print()}><Icon name="print" />{t('Print')}</button>
@@ -225,7 +244,7 @@ export function LabelsPage({ kind }: { kind: LabelKind }) {
         <div key={pi} className="label-page" style={{ width: `${s.page[0]}mm`, height: `${s.page[1]}mm`, paddingTop: `${s.top}mm`, paddingLeft: `${s.left}mm` }}>
           <div className="label-grid" style={{ gridTemplateColumns: `repeat(${s.cols}, ${s.w}mm)`, gridAutoRows: `${s.h}mm`, columnGap: `${s.gapX}mm`, rowGap: `${s.gapY}mm` }}>
             {page.map((l, i) => (
-              <div key={i} className={`label${small ? ' small' : ''}`}>
+              <div key={i} className={`label${small ? ' small' : ''}${borders && perPage > 1 && l ? ' cut' : ''}`}>
                 {l && (
                   <>
                     {/* the QR code is drawn by Canon's own server */}

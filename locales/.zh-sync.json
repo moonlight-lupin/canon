@@ -1572,6 +1572,10 @@
       "文件中没有的书卷",
       "文件中沒有的書卷"
     ],
+    "Borders for cutting": [
+      "裁切边框",
+      "裁切邊框"
+    ],
     "Borrow it": [
       "借这本",
       "借這本"
@@ -5087,6 +5091,10 @@
     "Lines that do not line up": [
       "行数不一致",
       "行數不一致"
+    ],
+    "Lines to cut along, on plain paper. Untick for sticker sheets that are cut already.": [
+      "用普通纸打印时，沿此线剪裁。如使用已裁切好的贴纸，请取消勾选。",
+      "用普通紙打印時，沿此線剪裁。如使用已裁切好的貼紙，請取消勾選。"
     ],
     "Link copied.": [
       "链接已复制。",
@@ -12930,7 +12938,7 @@
     ]
   },
   "guide": [
-    "5a90eda019c7bc1b",
-    "6ac0107f0b9292f5"
+    "15446ca7dc9270cc",
+    "fc933d9810ccbc1b"
   ]
 }
