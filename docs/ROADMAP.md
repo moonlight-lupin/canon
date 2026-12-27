@@ -57,7 +57,8 @@ What is planned for Canon after v0.17. Plans change: each release is scoped in d
 | 0.24.2 | QR labels printed for many books at once, by ticks or only the ones not printed yet; clearer names for Co-workers and Volunteers — done; a printed sheet still to be scanned (below) |
 | 0.25.0 | AI connection: the newer MCP version (2026-07-28), beside the earlier ones, and Claude Code loads Canon's skill by itself — done, released in 0.25.1; the Claude app lists and loads the skill when asked (2026-12-27), not yet unprompted (below) |
 | 0.25.1 | jpFun 2.0.0: slurs and ties in parentheses; melodies that used brackets for octaves are rewritten once so they look and sound the same — done (below) |
-| 0.25.2 | AI apps find Canon's skill first, for every part of Canon; `canon_whoami` says which version is running — built (below) |
+| 0.25.2 | AI apps find Canon's skill first, for every part of Canon; `canon_whoami` says which version is running — done (below) |
+| 0.25.3 | Printed labels have a border to cut along, on or off — done |
 
 **Scope:** Canon stays focused on worship and church records — planning services, the library, the rota, service records and the church's own administration. It is not meant to become a full church CRM: there is no per-person giving (pledges, envelopes, giving statements), and churches that use a CRM can bring their member list in by CSV.
 
