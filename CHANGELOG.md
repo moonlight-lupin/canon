@@ -4,6 +4,12 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 
 "Database" lines say when a version upgrades the database. Canon does this by itself on start and keeps a copy of the database from before (from 0.11.0).
 
+## 0.25.4 — Clear answers about encryption
+
+- **An AI assistant can now say whether Canon is encrypted.** With Administration shared, it was never told about the database, and for an encrypted Canon one answer said that the backups were not encrypted while another said they were. Now each answer gives the same three facts: the **database**, the **backups**, and the **disk**.
+- **The disk is another matter than the database.** Canon can't see whether the whole drive is encrypted (BitLocker, FileVault, an encrypted volume on a NAS); it only knows whether an administrator pressed **Done**. The checklist and the assistant now say so.
+- **Security checklist:** a new first line, **Database encryption**, also says where the keys are. In Docker they lie beside the database, so an encrypted disk still matters there.
+
 ## 0.25.3 — Borders on printed labels
 
 - **Labels print with a border to cut along,** in the lending library and the asset register, for those who print on plain paper. The border was on the screen but not on the paper. Untick **Borders for cutting** on the print page for sticker sheets that are cut already; Canon remembers it on that computer. A label printer prints none: each label comes out by itself.

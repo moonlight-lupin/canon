@@ -22,6 +22,7 @@ import { formSettings } from './visitor-form.ts';
 import { archivableYears, logArchiveYears } from './archive.ts';
 import { isAdmin } from '../lib/permissions.ts';
 import { backupKeyState } from '../lib/backup-crypto.ts';
+import { keyProtection, type Protection } from '../lib/keys.ts';
 import { churchToday } from '../lib/dates.ts';
 
 // ---------------------------------------------------------------- member record views
@@ -175,12 +176,48 @@ export interface CheckItem { key: string; status: CheckStatus; title: string; de
 
 const SYNCED = /(onedrive|dropbox|google ?drive|icloud|box sync)/i;
 
+/** Where the keys of an encrypted database lie, and so what that protects against (lib/keys.ts). */
+const KEYS_TEXT: Record<Protection, string> = {
+  dpapi: 'Its keys open only with the Windows account Canon runs as.',
+  keychain: 'Its keys are locked in the Mac’s keychain.',
+  secret: 'Its keys are locked with a key file kept outside the data folder (CANON_KEY_FILE).',
+  file: 'Its keys are in keys.json in the data folder, protected only by the file’s permissions (usual in Docker and on Linux): whoever takes the whole disk has both, so the disk should be encrypted too, or the key kept elsewhere (CANON_KEY_FILE).',
+};
+
+/**
+ * What is encrypted, as Canon knows it: the database and the backups for certain; the disk only by an administrator's
+ * word, as Canon can't see it. One answer for the checklist and the AI connection (0.25.4).
+ */
+export function encryptionSummary() {
+  const database = dbEncrypted();
+  const own = backupKeyState(getSettings().backup.encrypted);
+  const confirmed = !!getSettings().security?.disk_encryption;
+  return {
+    database: {
+      encrypted: database,
+      detail: database
+        ? `The church’s database on this computer is encrypted. ${KEYS_TEXT[keyProtection() ?? 'file']}`
+        : 'The church’s database on this computer is not encrypted: anyone who gets the file can read it. Press “Encrypt now…” in Settings → Security & privacy → Encryption.',
+    },
+    // an encrypted Canon's backups always are, with a key of their own; else only with a backup password
+    backups: { encrypted: database || own.encrypted, problem: database ? null : own.problem },
+    disk: {
+      confirmed,
+      detail: confirmed
+        ? 'An administrator confirmed that the drive Canon runs on is encrypted. Canon can’t see this by itself.'
+        : 'Not confirmed: no administrator has ticked that the drive Canon runs on is encrypted. Canon can’t see this by itself, so it doesn’t know whether it is. This is about the whole drive, not Canon’s database.',
+    },
+  };
+}
+
 export function securityChecklist(): CheckItem[] {
   const s = getSettings();
   const items: CheckItem[] = [];
+  const told = encryptionSummary();
+  items.push({ key: 'database', status: told.database.encrypted ? 'ok' : 'warn', title: 'Database encryption', detail: told.database.detail });
   items.push(s.security?.disk_encryption
-    ? { key: 'disk', status: 'ok', title: 'Disk encryption', detail: 'You confirmed the drive Canon runs on is encrypted (BitLocker on Windows, FileVault on a Mac, or the VM provider’s disk encryption).' }
-    : { key: 'disk', status: 'todo', title: 'Disk encryption', detail: 'Turn on BitLocker (Windows 11 Pro: Settings → Privacy & security → Device encryption / BitLocker) so a lost or stolen computer does not give away members’ details. Then tick “Done” here.' });
+    ? { key: 'disk', status: 'ok', title: 'Disk encryption', detail: 'An administrator confirmed that the drive Canon runs on is encrypted (BitLocker on Windows, FileVault on a Mac, an encrypted volume on a NAS, or the VM provider’s disk encryption). Canon can’t see this by itself.' }
+    : { key: 'disk', status: 'todo', title: 'Disk encryption', detail: 'Not confirmed yet. Canon can’t see this by itself. Encrypt the whole drive, so a lost or stolen computer does not give away members’ details: BitLocker on Windows (Settings → Privacy & security → Device encryption / BitLocker), FileVault on a Mac, an encrypted volume on a NAS. Then press “Done” here.' });
 
   const last = lastBackupAt();
   const ageDays = last ? (Date.now() - Date.parse(last)) / 86400_000 : Infinity;
