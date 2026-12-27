@@ -67,10 +67,11 @@ With an AI app that supports the MCP Skills extension, signed in, and connected 
 |---|---|---|---|
 | 2026-12-25 | Claude Code 2.1.355, made-up data | S4.1 partly, S4.2 read but not loaded, S4.3 partly | S4.1: it named the skill from Canon's instructions, but the skill was not in its own list of skills. S4.2: told to read the skill over the connection, it read `skill://canon-church-assistant/SKILL.md` and quoted "Canon church assistant"; it could not load it as a skill. S4.3: it made the new template and gave the link, and every other template was unchanged, but it did not ask first. |
 | 2026-12-26 | Claude Code 2.1.355 with Canon 0.25.0, made-up data | S4.1 and loading yes; S4.3 not repeated | S4.1: it named `canon-church-assistant` as the one skill of the connection. Then, asked only to suggest three hymns, it loaded the skill by itself before anything else, and looked at past services and the library as the skill says. Everything went over MCP 2026-07-28. |
+| 2026-12-27 | The Claude app, over a public address, with Canon 0.25.1 | S4.1 and S4.2 **Pass** when asked; S4.3 not tried | Reported by the maintainer. The skill was listed and loaded, and its reference file `references/playbooks.md` opened. The app did not load it unprompted: its list of skills cut the description at about 130 characters, before any of the words that say when to use it. Changed in 0.25.2. |
 
 **Why it didn't load on 2026-12-25:** Claude Code asks for skills only over MCP 2026-07-28, which Canon speaks from 0.25.0; and that trial, like the one with a small test server on the newer version, used `claude -p`, which never loads skills from a connection. Try it in an ordinary Claude Code window.
 
-**Still to try:** claude.ai, with a Canon that has a public address. It can take a day to show a connector's skills.
+**Still to try:** the Claude app loading the skill **unprompted**, with 0.25.2 or later: in a new chat, "suggest three hymns for Sunday" loads the skill before any `canon_*` tool. The app may keep an older copy of the skill for an hour or more, so an early miss is not a failure.
 
 ## B. Windows, in the background
 

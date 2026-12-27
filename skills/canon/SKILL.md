@@ -1,6 +1,6 @@
 ---
 name: canon-church-assistant
-description: Work in Canon, the church's service planner and registers, through the Canon MCP connector (tools named canon_*). Use whenever the user asks to plan or edit a worship service / order of worship / 崇拜／聚会程序, choose or suggest hymns, psalms or readings for a Sunday or a sermon text, proofread a service or bulletin (次序单) before printing, plan a catechism series (Westminster Shorter / Larger Catechism, 要理问答), check or fill the serving (volunteer) rota / roster / 事奉表 (gaps, double bookings, fairness, who is away), look up the hymn library, hymnal numbers or Bible passages, fill missing translations of liturgy, review groups, committees, fellowships (团契) and cell groups (小组), or follow up members' birthdays and visitors (会友关怀) — even if the user doesn't say "Canon".
+description: Church services, hymns, rota, bulletins 崇拜, members, lending, accounts, claims, reports in Canon. Load before using canon_* tools. Use whenever the user asks to plan or edit a worship service / order of worship / 崇拜／聚会程序, choose or suggest hymns, psalms or readings for a Sunday or a sermon text, proofread a service or bulletin (次序单) before printing, plan a catechism series (Westminster Shorter / Larger Catechism, 要理问答), check or fill the serving (volunteer) rota / roster / 事奉表 (gaps, double bookings, fairness, who is away), look up the hymn library, hymnal numbers or Bible passages, write melodies (简谱), fill missing translations of liturgy, make slide or bulletin templates, review groups, committees, fellowships (团契) and cell groups (小组), follow up members' birthdays and visitors (会友关怀), or for the lending library, equipment, book-keeping (记账), expense claims (报销), the monthly report (月报) or administration (backups, security) — even if the user doesn't say "Canon".
 ---
 
 # Canon church assistant
@@ -10,7 +10,7 @@ Canon is a local-first church system (services → bulletins and slides, library
 ## Before you start
 
 1. Check that `canon_*` tools are available. If not, the connector isn't connected: tell the user to add it (claude.ai → Settings → Connectors → Add custom connector → `https://<their Canon address>/mcp`) — see `skills/README.md`. Don't guess at church data without it.
-2. Read the agent handbook once, the resource `canon://guide/agents` or `canon_whoami {"guide": "agents"}`: it has the church-specific rules. The server instructions also list the church's languages and which modules you can use.
+2. The agent handbook is long: read it only before larger tasks (a whole service, a quarter's rota, bringing in old bulletins, the books), as the resource `canon://guide/agents` or `canon_whoami {"guide": "agents"}`. For anything smaller, this skill and its reference files are enough. The server instructions also list the church's languages and which modules you can use.
 3. Missing tools are deliberate: the administrator sets each module to off / read / read & write. Don't work around it; tell the user what an administrator would need to change in Settings → AI / MCP.
 
 ## Golden rules

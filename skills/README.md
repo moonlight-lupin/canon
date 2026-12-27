@@ -9,7 +9,7 @@ The skill only guides Claude. The data comes from the **Canon MCP connector**, s
 
 ## Apps that take the skill by themselves (0.24.0)
 
-Canon also offers this skill over the connection itself (the MCP Skills extension, `io.modelcontextprotocol/skills`): the resource `skill://canon-church-assistant/SKILL.md` and its reference files, always the ones that belong to that version of Canon. An AI app that supports the extension needs no installation, and nothing grows old. Claude Code does this from Canon 0.25.0 (Claude Code 2.1.331 or later; for a connector added in claude.ai, 2.1.347 or later): type `/mcp` and choose Canon; **View skills** shows it. It doesn't in `claude -p`, and on Team and Enterprise plans an owner may have to allow skills from connectors first. For the others, install the folder as below, and again after updating Canon.
+Canon also offers this skill over the connection itself (the MCP Skills extension, `io.modelcontextprotocol/skills`): the resource `skill://canon-church-assistant/SKILL.md` and its reference files, always the ones that belong to that version of Canon. An AI app that supports the extension needs no installation, and nothing grows old. Claude Code does this from Canon 0.25.0 (Claude Code 2.1.331 or later; for a connector added in claude.ai, 2.1.347 or later): type `/mcp` and choose Canon; **View skills** shows it. The Claude app lists and loads it too (tried on 2026-12-27); if it doesn't by itself, ask it to load the skill. It doesn't in `claude -p`, and on Team and Enterprise plans an owner may have to allow skills from connectors first. For the others, install the folder as below, and again after updating Canon.
 
 ## Install in claude.ai (or the Claude desktop app)
 

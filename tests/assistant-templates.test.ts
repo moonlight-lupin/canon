@@ -184,5 +184,5 @@ test('the skill: declared, listed with digests that match, and read file by file
   const one = await c.request({ method: 'skills/get', params: { uri: s.uri } } as never, any) as Json;
   assert.deepEqual(one.skill, s);
   await assert.rejects(c.request({ method: 'skills/get', params: { uri: 'skill://nope/SKILL.md' } } as never, any), (e: Json) => e.code === -32602);
-  assert.match(c.getInstructions()!, new RegExp(s.uri));
+  assert.match(c.getInstructions()!, new RegExp(`Load the skill ${s.frontmatter.name} first`), 'and named first of all (0.25.2)');
 });

@@ -14,6 +14,11 @@ What changed in each version: [CHANGELOG.md](../CHANGELOG.md).
 
 Tests run on Windows, macOS and Linux, on Node.js 24, for every change ([CI](../.github/workflows/ci.yml)); the Docker image is built and started for every change too, with a backup, `docker stop` and a restore ([Docker check](../.github/workflows/docker-check.yml)).
 
+## Upgrading to 0.25.2
+
+- An AI app may keep Canon's skill for an hour or more, so it can take a while, and a new chat, before it uses the new one. If you installed the skill by hand, install the new `skills/canon`.
+- The database doesn't change, and going back to 0.25.1 needs nothing else.
+
 ## Upgrading to 0.25.1
 
 - **Melodies with brackets are rewritten once**, the first time it starts, so they look and sound as they did. Canon's window or log says how many, and names any melody it kept as typed: open that one in its song and write a comma (an octave lower) or an apostrophe (an octave higher) after the notes.
