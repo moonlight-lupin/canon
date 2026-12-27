@@ -240,3 +240,13 @@ test('the skill asks for the long handbook only before larger tasks', () => {
   assert.match(step, /only before (a )?larger tasks?/i);
   assert.doesNotMatch(step, /handbook once/);
 });
+
+test('canon_whoami says which Canon is running, in full and in brief, on a connection for reading too (0.25.2)', async () => {
+  const { version } = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../package.json'), 'utf8')) as { version: string };
+  for (const v of VERSIONS) for (const token of [rw, ro]) for (const args of [{}, { brief: true }]) {
+    const c = await client(v, token);
+    const r = (await c.callTool({ name: 'canon_whoami', arguments: args })) as Json;
+    assert.deepEqual(JSON.parse(r.content[0].text).data.canon, { version }, `${v} ${JSON.stringify(args)}`);
+    await c.close();
+  }
+});

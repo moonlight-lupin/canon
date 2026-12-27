@@ -96,7 +96,7 @@ Read tools are safe to call freely. Write tools change church data: confirm firs
 
 **If your app takes skills, load Canon's skill `canon-church-assistant` first**, whatever part of Canon the task is about; if it can't, call `canon_whoami`. This handbook is long: read it before larger tasks, not for every question.
 
-**Start with `canon_whoami`** when unsure what you can do: it returns the person you act for and their role, each module's access (off / read / write) with the reason, whether member contact details are shown, what you get about new visitors (`visitors`), the church's languages and congregations, the tools and playbooks on this connection, what agents may never do, and the working instructions. It is offered on every connection. A role without book-keeping still makes its own expense claims: `canon_whoami` then gives `bookkeeping` as off with `own` naming the claims tools it has (`canon_claims`, `canon_draft_claim`); `brief` adds `own: {"bookkeeping": "write"}`.
+**Start with `canon_whoami`** when unsure what you can do: it returns the version of Canon that is running (`canon.version`), the person you act for and their role, each module's access (off / read / write) with the reason, whether member contact details are shown, what you get about new visitors (`visitors`), the church's languages and congregations, the tools and playbooks on this connection, what agents may never do, and the working instructions. It is offered on every connection. A role without book-keeping still makes its own expense claims: `canon_whoami` then gives `bookkeeping` as off with `own` naming the claims tools it has (`canon_claims`, `canon_draft_claim`); `brief` adds `own: {"bookkeeping": "write"}`.
 
 | Module | Read | Write |
 |---|---|---|
@@ -174,7 +174,7 @@ The write tools keep their descriptions short (they are sent with every turn); t
   - update merges `title` / `body` by language. Ask the user before removing items.
 - **`canon_save_song`**: create (no `id`; `fields.title` required) or update (`id`; only the given fields). On update, titles and stanza texts merge by language — to add Chinese words to an English hymn send `[{"label":"1","text":{"zh":"…"}},…]` and the English stays; `replace_stanzas: true` replaces the whole list (to remove or reorder stanzas). Labels "1", "2"… and "R" for a refrain (`refrain_after_each` repeats it after every stanza). `hymnal_numbers` replaces all the song's numbers `[{hymnal_id, number}]` (`[]` removes them). Songs under copyright: `public_domain: false` with `copyright` and `ccli` — **never invent copyrighted lyrics**.
 - **One tool, several views**: `canon_admin` and `canon_books` take `view`, `canon_worship_report` takes `report`. An option that belongs to another view is refused rather than ignored.
-- **`canon_whoami {"brief": true}`**: just the person, role, scopes and each module's access level — a cheap check; call it without `brief` for the reasons, tools, playbooks, privacy and the working instructions. `{"guide": "agents"}` returns this handbook.
+- **`canon_whoami {"brief": true}`**: just the version of Canon (`canon.version`; the one running, not whether a newer one is out), person, role, scopes and each module's access level — a cheap check; call it without `brief` for the reasons, tools, playbooks, privacy and the working instructions. `{"guide": "agents"}` returns this handbook.
 
 ## 7. Batch semantics (all-or-nothing)
 

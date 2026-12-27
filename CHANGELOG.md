@@ -9,6 +9,7 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 - **Canon's skill is easier for an AI app to find.** An app may show only the start of a skill's description, so it now begins with what people ask for: services, hymns, rota, bulletins 崇拜, members, lending, accounts, claims and reports. The rest names the parts that were missing: equipment, melodies, templates, the monthly report and administration.
 - **Loading the skill is the first thing Canon tells an AI app,** or calling `canon_whoami` when the app can't take skills. Before, the skill was mentioned only at the end.
 - **Less to read for small questions:** the skill asks for the long agent handbook only before larger tasks.
+- **`canon_whoami` says which Canon is running** (`canon.version`), in its short answer too: ask your AI app "which version of Canon is this?". It only reports the version; it doesn't look for updates.
 
 ## 0.25.1 — Slurs in melodies: jpFun 2.0.0
 
