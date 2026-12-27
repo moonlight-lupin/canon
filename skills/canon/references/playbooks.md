@@ -2,6 +2,8 @@
 
 The same playbooks the Canon MCP server offers as prompts. If the client lists the prompt, prefer it: it is already adapted to your access level and the church's languages. With read-only access to a module, skip its write steps and present the proposal for a staff member to enter.
 
+Only three of them need the agent handbook read first, because they build whole services: `plan_service`, `catechism_series` and `convert_existing`. The others hold the rules they need.
+
 Every playbook that plans or checks a service starts by **checking past services**: the church's earlier services are its precedent (order, usual hymns, durations, who serves). Name the past services you based a proposal on.
 
 ## plan_service — plan a Lord's Day service

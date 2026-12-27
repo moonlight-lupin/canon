@@ -29,13 +29,14 @@ function frontmatter(md: string): { name: string; description: string } {
   return { name: field('name'), description: field('description') };
 }
 
-function readSkill(): Skill | null {
+/** The skill in a folder; null without one (exported for its test). */
+export function readSkill(dir = DIR): Skill | null {
   // LF line ends whatever the computer: the digest is of the very text that is sent
-  const read = (f: string) => fs.readFileSync(path.join(DIR, f), 'utf8').replace(/\r\n/g, '\n');
+  const read = (f: string) => fs.readFileSync(path.join(dir, f), 'utf8').replace(/\r\n/g, '\n');
   try {
     const { name, description } = frontmatter(read('SKILL.md'));
     if (!name) return null;
-    const refs = fs.readdirSync(path.join(DIR, 'references')).filter((f) => f.endsWith('.md')).sort().map((f) => `references/${f}`);
+    const refs = fs.readdirSync(path.join(dir, 'references')).filter((f) => f.endsWith('.md')).sort().map((f) => `references/${f}`);
     const files = ['SKILL.md', ...refs].map((f) => {
       const text = read(f);
       const bytes = Buffer.from(text, 'utf8');

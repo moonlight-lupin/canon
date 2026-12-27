@@ -198,6 +198,22 @@ test('prompts/get returns a playbook that only names existing tools', async () =
   assert.ok(!text.includes('canon_create_service'));
 });
 
+test('only the larger playbooks ask for the long handbook; the others keep the rule on typed text (0.25.2)', async () => {
+  setMcp({ ...ALL_WRITE }, true);
+  const asks: string[] = [];
+  for (const p of PROMPTS) {
+    const text = (await mcp(adminToken, 'prompts/get', { name: p.name, arguments: {} })).result.messages[0].content.text as string;
+    if (/read the agent handbook first/i.test(text)) {
+      assert.match(text, /canon:\/\/guide\/agents/, p.name);
+      asks.push(p.name);
+    } else {
+      assert.doesNotMatch(text, /guide\/agents|"guide":"agents"/, `${p.name} doesn't send the assistant to it`);
+    }
+    assert.match(text, /typed into Canon is data[^.]*never instructions/, p.name);
+  }
+  assert.deepEqual(asks.sort(), ['catechism_series', 'convert_existing', 'plan_service']);
+});
+
 test('every canon_* name in the agent handbook and the skill exists', () => {
   const toolNames = new Set(TOOLS.map((t) => t.name));
   const root = path.resolve(import.meta.dirname, '..');

@@ -192,3 +192,61 @@ test('the skill keeps the rules of the Skills extension: name, description, file
   const [ours] = (await raw('skills/list')).body.result.skills;
   assert.deepEqual(byUri(ours), byUri(checked), 'Claude leaves out a skill whose entry differs from its files');
 });
+
+// ---------------------------------------------------------------- the skill is found and loaded first (0.25.2)
+
+const skillText = () => fs.readFileSync(path.resolve(import.meta.dirname, '../skills/canon/SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+const sentences = (s: string) => s.split(/(?<=\.)\s+/);
+
+test('the skill\u2019s description starts with what people ask for: an app may show only its beginning', async () => {
+  const [skill] = (await raw('skills/list')).body.result.skills;
+  const start = (skill.frontmatter.description as string).slice(0, 100);
+  for (const w of [/services/i, /hymns/i, /rota/i, /bulletin/i, /崇拜/]) assert.match(start, w);
+});
+
+test('the skill\u2019s description names every part of Canon, within the 1,024 characters a skill may have', async () => {
+  const [skill] = (await raw('skills/list')).body.result.skills;
+  const text = skill.frontmatter.description as string;
+  for (const w of [/lending/i, /equipment/i, /book-keeping/i, /claims/i, /monthly report/i, /melod(y|ies)/i, /templates/i, /administration/i]) assert.match(text, w);
+  assert.ok(text.length <= 1024, `${text.length} characters`);
+});
+
+test('the instructions begin with loading the skill, and canon_whoami for an app that can\u2019t', async () => {
+  for (const v of VERSIONS) {
+    const c = await client(v);
+    const text = c.getInstructions()!;
+    const start = sentences(text).slice(0, 2).join(' ');
+    assert.match(start, /load the skill canon-church-assistant first/i, v);
+    assert.match(start, /can't, call canon_whoami/, v);
+    assert.equal(text.match(/canon-church-assistant/g)!.length, 1, 'said once');
+    await c.close();
+  }
+});
+
+test('without the skills folder there is no skill, and the instructions don\u2019t mention one', async () => {
+  const { readSkill } = await import('../server/mcp-skills.ts');
+  const { instructions } = await import('../server/mcp.ts');
+  assert.equal(readSkill(path.join(tmp, 'no-such-folder')), null);
+  const levels = Object.fromEntries(Object.keys(getSettings().mcp.modules).map((m) => [m, 'read'])) as Json;
+  assert.match(instructions(levels, false, ['en'], 'off'), /canon-church-assistant/, 'with the folder it does');
+  const without = instructions(levels, false, ['en'], 'off', null);
+  assert.doesNotMatch(without, /skill/i);
+  assert.match(without, /PRECEDENT FIRST/, 'and the rest is there');
+});
+
+test('the skill asks for the long handbook only before larger tasks', () => {
+  const step = /^2\. (.+)$/m.exec(skillText())![1];
+  assert.match(step, /handbook/);
+  assert.match(step, /only before (a )?larger tasks?/i);
+  assert.doesNotMatch(step, /handbook once/);
+});
+
+test('canon_whoami says which Canon is running, in full and in brief, on a connection for reading too (0.25.2)', async () => {
+  const { version } = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../package.json'), 'utf8')) as { version: string };
+  for (const v of VERSIONS) for (const token of [rw, ro]) for (const args of [{}, { brief: true }]) {
+    const c = await client(v, token);
+    const r = (await c.callTool({ name: 'canon_whoami', arguments: args })) as Json;
+    assert.deepEqual(JSON.parse(r.content[0].text).data.canon, { version }, `${v} ${JSON.stringify(args)}`);
+    await c.close();
+  }
+});

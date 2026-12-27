@@ -4,6 +4,13 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 
 "Database" lines say when a version upgrades the database. Canon does this by itself on start and keeps a copy of the database from before (from 0.11.0).
 
+## 0.25.2 — AI apps find Canon's skill first
+
+- **Canon's skill is easier for an AI app to find.** An app may show only the start of a skill's description, so it now begins with what people ask for: services, hymns, rota, bulletins 崇拜, members, lending, accounts, claims and reports. The rest names the parts that were missing: equipment, melodies, templates, the monthly report and administration.
+- **Loading the skill is the first thing Canon tells an AI app,** or calling `canon_whoami` when the app can't take skills. Before, the skill was mentioned only at the end.
+- **Less to read for small questions:** the skill asks for the long agent handbook only before larger tasks. Of the ready-made playbooks, only those that build whole services do (planning a service, a catechism series, bringing in an old bulletin); suggesting hymns, for one, no longer does.
+- **`canon_whoami` says which Canon is running** (`canon.version`), in its short answer too: ask your AI app "which version of Canon is this?". It only reports the version; it doesn't look for updates.
+
 ## 0.25.1 — Slurs in melodies: jpFun 2.0.0
 
 - **Slurs and ties are easy to write:** put the notes in parentheses, `(1 2)`. It works over a bar line and a new line too. The labelled form (`@tie`) still works.
