@@ -362,7 +362,7 @@ Built (2026-12-27).
 
 - **Found by its first words:** the Claude app cut the skill's description at about 130 characters, before anything that says when to use it. The description now starts with that, and names every part of Canon.
 - **Said first:** Canon's instructions to an app open with loading the skill, and `canon_whoami` for an app that can't.
-- **The handbook** (long) only before larger tasks.
+- **The handbook** (long) only before larger tasks; nine of the twelve playbooks no longer ask for it.
 - **The version:** `canon_whoami` says which Canon is running, `brief` too. Only that: it checks for no update.
 
 *Done when*, in a new chat of the Claude app, "suggest three hymns for Sunday" loads the skill before any `canon_*` tool (`docs/ACCEPTANCE.md`, section S4).

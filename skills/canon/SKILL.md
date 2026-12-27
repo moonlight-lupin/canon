@@ -10,7 +10,7 @@ Canon is a local-first church system (services → bulletins and slides, library
 ## Before you start
 
 1. Check that `canon_*` tools are available. If not, the connector isn't connected: tell the user to add it (claude.ai → Settings → Connectors → Add custom connector → `https://<their Canon address>/mcp`) — see `skills/README.md`. Don't guess at church data without it.
-2. The agent handbook is long: read it only before larger tasks (a whole service, a quarter's rota, bringing in old bulletins, the books), as the resource `canon://guide/agents` or `canon_whoami {"guide": "agents"}`. For anything smaller, this skill and its reference files are enough. The server instructions also list the church's languages and which modules you can use.
+2. The agent handbook is long: read it only before larger tasks (planning a whole service or a catechism series, bringing in an old bulletin or slides, the books), as the resource `canon://guide/agents` or `canon_whoami {"guide": "agents"}`. For anything smaller, this skill and its reference files are enough. The server instructions also list the church's languages and which modules you can use.
 3. Missing tools are deliberate: the administrator sets each module to off / read / read & write. Don't work around it; tell the user what an administrator would need to change in Settings → AI / MCP.
 
 ## Golden rules
