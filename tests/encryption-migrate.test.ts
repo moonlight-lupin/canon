@@ -68,6 +68,28 @@ after(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
+/** What an administrator's AI assistant is told about encryption, by each answer that says something about it (0.25.4). */
+async function toldAboutEncryption() {
+  const { TOOLS } = await import('../server/mcp.ts');
+  const ask = async (name: string, args: Json) => (await TOOLS.find((t) => t.name === name)!.handler(args, { pii: false } as never)) as Json;
+  const [overview, settings, checks] = [await ask('canon_admin', {}), await ask('canon_admin', { view: 'settings' }), await ask('canon_admin_run_checks', {})];
+  assert.deepEqual(settings.encryption, overview.encryption, 'the same in every answer');
+  assert.deepEqual(checks.encryption, overview.encryption);
+  assert.equal(overview.backups.encrypted, overview.encryption.backups.encrypted, 'the backups are not said to be both');
+  assert.equal(checks.backup_encryption.encrypted, overview.encryption.backups.encrypted);
+  const item = (key: string) => overview.checklist.find((c: Json) => c.key === key);
+  return { ...overview.encryption, item } as Json;
+}
+
+test('an assistant is told plainly that the database is not encrypted, and that Canon can’t see the disk (0.25.4)', async () => {
+  const e = await toldAboutEncryption();
+  assert.deepEqual([e.database.encrypted, e.backups.encrypted, e.disk.confirmed], [false, false, false]);
+  assert.equal(e.item('database').status, 'warn');
+  assert.equal(e.item('disk').status, 'todo');
+  assert.match(e.item('disk').detail, /Canon can’t see this by itself/);
+  assert.match(e.disk.detail, /not confirmed/i);
+});
+
 test('Encrypt now: the database, then every plain copy Canon holds; files Canon didn’t make are left alone and named', async () => {
   // a Canon as it was: plain database, a plain backup, a copy from before an upgrade, an archived year with its copy
   assert.equal(D.dbEncrypted(), false);
@@ -145,6 +167,19 @@ test('Encrypt now: the database, then every plain copy Canon holds; files Canon 
   await signIn();
   assert.equal((await call('POST', '/security/encryption/encrypt', { password: 'correct-horse-7' })).status, 409);
   assert.deepEqual((await call('GET', '/security/encryption')).body.plain_copies, []);
+});
+
+test('once it is encrypted, an assistant is told so, backups too; ticking the disk changes only the disk (0.25.4)', async () => {
+  assert.equal(D.dbEncrypted(), true);
+  let e = await toldAboutEncryption();
+  assert.deepEqual([e.database.encrypted, e.backups.encrypted, e.disk.confirmed], [true, true, false]);
+  assert.equal(e.item('database').status, 'ok');
+  assert.match(e.database.detail, /keys\.json/, 'here the keys lie beside the database: the disk still matters');
+  assert.equal((await call('PUT', '/security', { disk_encryption: true })).status, 200);
+  e = await toldAboutEncryption();
+  assert.deepEqual([e.database.encrypted, e.disk.confirmed, e.item('disk').status], [true, true, 'ok']);
+  assert.match(e.disk.detail, /administrator confirmed/i, 'by whom it is known');
+  assert.doesNotMatch(JSON.stringify(e), /[0-9a-f]{32}/i, 'no key in the answer');
 });
 
 test('plain copies left after Encrypt now are named, and encrypted later on request', async () => {

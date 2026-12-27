@@ -59,6 +59,7 @@ What is planned for Canon after v0.17. Plans change: each release is scoped in d
 | 0.25.1 | jpFun 2.0.0: slurs and ties in parentheses; melodies that used brackets for octaves are rewritten once so they look and sound the same — done (below) |
 | 0.25.2 | AI apps find Canon's skill first, for every part of Canon; `canon_whoami` says which version is running — done (below) |
 | 0.25.3 | Printed labels have a border to cut along, on or off — done |
+| 0.25.4 | AI assistants and the security checklist say plainly what is encrypted: the database, the backups, and whether the disk was confirmed — done |
 
 **Scope:** Canon stays focused on worship and church records — planning services, the library, the rota, service records and the church's own administration. It is not meant to become a full church CRM: there is no per-person giving (pledges, envelopes, giving statements), and churches that use a CRM can bring their member list in by CSV.
 
