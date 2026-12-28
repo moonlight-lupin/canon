@@ -62,6 +62,7 @@ What is planned for Canon after v0.17. Plans change: each release is scoped in d
 | 0.25.4 | AI assistants and the security checklist say plainly what is encrypted: the database, the backups, and whether the disk was confirmed — done |
 | 0.25.5 | A melody's key and time signature stand above the notes, as a header; the bulletin doesn't repeat words that are under a melody's notes — done |
 | 0.25.6 | A song's author and composer stand beside the melody's key in the bulletin and Word — done |
+| 0.26.0 | AI assistants add and replace sheet music with the file in the tool call, for apps that can't reach Canon's address — done; to be tried from the Claude app ([ACCEPTANCE](ACCEPTANCE.md), S5) |
 
 **Scope:** Canon stays focused on worship and church records — planning services, the library, the rota, service records and the church's own administration. It is not meant to become a full church CRM: there is no per-person giving (pledges, envelopes, giving statements), and churches that use a CRM can bring their member list in by CSV.
 

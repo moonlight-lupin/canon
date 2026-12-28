@@ -1,14 +1,16 @@
 // MCP tool for songs' sheet music (0.15.3): only when the administrator shares it (Settings → AI / MCP → Library →
 // Sheet music, off by default — the pages become copies at the AI provider). Lists a service's songs in order with
 // their pages, or one song's, and can return the pictures for the assistant to read: scans and photos as
-// they are, a PDF's pages drawn as pictures (0.23.1; lib/pdf-pages.ts).
+// they are, a PDF's pages drawn as pictures (0.23.1; lib/pdf-pages.ts). Scans are added through an upload link, or with
+// the file in the tool call, which can replace one too (0.26.0): hosted AI apps often can't reach Canon's address.
 import { z } from 'zod';
 import { InputError } from './common.ts';
-import { Id, RO, WRITE, WithImages, canRead, type ToolDef } from './common.ts';
+import { DESTRUCTIVE, Id, RO, WRITE, WithImages, type Args, type Ctx, canRead, type ToolDef } from './common.ts';
 import { addressForOthers } from '../lib/lan.ts';
 import * as sc from '../repo/scores.ts';
 import { get } from '../db.ts';
 import { PdfError, pdfPictures } from '../lib/pdf-pages.ts';
+import { MAX_PARTS, finishUpload, takeFile } from '../lib/file-parts.ts';
 
 /** Pictures larger than this are not sent (the assistant gets the page in Canon instead). */
 const MAX_IMAGE_BYTES = 3.5 * 1024 * 1024;
@@ -19,6 +21,48 @@ const MAX_TOTAL_BYTES = 8.5 * 1024 * 1024;
 const LONG_ENOUGH_MS = 10_000;
 /** Upload links made in one call (a longer answer would not fit in a conversation). */
 const MAX_LINKS_PER_CALL = 200;
+
+/** The song a call names: song_id, or a hymnal number ("HP 178"; a bare number is the first hymnal's that has it). */
+function songOf(a: Args): number {
+  if ((a.song_id === undefined) === (a.number === undefined)) throw new InputError('Give song_id or number (one of them).');
+  if (a.song_id) return a.song_id as number;
+  if (!/^([A-Za-z一-鿿]*)\s*#?\s*(\w+)$/.test(String(a.number).trim())) throw new InputError('Give the number like "HP 178" or "178".');
+  const hit = sc.songByNumber(String(a.number));
+  if (!hit) throw new InputError(`No song has the number ${a.number}.`);
+  return hit.song_id;
+}
+
+/** A file in a tool call. `content` must keep its name: the Claude app fills a long text of that name from a file. */
+const FileInput = {
+  song_id: Id.optional(),
+  number: z.string().max(30).optional(),
+  name: z.string().min(1).max(200).describe('file name shown beside the page'),
+  content: z.string().describe('the file as base64 text, or one part of that text'),
+  sha256: z.string().max(100).describe('SHA-256 (hex) of the whole file, not of its base64 text'),
+  part: z.number().int().min(1).max(MAX_PARTS).optional(),
+  parts: z.number().int().min(1).max(MAX_PARTS).optional(),
+  upload_id: z.string().max(60).optional().describe('from part 1\'s answer, with every later part'),
+};
+const PARTS = 'A file whose base64 text is over about 64 KB goes in parts: cut the text into pieces, send each with part and parts (and the same name and sha256), part 1 first, then the others with the upload_id it answers. Nothing is saved until every part is in and the sha256 matches; missing_parts says what is still to come, a part sent twice does no harm, and an unfinished upload is dropped after an hour. PNG, JPEG, WebP or PDF, up to 10 MB.';
+
+/** Take the file of a call; once it is whole, `save` it and say what the song has now. */
+function receive(a: Args, ctx: Ctx, songId: number, forWhat: string, save: (data: Buffer) => { score_id: number } & Record<string, unknown>) {
+  const song = sc.songNamed(songId);
+  const user = ctx.auth.user.id;
+  const file = { owner: `${forWhat} song ${songId}`, user, sha256: a.sha256 as string, content: a.content as string, part: a.part, parts: a.parts, upload_id: a.upload_id };
+  const r = takeFile(file);
+  if (r.answer) return r.answer;
+  if (!r.data) {
+    return {
+      saved: false, song, upload_id: r.upload_id, missing_parts: r.missing, expires_at: r.expires_at,
+      note: `Nothing is saved yet: ${r.missing.length} of ${a.parts} parts still to come. Send them with this upload_id.`,
+    };
+  }
+  const done = save(r.data);
+  const answer = { saved: true, song, ...done, ...sc.scoreDigest(done.score_id), files_now: sc.scoresFor(songId).length };
+  if (r.upload_id) finishUpload(r.upload_id, file, answer);
+  return answer;
+}
 
 export const SCORE_TOOLS: ToolDef[] = [
   {
@@ -105,7 +149,7 @@ export const SCORE_TOOLS: ToolDef[] = [
   },
   {
     name: 'canon_sheet_music_upload_link', module: 'library', access: 'write', title: 'Sheet music upload link', annotations: WRITE,
-    description: 'Short-lived links (default 24 hours, max 72) to add songs’ sheet music without signing in: scans, photos or PDFs, added to the song in page order. One song: song_id or number (e.g. "HP 178"; a bare number uses the first hymnal that has it). Many songs in one call: numbers (a list) or hymnal (its abbreviation: every song in it, in number order), up to 200 a call — with more, call again with the answer’s next_offset as offset (a place in the whole list, so uploads in between skip nothing); missing_only leaves out songs that already have sheet music. A tool call can’t carry a file, so either give the user the link (url) to open on a phone or computer, or, when you can run a script where the files are, post each file to post_to as the answer’s upload says. Upload only files the user gave you for this, each to its own song; afterwards check with canon_sheet_music (bytes, sha256). Give links only to the user who asked. Examples: {"number":"HP 178"}; {"hymnal":"HP","missing_only":true}.',
+    description: 'Short-lived links (default 24 hours, max 72) to add songs’ sheet music without signing in: scans, photos or PDFs, added to the song in page order. One song: song_id or number (e.g. "HP 178"; a bare number uses the first hymnal that has it). Many songs in one call: numbers (a list) or hymnal (its abbreviation: every song in it, in number order), up to 200 a call — with more, call again with the answer’s next_offset as offset (a place in the whole list, so uploads in between skip nothing); missing_only leaves out songs that already have sheet music. Links are for the user’s phone or computer (give them url), and for scripts and large batches: where you can run a script beside the files, post each file to post_to as the answer’s upload says. For a few small files, or when you can’t reach Canon’s address, send the file itself with canon_add_sheet_music; to replace a scan, canon_replace_sheet_music (a link only adds). Upload only files the user gave you for this, each to its own song; afterwards check with canon_sheet_music (bytes, sha256). Give links only to the user who asked. Examples: {"number":"HP 178"}; {"hymnal":"HP","missing_only":true}.',
     input: {
       song_id: Id.optional(),
       number: z.string().max(30).optional(),
@@ -175,14 +219,7 @@ export const SCORE_TOOLS: ToolDef[] = [
         };
       }
 
-      let songId = a.song_id as number | undefined;
-      if (!songId && a.number) {
-        if (!/^([A-Za-z一-鿿]*)\s*#?\s*(\w+)$/.test(String(a.number).trim())) throw new InputError('Give the number like "HP 178" or "178".');
-        const hit = sc.songByNumber(String(a.number));
-        if (!hit) throw new InputError(`No song has the number ${a.number}.`);
-        songId = hit.song_id;
-      }
-      if (!songId) throw new InputError('Give song_id or number.');
+      const songId = songOf(a);
       const l = sc.createUploadLink(songId, a.hours, ctx.auth.user.id);
       const info = sc.uploadLinkInfo(l.token);
       return {
@@ -193,6 +230,36 @@ export const SCORE_TOOLS: ToolDef[] = [
         upload,
         note,
       };
+    },
+  },
+  {
+    name: 'canon_add_sheet_music', module: 'library', access: 'write', title: 'Add sheet music', annotations: WRITE,
+    description: `Add a scan, photo or PDF to a song, with the file itself in the call: it goes after the song's existing pages. Give the song by song_id or number (e.g. "HP 178"; a bare number uses the first hymnal that has it). ${PARTS} A file the song already has is not added again (already_there). Only files the user gave you for this, each to its own song; many or large files: canon_sheet_music_upload_link. Answers with score_id, bytes, sha256 and files_now. Example: {"number":"HP 178","name":"HP 178.pdf","content":"JVBERi0…","sha256":"…"}.`,
+    input: FileInput,
+    handler: (a, ctx) => {
+      const songId = songOf(a);
+      return receive(a, ctx, songId, 'add', (data) => {
+        const same = sc.sameScore(songId, data);
+        if (same) return { score_id: same.id, already_there: true };
+        return { score_id: sc.addScore(songId, { name: a.name, mime: '', data }).at(-1)!.id };
+      });
+    },
+  },
+  {
+    name: 'canon_replace_sheet_music', module: 'library', access: 'write', title: 'Replace sheet music', annotations: DESTRUCTIVE,
+    description: `Put another file in the place of one of a song's scans, photos or PDFs. The old file is deleted and can't be brought back here: tell the user which song and file, and send confirm: true only after they agree. score_id and old_sha256 are the old file's id and sha256 from canon_sheet_music; if it has changed since, nothing is replaced. Give the song by song_id or number. ${PARTS} Only files the user gave you for this. Answers with the new score_id, bytes, sha256 and files_now. Example: {"song_id":12,"score_id":34,"old_sha256":"…","confirm":true,"name":"HP 178.pdf","content":"JVBERi0…","sha256":"…"}.`,
+    input: {
+      ...FileInput,
+      score_id: Id.describe('the file to replace'),
+      old_sha256: z.string().max(100),
+      confirm: z.boolean().default(false).describe('true once the user has agreed'),
+    },
+    handler: (a, ctx) => {
+      if (!a.confirm) throw new InputError('Ask the user first: the old file is deleted for good. Then send confirm: true. Nothing was replaced.');
+      const songId = songOf(a);
+      // said with the first part already; checked once more when the file is put in place
+      if (!a.upload_id) sc.scoreToReplace(a.score_id, songId, a.old_sha256);
+      return receive(a, ctx, songId, `replace ${a.score_id}`, (data) => ({ score_id: sc.replaceScore(a.score_id, songId, a.old_sha256, { name: a.name, data }), replaced: a.score_id }));
     },
   },
 ];

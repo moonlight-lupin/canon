@@ -210,8 +210,8 @@ async function call(at: string, name: string, args: Json = {}) {
   return { isError: !!res.isError, text, json };
 }
 
-test('the tool count stays at 48 (0.21.5: 12 merged; 0.24.0: canon_save_template)', () => {
-  assert.equal(TOOLS.length, 48);
+test('the tool count stays at 50 (0.21.5: 12 merged; 0.24.0: canon_save_template; 0.26.0: add and replace sheet music)', () => {
+  assert.equal(TOOLS.length, 50);
 });
 
 test('MCP: a read-only viewer token gets precedent through the existing tools', async () => {

@@ -26,6 +26,7 @@ export const ENTITY_LABEL: Record<string, { en: string; zh: string }> = {
   service_items: { en: 'Service item', zh: '聚会项目' },
   templates: { en: 'Service template', zh: '聚会模板' },
   songs: { en: 'Song', zh: '诗歌' },
+  song_scores: { en: 'Sheet music', zh: '乐谱' },
   texts: { en: 'Liturgical text', zh: '礼文' },
   hymnals: { en: 'Hymnal', zh: '诗本' },
   bulletin_blocks: { en: 'QR code / note', zh: '二维码与短句' },
