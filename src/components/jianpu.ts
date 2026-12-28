@@ -2,7 +2,7 @@
 // drawn in the browser. jpFun runs in a worker (jianpu-worker.ts) with a time limit: a melody that takes too long is
 // stopped, and the page stays usable. The worker loads on first use, so pages without a melody don't download jpFun.
 // What happens around jpFun (Chinese-keyboard punctuation, limits, new lines, words left over) is shared/jianpu-prep.ts.
-import { clipToView, cropSvg, onePage, partLines, recolorSvg, selectLyrics, type MelodyProblem, type MelodyResult } from '../../shared/jianpu-prep.ts';
+import { addCredits, clipToView, cropSvg, onePage, partLines, recolorSvg, selectLyrics, type MelodyProblem, type MelodyResult } from '../../shared/jianpu-prep.ts';
 
 export type JianpuProblem = MelodyProblem;
 export interface JianpuResult { pages: SVGSVGElement[]; problems: JianpuProblem[]; changed: string[]; autoBreaks: number }
@@ -61,18 +61,21 @@ export interface MelodyPicture {
   ratio: number;
   /** some words had no note left, so they are not in the picture */
   wordsLeftOver: boolean;
+  /** the credits are in the picture (else they print below the song) */
+  creditsPlaced: boolean;
 }
 const pictures = new Map<string, Promise<MelodyPicture | null>>();
 
 /**
  * One stanza's (or some stanzas') melody as SVG markup, for the slides and the bulletin (0.21.3): the lines of words for
  * those stanzas and languages only (shared/jianpu-prep.ts selectLyrics), cropped to `part` of `parts` when a stanza
- * is spread over several slides, no background, ink in currentColor. null when it can't be drawn.
+ * is spread over several slides, no background, ink in currentColor. `credits` (the bulletin only) stand beside the key
+ * when there is room. null when it can't be drawn.
  */
-export function melodyPicture(source: string, sel: { labels?: string[]; langs?: string[]; keepNames?: boolean; part?: number; parts?: number }): Promise<MelodyPicture | null> {
+export function melodyPicture(source: string, sel: { labels?: string[]; langs?: string[]; keepNames?: boolean; part?: number; parts?: number; credits?: string[] }): Promise<MelodyPicture | null> {
   // the whole melody on one page (0.21.9: a second page was lost)
   const text = onePage(selectLyrics(source, sel));
-  const key = `${sel.part ?? 0}/${sel.parts ?? 1}\n${text}`;
+  const key = `${sel.part ?? 0}/${sel.parts ?? 1}${JSON.stringify(sel.credits ?? [])}\n${text}`;
   let p = pictures.get(key);
   if (!p) {
     p = queued(text).then((r) => {
@@ -81,10 +84,11 @@ export function melodyPicture(source: string, sel: { labels?: string[]; langs?: 
       if (!svg || r.svgs.length !== 1 || r.problems.some((x) => x.error)) return null;
       const lines = r.lines ?? [];
       const [from, to] = partLines(lines.length, sel.part ?? 0, sel.parts ?? 1);
-      const el = cleanSvg(clipToView(recolorSvg(cropSvg(svg, lines, from, to), 'currentColor').replace(/<rect x="0" y="0" width="[\d.]+" height="[\d.]+" fill="#fff"\s*\/>/, '')));
+      const credited = addCredits(svg, r.header, sel.credits ?? []);
+      const el = cleanSvg(clipToView(recolorSvg(cropSvg(credited ?? svg, lines, from, to), 'currentColor').replace(/<rect x="0" y="0" width="[\d.]+" height="[\d.]+" fill="#fff"\s*\/>/, '')));
       if (!el) return null;
       const vb = (el.getAttribute('viewBox') ?? '').split(/\s+/).map(Number);
-      return { svg: new XMLSerializer().serializeToString(el), ratio: vb.length === 4 && vb[2] ? vb[3] / vb[2] : 0.2, wordsLeftOver: r.problems.some((x) => x.code === 'C_WORDS_LEFT_OVER') };
+      return { svg: new XMLSerializer().serializeToString(el), ratio: vb.length === 4 && vb[2] ? vb[3] / vb[2] : 0.2, wordsLeftOver: r.problems.some((x) => x.code === 'C_WORDS_LEFT_OVER'), creditsPlaced: credited !== null };
     }, () => null);
     pictures.set(key, p);
     // keep the cache small: the oldest drawings go first

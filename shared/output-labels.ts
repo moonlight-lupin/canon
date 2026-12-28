@@ -34,6 +34,22 @@ export function stanzaLabel(label: string, lang: Lang): string {
   return v ? printed(v, lang) : label;
 }
 
+// ---------------------------------------------------------------- a song's credits
+
+/**
+ * Who wrote a song, with the labels in the first of the languages: `names` for the lines beside a melody's key (0.25.6;
+ * the words, then the music), `all` for the line below a song, with its tune.
+ */
+export function songCredits(song: { author: string | null; composer: string | null; tune: string | null; meter: string | null }, langs: Lang[]): { names: string[]; all: string } {
+  const label = (key: string, name: string | null) => (name?.trim() ? [printed(key, langs[0] ?? 'en').replace('{name}', () => name.trim())] : []);
+  const names = [...label('Words: {name}', song.author), ...label('Music: {name}', song.composer)];
+  const tune = label('Tune: {name}', song.tune).map((t) => (song.meter ? `${t} (${song.meter})` : t));
+  return { names, all: [...names, ...tune].join(' · ') };
+}
+
+/** The song without the names that already stand beside its melody's key. */
+export const withoutNames = <T extends { author: string | null; composer: string | null }>(song: T): T => ({ ...song, author: null, composer: null });
+
 // ---------------------------------------------------------------- dates
 
 const WEEKDAY_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

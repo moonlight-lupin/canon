@@ -6,10 +6,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
-import { cropSvg, isCjkLang, onePage, partLines, recolorSvg, selectLyrics } from '../../shared/jianpu-prep.ts';
+import { addCredits, cropSvg, hasCjk, isCjkLang, onePage, partLines, recolorSvg, selectLyrics } from '../../shared/jianpu-prep.ts';
 import { inWorker } from './jianpu-check.ts';
 
-export interface MelodySelection { labels?: string[]; langs?: string[]; keepNames?: boolean; part?: number; parts?: number }
+export interface MelodySelection {
+  labels?: string[]; langs?: string[]; keepNames?: boolean; part?: number; parts?: number;
+  /** who wrote the words and the music, to stand beside the key (the bulletin; slides don't show them) */
+  credits?: string[];
+}
 export interface MelodyImage {
   /** the SVG as drawn, cropped and coloured (Word shows it; the PNG is its fallback) */
   svg: string;
@@ -19,6 +23,8 @@ export interface MelodyImage {
   height: number;
   /** some words had no note left, so they are not in the picture */
   wordsLeftOver: boolean;
+  /** the credits are in the picture (else they print below the song) */
+  creditsPlaced: boolean;
 }
 
 /** What a computer calls its fonts for the words (Latin and Chinese in one) and for the numbers. */
@@ -142,14 +148,16 @@ export async function melodyImage(source: string, sel: MelodySelection, o: DrawO
   if (!page || r.svgs.length !== 1 || r.problems.some((p) => p.error)) return null;
   const lines = r.lines ?? [];
   const [from, to] = partLines(lines.length, sel.part ?? 0, sel.parts ?? 1);
-  const svg = recolorSvg(cropSvg(page, lines, from, to), o.color ?? '#000');
+  // (only names this computer has the letters for)
+  const credited = sel.credits?.every((c) => cjkFont || !hasCjk(c)) ? addCredits(page, r.header, sel.credits) : null;
+  const svg = recolorSvg(cropSvg(credited ?? page, lines, from, to), o.color ?? '#000');
   const vb = /viewBox="([\d.\s-]+)"/.exec(svg)?.[1].trim().split(/\s+/).map(Number) ?? [0, 0, 794, 200];
   try {
     const png = new Resvg(svg, {
       fitTo: { mode: 'width', value: o.pixelWidth ?? 1600 },
       font: FONT_OPTIONS,
     }).render().asPng();
-    return { svg, png: Buffer.from(png), width: vb[2], height: vb[3], wordsLeftOver: r.problems.some((p) => p.code === 'C_WORDS_LEFT_OVER') };
+    return { svg, png: Buffer.from(png), width: vb[2], height: vb[3], wordsLeftOver: r.problems.some((p) => p.code === 'C_WORDS_LEFT_OVER'), creditsPlaced: credited !== null };
   } catch (e) {
     console.warn(`melody: could not draw a picture: ${(e as Error).message}`);
     return null;

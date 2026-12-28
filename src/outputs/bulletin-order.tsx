@@ -9,6 +9,7 @@ import {
   type BulletinFull, type BulletinOptions,
 } from '../../shared/presentation.ts';
 import { postureL10n, roleMatches } from '../../shared/labels.ts';
+import { withoutNames } from '../../shared/output-labels.ts';
 import { langInfo } from '../../shared/languages.ts';
 import { stanzasNotUnder } from '../../shared/jianpu-prep.ts';
 import { type Block, pieceBlock } from './bulletin-paper.tsx';
@@ -181,14 +182,16 @@ export function buildOrder(
     // with an announcements section the item stays in the order (a timed item) but its words print there
     if (!(it.kind === 'announcements' && f.separateAnn)) {
       const full = decide(it);
-      const shown = full === 'first_stanza' && it.song ? { ...it, song: { ...it.song, stanzas: firstStanza(it.song.stanzas) } } : it;
+      const verses = full === 'first_stanza' && it.song ? { ...it, song: { ...it.song, stanzas: firstStanza(it.song.stanzas) } } : it;
+      // names beside the melody's key don't print again below it (0.25.6)
+      const shown = verses.song && pic?.creditsPlaced ? { ...verses, song: withoutNames(verses.song) } : verses;
       pieces = full ? itemPieces(shown, langs, layout) : [];
       const hasWords = pieces.length > 0;
       const source = shown.song && pic && !pic.wordsLeftOver ? sources?.[shown.song.id] : undefined;
       if (source && hasWords) {
         const stanzas = stanzasNotUnder(source, shown.song!.stanzas, langs, { only: it.song!.stanzas.length === 1 });
         // the credits and the copyright notice print all the same
-        pieces = stanzas.length ? itemPieces({ ...shown, song: { ...shown.song!, stanzas } }, langs, layout) : creditPieces(shown.song!);
+        pieces = stanzas.length ? itemPieces({ ...shown, song: { ...shown.song!, stanzas } }, langs, layout) : creditPieces(shown.song!, langs);
       }
       if (f.separateText && hasWords) {
         // 【尼西亚信经】 — the words gathered in the full-texts section, each under its own title

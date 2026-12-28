@@ -14,6 +14,7 @@
   "Kneel": "跪下",
   "Leader": "领",
   "Lent": "大斋期",
+  "Music: {name}": "曲 {name}",
   "New here? Scan to say hello": "初次来访？请扫码留下资料",
   "Notes for the team": "给事奉团队的备注",
   "Order of Service": "聚会程序",
@@ -32,5 +33,7 @@
   "Tag": "尾句",
   "Thank you for worshipping with us": "感谢您与我们一同敬拜",
   "Theme": "主题",
-  "This bulletin on your phone": "在手机上看这份次序单"
+  "This bulletin on your phone": "在手机上看这份次序单",
+  "Tune: {name}": "曲调 {name}",
+  "Words: {name}": "词 {name}"
 }

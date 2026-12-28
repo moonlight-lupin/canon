@@ -14,6 +14,7 @@
   "Kneel": "Kneel",
   "Leader": "Leader",
   "Lent": "Lent",
+  "Music: {name}": "Music: {name}",
   "New here? Scan to say hello": "New here? Scan to say hello",
   "Notes for the team": "Notes for the team",
   "Order of Service": "Order of Service",
@@ -32,5 +33,7 @@
   "Tag": "Tag",
   "Thank you for worshipping with us": "Thank you for worshipping with us",
   "Theme": "Theme",
-  "This bulletin on your phone": "This bulletin on your phone"
+  "This bulletin on your phone": "This bulletin on your phone",
+  "Tune: {name}": "Tune: {name}",
+  "Words: {name}": "Words: {name}"
 }

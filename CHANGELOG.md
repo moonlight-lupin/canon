@@ -4,6 +4,12 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 
 "Database" lines say when a version upgrades the database. Canon does this by itself on start and keeps a copy of the database from before (from 0.11.0).
 
+## 0.25.6 — Melodies: the writer and composer beside the key
+
+- **Who wrote the words and the music stands at the upper right of a printed melody,** level with the key and time signature, as in Chinese hymnals. They come from the song's **Author** and **Composer**, so there is nothing to type again. In the bulletin and the Word download; slides don't show them.
+- **The tune's name and the copyright notice stay below the song.** So do the names when they are too long to fit beside the key, when the melody has no key or time signature above its notes or has a heading of its own, and for songs without a melody.
+- **The labels follow the bulletin's first language:** 词, 曲 and 曲调 in a Chinese bulletin; Words, Music and Tune were always in English before. This goes for every song's credits, with or without a melody.
+
 ## 0.25.5 — Melodies: the key above the notes, the words printed once
 
 - **A melody's key and time signature stand on a line of their own above the notes,** instead of taking room in the first line. Every line of notes now starts at the same place. A tempo written with them stands there too.

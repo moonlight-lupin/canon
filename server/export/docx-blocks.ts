@@ -7,7 +7,7 @@ import type { L10n, Lang } from '../../shared/types.ts';
 import type { Line, Paras, RenderedItem, RenderedService, RenderedVerse } from '../../shared/render-types.ts';
 import { langInfo } from '../../shared/languages.ts';
 import { speakerLabel } from '../../shared/labels.ts';
-import { OUTPUT_LABEL, formatDate, isRefrain, stanzaLabel } from '../../shared/output-labels.ts';
+import { OUTPUT_LABEL, formatDate, isRefrain, songCredits, stanzaLabel } from '../../shared/output-labels.ts';
 import { bracketL10n, hymnLine, withVersion, type BulletinBlock, type BulletinOptions } from '../../shared/presentation.ts';
 import { postureL10n, roleMatches, servingOnLabel } from '../../shared/labels.ts';
 import { assetRow, listBlocks, qrPng } from '../repo/presentation.ts';
@@ -59,15 +59,13 @@ export function songBlocks(it: RenderedItem, langs: Lang[], parallel: boolean): 
       for (const l of present) out.push(stanzaPara(st.label, splitLines(st.text[l]), l, refrain));
     }
   }
-  out.push(...songCredit(song));
+  out.push(...songCredit(song, langs));
   return out;
 }
 
 /** Who wrote the song, after its words (or after its melody, when the words are under its notes). */
-export function songCredit(song: NonNullable<RenderedItem['song']>): Paragraph[] {
-  const credit = [song.author && `Words: ${song.author}`, song.composer && `Music: ${song.composer}`, song.tune && `Tune: ${song.tune}${song.meter ? ` (${song.meter})` : ''}`]
-    .filter(Boolean)
-    .join(' · ');
+export function songCredit(song: NonNullable<RenderedItem['song']>, langs: Lang[]): Paragraph[] {
+  const credit = songCredits(song, langs).all;
   return credit ? [new Paragraph({ spacing: { after: 40 }, indent: { left: 260 }, children: [run(credit, { size: SZ.tiny, color: GREY })] })] : [];
 }
 
