@@ -157,26 +157,30 @@ function songPieces(it: RenderedItem, langs: Lang[], layout: Layout, compactRefr
       run([l], l);
     });
 
+  pieces.push(...creditPieces(song));
+  return pieces;
+}
+
+/** Who wrote the song, and its copyright notice, after its words (or after its melody, when the words are under its notes). */
+export function creditPieces(song: NonNullable<RenderedItem['song']>): Piece[] {
   const credit = [
     song.author && `Words: ${song.author}`,
     song.composer && `Music: ${song.composer}`,
     song.tune && `Tune: ${song.tune}${song.meter ? ` (${song.meter})` : ''}`,
   ].filter(Boolean).join(' · ');
   const copy = !song.public_domain ? [song.copyright, song.ccli && `CCLI Song #${song.ccli}`].filter(Boolean).join('. ') : '';
-  if (credit || copy) {
-    pieces.push({
-      key: 'credit',
-      glue: true,
-      node: (
-        <div className="ic-credit">
-          {credit}
-          {credit && copy && <br />}
-          {copy}
-        </div>
-      ),
-    });
-  }
-  return pieces;
+  if (!credit && !copy) return [];
+  return [{
+    key: 'credit',
+    glue: true,
+    node: (
+      <div className="ic-credit">
+        {credit}
+        {credit && copy && <br />}
+        {copy}
+      </div>
+    ),
+  }];
 }
 
 // ---- scripture

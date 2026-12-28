@@ -2,7 +2,7 @@
 // drawn in the browser. jpFun runs in a worker (jianpu-worker.ts) with a time limit: a melody that takes too long is
 // stopped, and the page stays usable. The worker loads on first use, so pages without a melody don't download jpFun.
 // What happens around jpFun (Chinese-keyboard punctuation, limits, new lines, words left over) is shared/jianpu-prep.ts.
-import { cropSvg, onePage, partLines, recolorSvg, selectLyrics, type MelodyProblem, type MelodyResult } from '../../shared/jianpu-prep.ts';
+import { clipToView, cropSvg, onePage, partLines, recolorSvg, selectLyrics, type MelodyProblem, type MelodyResult } from '../../shared/jianpu-prep.ts';
 
 export type JianpuProblem = MelodyProblem;
 export interface JianpuResult { pages: SVGSVGElement[]; problems: JianpuProblem[]; changed: string[]; autoBreaks: number }
@@ -56,7 +56,12 @@ export function renderJianpu(source: string): Promise<JianpuResult> {
 }
 
 /** A melody ready to place: cleaned SVG markup (ink in `currentColor`) and its height for a width of 1. */
-export interface MelodyPicture { svg: string; ratio: number }
+export interface MelodyPicture {
+  svg: string;
+  ratio: number;
+  /** some words had no note left, so they are not in the picture */
+  wordsLeftOver: boolean;
+}
 const pictures = new Map<string, Promise<MelodyPicture | null>>();
 
 /**
@@ -76,10 +81,10 @@ export function melodyPicture(source: string, sel: { labels?: string[]; langs?: 
       if (!svg || r.svgs.length !== 1 || r.problems.some((x) => x.error)) return null;
       const lines = r.lines ?? [];
       const [from, to] = partLines(lines.length, sel.part ?? 0, sel.parts ?? 1);
-      const el = cleanSvg(recolorSvg(cropSvg(svg, lines, from, to), 'currentColor').replace(/<rect x="0" y="0" width="[\d.]+" height="[\d.]+" fill="#fff"\s*\/>/, ''));
+      const el = cleanSvg(clipToView(recolorSvg(cropSvg(svg, lines, from, to), 'currentColor').replace(/<rect x="0" y="0" width="[\d.]+" height="[\d.]+" fill="#fff"\s*\/>/, '')));
       if (!el) return null;
       const vb = (el.getAttribute('viewBox') ?? '').split(/\s+/).map(Number);
-      return { svg: new XMLSerializer().serializeToString(el), ratio: vb.length === 4 && vb[2] ? vb[3] / vb[2] : 0.2 };
+      return { svg: new XMLSerializer().serializeToString(el), ratio: vb.length === 4 && vb[2] ? vb[3] / vb[2] : 0.2, wordsLeftOver: r.problems.some((x) => x.code === 'C_WORDS_LEFT_OVER') };
     }, () => null);
     pictures.set(key, p);
     // keep the cache small: the oldest drawings go first

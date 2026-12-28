@@ -4,6 +4,15 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 
 "Database" lines say when a version upgrades the database. Canon does this by itself on start and keeps a copy of the database from before (from 0.11.0).
 
+## 0.25.5 — Melodies: the key above the notes, the words printed once
+
+- **A melody's key and time signature stand on a line of their own above the notes,** instead of taking room in the first line. Every line of notes now starts at the same place. A tempo written with them stands there too.
+- **Every melody gets this by itself,** in the song editor, on the slides, in the bulletin and in the Word and PowerPoint downloads. Saved melodies are not changed. A change of key or time further on stays where it happens, and a melody with a header of its own (`@head`, `H.title:`) is drawn as before.
+- **The notes are no smaller.** The pictures on the slides and in the bulletin leave out the empty margin that was above and below the melody. A long stanza is still shared evenly over its slides; the first one has the key and time signature.
+- **The bulletin prints a song's words once.** Words under the melody's notes are no longer printed again below it, as on the slides since 0.21.6; this saves paper too. A language or stanza that isn't under the notes still prints below, and so do the credits and copyright notice. The Word download does the same. To have the words below as well, tick **Print the words below a melody as well** in the bulletin template.
+- **First verse only** in a bulletin template prints the refrain's words under the melody too, when the refrain follows the first verse.
+- **Fixed: a slide showed pieces of the next slide's music.** When a stanza's melody was spread over several slides and had the whole slide to itself, the lines before and after could show, cut off, at the top or bottom. The PowerPoint download was right.
+
 ## 0.25.4 — Clear answers about encryption
 
 - **An AI assistant can now say whether Canon is encrypted.** With Administration shared, it was never told about the database, and for an encrypted Canon one answer said that the backups were not encrypted while another said they were. Now each answer gives the same three facts: the **database**, the **backups**, and the **disk**.

@@ -71,6 +71,8 @@ export interface BulletinOptions {
   show_posture: boolean;
   /** a song's melody in numbered notation (when it has one) under the song's title (0.21.3) */
   show_melodies: boolean;
+  /** print a song's words below its melody even when they are under the notes already (0.25.5) */
+  melody_words_below: boolean;
   hymn_number: HymnNumberStyle;
   /** sermon and creed / catechism titles in 【】 (Chinese, Japanese, Korean) or “ ” (other languages) */
   sermon_brackets: boolean;
@@ -121,6 +123,7 @@ const LEGACY_DEFAULT: Omit<BulletinOptions, 'page_layout'> = {
   order_style: 'list',
   show_posture: false,
   show_melodies: true,
+  melody_words_below: false,
   hymn_number: 'abbr',
   sermon_brackets: false,
   full_text_section: 'inline',
@@ -182,6 +185,7 @@ export function normaliseBulletinOptions(input: unknown, base: BulletinOptions =
     order_style: one(o.order_style, ['list', 'table'] as const, base.order_style ?? d.order_style),
     show_posture: b(o.show_posture, base.show_posture ?? d.show_posture),
     show_melodies: b(o.show_melodies, base.show_melodies ?? d.show_melodies),
+    melody_words_below: b(o.melody_words_below, base.melody_words_below ?? d.melody_words_below),
     hymn_number: one(o.hymn_number, ['abbr', 'number', 'none'] as const, base.hymn_number ?? d.hymn_number),
     sermon_brackets: b(o.sermon_brackets, base.sermon_brackets ?? d.sermon_brackets),
     full_text_section: one(o.full_text_section, ['inline', 'separate'] as const, base.full_text_section ?? d.full_text_section),

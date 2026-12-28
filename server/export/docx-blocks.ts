@@ -59,11 +59,16 @@ export function songBlocks(it: RenderedItem, langs: Lang[], parallel: boolean): 
       for (const l of present) out.push(stanzaPara(st.label, splitLines(st.text[l]), l, refrain));
     }
   }
+  out.push(...songCredit(song));
+  return out;
+}
+
+/** Who wrote the song, after its words (or after its melody, when the words are under its notes). */
+export function songCredit(song: NonNullable<RenderedItem['song']>): Paragraph[] {
   const credit = [song.author && `Words: ${song.author}`, song.composer && `Music: ${song.composer}`, song.tune && `Tune: ${song.tune}${song.meter ? ` (${song.meter})` : ''}`]
     .filter(Boolean)
     .join(' · ');
-  if (credit) out.push(new Paragraph({ spacing: { after: 40 }, indent: { left: 260 }, children: [run(credit, { size: SZ.tiny, color: GREY })] }));
-  return out;
+  return credit ? [new Paragraph({ spacing: { after: 40 }, indent: { left: 260 }, children: [run(credit, { size: SZ.tiny, color: GREY })] })] : [];
 }
 
 // ---------------------------------------------------------------- content: scripture

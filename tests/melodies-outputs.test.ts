@@ -177,8 +177,8 @@ test('a melody on two pages: its pictures have every line and every word; the sa
   // shared out over two slides: the first line on one, the second on the other (a crop of the one page)
   const [a, b] = await Promise.all([0, 1].map((part) => melodyImage(TWO_PAGES, { langs: ['en'], part, parts: 2 })));
   const top = (svg: string) => Number(/viewBox="[\d.-]+ ([\d.-]+)/.exec(svg)![1]);
-  assert.equal(top(a!.svg), 0);
-  assert.ok(top(b!.svg) > 0 && Math.abs(top(b!.svg) + 6 - a!.height) < 1, 'the second starts where the first ends (they share the 6-point gap)');
+  assert.equal(top(a!.svg), top(pic.svg));
+  assert.ok(top(b!.svg) > top(a!.svg) && Math.abs(top(b!.svg) + 6 - top(a!.svg) - a!.height) < 1, 'the second starts where the first ends (they share the 6-point gap)');
   assert.ok(a!.height < pic.height && b!.height < pic.height);
 });
 
