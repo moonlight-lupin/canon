@@ -1870,6 +1870,7 @@
   "Print labels ({n} ticked)": "打印标签（已勾选 {n} 项）",
   "Print the QR code on the bulletin’s back page": "在次序单封底印出二维码",
   "Print the labels again after switching it on: new labels carry the public address, so they work away from church Wi-Fi.": "开启后请重新打印标签：新标签使用公开网址，离开教会 Wi-Fi 也能使用。",
+  "Print the words below a melody as well": "旋律下方另外印出歌词",
   "Printed": "印刷",
   "Printed hymnbooks your church sings from. A song can have a number in several hymnals.": "教会聚会所用的印刷诗本。同一首诗歌可在多本诗本中有不同编号。",
   "Printed in every language of the service.": "以本堂聚会的各语言印出。",

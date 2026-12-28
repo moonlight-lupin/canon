@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import type { MelodyPicture } from '../components/jianpu.ts';
 import type { L10n, Lang, RenderedItem, RenderedService } from '../types-client.ts';
-import { Bi, LABEL, LANG_ATTR, biParts, biText, hasAny, itemPieces, itemSubtitles, type Layout, type Piece } from './content.tsx';
+import { Bi, LABEL, LANG_ATTR, biParts, biText, creditPieces, hasAny, itemPieces, itemSubtitles, type Layout, type Piece } from './content.tsx';
 import { logoUrl, useLogo } from '../components/brand.tsx';
 import {
   blockImageUrl, blockQrSrc, bracket, bracketL10n, firstStanza, hymnLine, withVersion, type BulletinBlock,
@@ -10,6 +10,7 @@ import {
 } from '../../shared/presentation.ts';
 import { postureL10n, roleMatches } from '../../shared/labels.ts';
 import { langInfo } from '../../shared/languages.ts';
+import { stanzasNotUnder } from '../../shared/jianpu-prep.ts';
 import { type Block, pieceBlock } from './bulletin-paper.tsx';
 import './outputs.css';
 import './bulletin-layout.css';
@@ -152,11 +153,12 @@ function melodyBlock(id: number, pic: MelodyPicture): Block {
 
 /**
  * The order of service as blocks, and the words gathered for a full-texts section. `decide` says per item whether
- * its words are printed (true), only its title / reference (false) or, for hymns, the first stanza only.
+ * its words are printed (true), only its title / reference (false) or, for hymns, the first stanza only. `sources`: the
+ * melodies as typed, by song, when words under their notes are not to print again below them (0.25.5).
  */
 export function buildOrder(
   r: RenderedService, langs: Lang[], layout: Layout, decide: (it: RenderedItem) => BulletinFull, show: ItemShow, f: FlowFormat,
-  melodies?: Record<number, MelodyPicture | null>,
+  melodies?: Record<number, MelodyPicture | null>, sources?: Record<number, string>,
 ): { order: Block[]; fullText: Block[] } {
   const table = f.order_style === 'table';
   const blocks: Block[] = [];
@@ -181,7 +183,14 @@ export function buildOrder(
       const full = decide(it);
       const shown = full === 'first_stanza' && it.song ? { ...it, song: { ...it.song, stanzas: firstStanza(it.song.stanzas) } } : it;
       pieces = full ? itemPieces(shown, langs, layout) : [];
-      if (f.separateText && pieces.length) {
+      const hasWords = pieces.length > 0;
+      const source = shown.song && pic && !pic.wordsLeftOver ? sources?.[shown.song.id] : undefined;
+      if (source && hasWords) {
+        const stanzas = stanzasNotUnder(source, shown.song!.stanzas, langs, { only: it.song!.stanzas.length === 1 });
+        // the credits and the copyright notice print all the same
+        pieces = stanzas.length ? itemPieces({ ...shown, song: { ...shown.song!, stanzas } }, langs, layout) : creditPieces(shown.song!);
+      }
+      if (f.separateText && hasWords) {
         // 【尼西亚信经】 — the words gathered in the full-texts section, each under its own title
         const head = it.text_title && hasAny(it.text_title) ? it.text_title : it.song ? it.song.title : hasAny(it.subtitle) ? it.subtitle : it.title;
         const titled = Object.fromEntries(langs.map((l) => [l, f.sermon_brackets && langInfo(l).cjk ? bracket(head[l] ?? '', l) : (head[l] ?? '')]));

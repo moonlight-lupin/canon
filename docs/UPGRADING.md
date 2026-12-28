@@ -14,6 +14,11 @@ What changed in each version: [CHANGELOG.md](../CHANGELOG.md).
 
 Tests run on Windows, macOS and Linux, on Node.js 24, for every change ([CI](../.github/workflows/ci.yml)); the Docker image is built and started for every change too, with a backup, `docker stop` and a restore ([Docker check](../.github/workflows/docker-check.yml)).
 
+## Upgrading to 0.25.5
+
+- **Bulletins with melodies change:** words under a melody's notes no longer print a second time below it, and the key and time signature stand above the notes. Look through such a bulletin before you print it. To keep the words below, tick **Print the words below a melody as well** in the bulletin template (built-in templates can't be edited: duplicate one first).
+- The database doesn't change, and going back to 0.25.4 needs nothing else.
+
 ## Upgrading to 0.25.4
 
 - Nothing to do. The database doesn't change, and going back to 0.25.3 needs nothing else.

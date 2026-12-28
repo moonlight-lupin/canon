@@ -17,7 +17,7 @@ import type { Lang, PaperSize, RenderedItem, RenderedService } from '../types-cl
 import { ApprovedBanner, useApproved } from './approved.tsx';
 import { Bi, langOptions, langsFor, modeFor, type LangMode, type Layout } from './content.tsx';
 import {
-  DEFAULT_BULLETIN_OPTIONS, bulletinDecision, padBooklet, type BulletinBlock, type BulletinFull, type BulletinOptions,
+  DEFAULT_BULLETIN_OPTIONS, bulletinDecision, firstStanza, padBooklet, type BulletinBlock, type BulletinFull, type BulletinOptions,
   type BulletinTemplate,
 } from '../../shared/presentation.ts';
 import './outputs.css';
@@ -166,14 +166,14 @@ export function paddingWarning(t: (s: string) => string, total: number, blanks: 
 
 /**
  * The melodies of the songs in the bulletin, drawn (0.21.3): for each song with one, the stanzas that print (the first
- * only when the template prints the first stanza) in the bulletin's languages, stanza numbers kept. null until every
+ * and its refrain only, when the template prints the first stanza) in the bulletin's languages, stanza numbers kept. null until every
  * one is drawn (or has failed), so the pages are measured once, with the melodies in them.
  */
 function useMelodyPictures(r: RenderedService, langs: Lang[], decide: (it: RenderedItem) => BulletinFull, melodies: Record<number, string> | undefined) {
   const wanted = useMemo(() => {
     if (!melodies) return null;
     return r.items.filter((it) => it.in_bulletin && it.song && melodies[it.song.id]).map((it) => {
-      const stanzas = decide(it) === 'first_stanza' ? it.song!.stanzas.slice(0, 1) : it.song!.stanzas;
+      const stanzas = decide(it) === 'first_stanza' ? firstStanza(it.song!.stanzas) : it.song!.stanzas;
       return { id: it.id, source: melodies[it.song!.id], labels: [...new Set(stanzas.map((s) => s.label))] };
     });
   }, [r, melodies, decide]);
@@ -219,9 +219,9 @@ export function BulletinPages({
   const { pics, pending: drawing } = useMelodyPictures(r, langs, decide, options.show_melodies ? melodies : {});
   const { main, back, spareNotes } = useMemo(() => {
     const expand = (bs: Block[]): Block[] => bs.flatMap((b) => (splitKeys.has(b.key) && b.split ? expand(b.split()).map((x, i) => (i === 0 ? { ...x, breakBefore: b.breakBefore } : x)) : [b]));
-    const built = buildBulletin({ r, langs, layout, decide, show, options, cover, blocks, include, melodies: pics ?? undefined });
+    const built = buildBulletin({ r, langs, layout, decide, show, options, cover, blocks, include, melodies: pics ?? undefined, melodySources: melodies });
     return { main: expand(built.main), back: expand(built.back), spareNotes: built.spareNotes };
-  }, [r, langs, layout, decide, show, options, cover, blocks, include?.serving, include?.announcements, splitKeys, pics]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [r, langs, layout, decide, show, options, cover, blocks, include?.serving, include?.announcements, splitKeys, pics, melodies]); // eslint-disable-line react-hooks/exhaustive-deps
   const all = useMemo(() => [...main, ...back], [main, back]);
   const byKey = useMemo(() => new Map(all.map((b) => [b.key, b])), [all]);
 

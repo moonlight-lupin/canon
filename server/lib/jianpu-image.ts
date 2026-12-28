@@ -17,6 +17,8 @@ export interface MelodyImage {
   /** the drawing's size in its own units (an A4-wide page is 794 wide) */
   width: number;
   height: number;
+  /** some words had no note left, so they are not in the picture */
+  wordsLeftOver: boolean;
 }
 
 /** What a computer calls its fonts for the words (Latin and Chinese in one) and for the numbers. */
@@ -147,7 +149,7 @@ export async function melodyImage(source: string, sel: MelodySelection, o: DrawO
       fitTo: { mode: 'width', value: o.pixelWidth ?? 1600 },
       font: FONT_OPTIONS,
     }).render().asPng();
-    return { svg, png: Buffer.from(png), width: vb[2], height: vb[3] };
+    return { svg, png: Buffer.from(png), width: vb[2], height: vb[3], wordsLeftOver: r.problems.some((p) => p.code === 'C_WORDS_LEFT_OVER') };
   } catch (e) {
     console.warn(`melody: could not draw a picture: ${(e as Error).message}`);
     return null;

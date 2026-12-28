@@ -12,6 +12,8 @@
 //  4. Words beyond the last note were dropped without a word. Canon counts what was placed and says what is left over.
 //     And a rest takes a word like a note does (0.21.1), and so does a held beat (0.21.6, jpFun 1.x), so words drift one
 //     place early after one without {}: Canon says which line of words has a word under a rest or a held beat.
+//  5. The key and the time signature took their place in the first line of notes and squeezed it. Canon starts a new line
+//     after them (0.25.5), so they stand above the notes as a header.
 // Problems Canon adds have codes starting C_ (their words are in shared/jianpu-messages.ts).
 import { jpFunVars } from './jianpu-messages.ts';
 
@@ -133,21 +135,82 @@ export function autoBreak(source: string): { text: string; at: number[] } {
     at.push(bars[i].end);
     count = 0;
   }
+  return { text: withAdded(source, breaks(at)), at };
+}
+
+/** Something Canon puts into the text it draws, at an offset in what was typed. */
+interface Added { at: number; text: string }
+const BREAK = ' @br()';
+/** A little room between the key and the time signature: without it they touch in some fonts. */
+const SPACE = ' @text(" ")';
+/** The text with everything added (in order). */
+function withAdded(source: string, added: Added[]): string {
   let text = '';
   let last = 0;
-  for (const a of at) {
-    text += source.slice(last, a) + ' @br()';
-    last = a;
+  for (const a of added) {
+    text += source.slice(last, a.at) + a.text;
+    last = a.at;
   }
-  return { text: text + source.slice(last), at };
+  return text + source.slice(last);
+}
+const breaks = (at: number[]): Added[] => at.map((a) => ({ at: a, text: BREAK }));
+
+/** What may come before the notes and set the music, not sound: the signs that make a header, and settings that draw nothing. */
+const SIGNS = new Set(['@1', '@key', '@meter', '@tempo']);
+const SETTINGS = new Set(['@page', '@set', '@program', '@instrument']);
+
+/** An empty line outside the braces is a new line to jpFun, like @br(); so is one with only a comment. */
+const BLANK_LINE = /\n[ \t]*\r?\n/;
+
+/**
+ * What to add so that the key, the time signature (and a tempo) a melody begins with stand above the notes
+ * as a header (0.25.5): a little room between them and a new line after them (unless there is one already). Nothing when
+ * it begins with none, or has a header of its own (@head, H.…:). They may come before `N:` or first inside its braces (not with several parts, where each has its own). Only
+ * the melody's beginning: a change of key or time further on stays where it happens.
+ */
+export function headerSigns(source: string): Added[] {
+  // comments (% to the end of the line) blanked too
+  const notes = notesOnly(source).replace(/%[^\n]*/g, (c) => ' '.repeat(c.length));
+  if (/@head\b/.test(notes) || /^\s*H\./m.test(source)) return [];
+  const parts = [...notes.matchAll(/(^|\n)\s*N(\([^)\n]*\))?\s*:/g)].length;
+  const call = /\s*(@[\w./$-]+)\s*\([^()]*\)/y;
+  const inside = /\s*N(\([^)\n]*\))?\s*:\s*\{?/y;
+  let pos = 0;
+  let end: number | null = null;
+  let signsEnd: number | null = null;
+  const out: Added[] = [];
+  let entered = false;
+  for (;;) {
+    call.lastIndex = pos;
+    const c = call.exec(notes);
+    if (c && (SIGNS.has(c[1]) || SETTINGS.has(c[1]))) {
+      const sign = SIGNS.has(c[1]);
+      if (sign && signsEnd !== null && !BLANK_LINE.test(notes.slice(signsEnd, pos + c[0].indexOf('@')))) out.push({ at: signsEnd, text: SPACE });
+      pos = call.lastIndex;
+      if (sign) signsEnd = pos;
+      // (inside the braces a setting goes with the notes after it)
+      if (!entered || sign) end = pos;
+      continue;
+    }
+    inside.lastIndex = pos;
+    if (entered || parts !== 1 || !inside.test(notes)) break;
+    if (signsEnd !== null && BLANK_LINE.test(notes.slice(signsEnd, inside.lastIndex))) return out;
+    pos = inside.lastIndex;
+    entered = true;
+  }
+  if (signsEnd === null || end === null) return [];
+  const rest = notes.slice(end);
+  // a new line there already, or no notes to stand above
+  if (/^\s*@br\b/.test(rest) || (!entered && BLANK_LINE.test(notes.slice(signsEnd, end) + /^\s*/.exec(rest)![0])) || !/[0-7]/.test(rest)) return out;
+  return [...out, { at: end, text: BREAK }];
 }
 
 /** An offset in the text that was drawn → the same place in what the person typed. */
-export function originalOffset(offset: number, at: number[]): number {
+export function originalOffset(offset: number, added: Added[]): number {
   let shift = 0;
-  for (const a of at) {
-    if (a + shift >= offset) break;
-    shift += ' @br()'.length;
+  for (const a of added) {
+    if (a.at + shift >= offset) break;
+    shift += a.text.length;
   }
   return Math.max(0, offset - shift);
 }
@@ -177,8 +240,19 @@ const lineOfHost = (l: Layout, o: LaidOut) => {
     return 0;
   }
 };
-/** Is this laid-out object a held beat (jpFun's @dash, written -)? */
-const isHeld = (o: LaidOut) => !!(o.node?.ast?.constructor as { def?: { name?: string[] } } | undefined)?.def?.name?.includes('dash');
+/** Is this laid-out object jpFun's @name (its class says what it is)? */
+const isA = (o: LaidOut, name: string) => !!(o.node?.ast?.constructor as { def?: { name?: string[] } } | undefined)?.def?.name?.includes(name);
+/** A held beat: jpFun's @dash, written -. */
+const isHeld = (o: LaidOut) => isA(o, 'dash');
+/**
+ * How many lines stand above the first line of music (0.25.5): a header — Canon's, or one the church typed — is a line to
+ * jpFun, not to a reader. The first line of music is the first with something a word can go under, or a bar line.
+ */
+function headerLines(l: Layout): number {
+  let first = Infinity;
+  for (const o of l.hosts ?? []) if (o.box && (o.ports?.lyric || isA(o, 'bar'))) first = Math.min(first, lineOfHost(l, o));
+  return Number.isFinite(first) ? first : 0;
+}
 
 /**
  * The words jpFun drew, each with the L: line it came from (0 = the first), and the L: lines of the one part — null when
@@ -329,6 +403,8 @@ export function runJianpu(jp: JpFunLike, source: string, o: { draw: boolean; com
   const guarded = guardJianpu(normal);
   if (guarded.length) return { svgs: [], problems: guarded.map((g) => at(g.offset, g.code, g.error, '', g.vars)), changed, autoBreaks: 0, lineCount: 0 };
   const wrapped = autoBreak(normal);
+  // the key and the time signature above the notes; everything Canon adds, in the order it comes in the text
+  const added = [...headerSigns(normal), ...breaks(wrapped.at)];
   const problems: MelodyProblem[] = [];
   if (wrapped.at.length) problems.push(at(0, 'C_AUTO_BREAKS', false, '', { bars: String(AUTO_BARS_PER_LINE) }));
   for (const b of oldBreakNumbers(normal)) problems.push(at(b.offset, b.code, b.error, '', b.vars));
@@ -337,16 +413,17 @@ export function runJianpu(jp: JpFunLike, source: string, o: { draw: boolean; com
     const k = `${d.code} ${d.span?.start} ${d.message}`;
     if (seen.has(k)) return;
     seen.add(k);
-    problems.push(at(originalOffset(d.span?.start ?? 0, wrapped.at), d.code ?? 'E_UNKNOWN', error, d.message ?? fallback, jpFunVars(d.params)));
+    problems.push(at(originalOffset(d.span?.start ?? 0, added), d.code ?? 'E_UNKNOWN', error, d.message ?? fallback, jpFunVars(d.params)));
   };
   try {
-    const r = jp.compileScore(wrapped.text, { variables: { fontsize: NOTE_SIZE }, ...o.compileOptions });
+    const r = jp.compileScore(withAdded(normal, added), { variables: { fontsize: NOTE_SIZE }, ...o.compileOptions });
     for (const d of [...r.diagnostics, ...r.layout.diagnostics]) add(d, d instanceof jp.ErrorDiagnostic);
-    const tall = tooManyLines(r.layout.lineCount);
-    if (tall) return { svgs: [], problems: [...problems, at(0, tall.code, true, '', tall.vars)], changed, autoBreaks: wrapped.at.length, lineCount: r.layout.lineCount };
+    const lineCount = r.layout.lineCount - headerLines(r.layout as Layout);
+    const tall = tooManyLines(lineCount);
+    if (tall) return { svgs: [], problems: [...problems, at(0, tall.code, true, '', tall.vars)], changed, autoBreaks: wrapped.at.length, lineCount };
     for (const w of [...wordsOffNotes(r, normal), ...leftoverWords(r, normal)]) problems.push(at(w.offset, w.code, w.error, '', w.vars));
     const svgs = o.draw ? jp.renderLayoutPagesToSvg(r.layout as never, o.svgOptions ?? {}) : [];
-    return { svgs, problems, changed, autoBreaks: wrapped.at.length, lineCount: r.layout.lineCount, ...(o.draw ? { lines: lineBoxes(r.layout) } : {}) };
+    return { svgs, problems, changed, autoBreaks: wrapped.at.length, lineCount, ...(o.draw ? { lines: lineBoxes(r.layout) } : {}) };
   } catch (e) {
     // jpFun stops at the first error it can't get past, and throws it — with the problems it met before it
     const d = e as Diag;
@@ -407,6 +484,42 @@ export function lyricLangs(source: string, label: string, langs: string[], only 
   return [cjk ? first(true) : undefined, other ? first(false) : undefined].filter((l): l is string => !!l);
 }
 
+/** A text's letters, digits and characters only: to compare words split into syllables with the same words in a verse. */
+const letters = (s: string) => s.normalize('NFC').replace(/[^\p{L}\p{N}]/gu, '').length;
+
+/**
+ * What of a song's stanzas is left to print below its melody (0.25.5, the bulletin): not the languages whose words for
+ * the stanza are under the notes (lyricLangs), as on the slides. More careful than a slide, which has the next one: words
+ * under the notes that are much shorter than the stanza (a melody of its first line only) don't count. `only`: the song
+ * has one stanza; `drawn`: the languages the picture could draw. A stanza sung several times is left once.
+ */
+export function stanzasNotUnder<T extends { label: string; text: Record<string, string | undefined> }>(
+  source: string, stanzas: T[], langs: string[], o: { only: boolean; drawn?: (l: string) => boolean },
+): T[] {
+  const lengthUnder = (label: string, cjk: boolean) => Math.max(0, ...source.split('\n').map((line) => {
+    const m = LYRIC_LINE.exec(line);
+    if (!m || HAS_CJK.test(m[5]) !== cjk) return 0;
+    const name = (m[3] ?? '').trim().split(/[\s.]/)[0].toUpperCase();
+    return (name ? name === label.trim().toUpperCase() : o.only) ? letters(m[5]) : 0;
+  }));
+  let any = false;
+  const rest = stanzas.map((st) => {
+    const present = langs.filter((l) => st.text[l]?.trim());
+    const under = lyricLangs(source, st.label, present, o.only)
+      .filter((l) => (o.drawn?.(l) ?? true) && lengthUnder(st.label, isCjkLang(l)) >= letters(st.text[l]!) * 0.8);
+    if (!under.length) return st;
+    any = true;
+    return { ...st, text: Object.fromEntries(Object.entries(st.text).filter(([l]) => !under.includes(l))) } as T;
+  });
+  if (!any) return stanzas;
+  const seen = new Set<string>();
+  return rest.filter((st) => {
+    if (!langs.some((l) => st.text[l]?.trim())) return false;
+    const key = JSON.stringify([st.label, st.text]);
+    return !seen.has(key) && !!seen.add(key);
+  });
+}
+
 /**
  * A melody as one page, for the pictures on the slides, in the bulletin and in the downloads (0.21.9). jpFun starts a
  * new page at each @page() after the first; the pictures showed only the first page, so a melody's later lines (and
@@ -433,12 +546,17 @@ export function onePage(source: string): string {
 
 export interface LineBox { top: number; bottom: number }
 
-/** Each music line's top and bottom: everything placed on it, notes and words (jpFun's layout hosts and regions). */
+/**
+ * Each music line's top and bottom: everything placed on it, notes and words (jpFun's layout hosts and regions). A header
+ * belongs to the first line of music (0.25.5).
+ */
 export function lineBoxes(layout: unknown): LineBox[] {
   const l = layout as Layout;
   const out: LineBox[] = [];
-  const add = (line: number | undefined, y: number | undefined, h: number | undefined) => {
-    if (line == null || y == null || h == null || !Number.isFinite(y)) return;
+  const header = headerLines(l);
+  const add = (on: number | undefined, y: number | undefined, h: number | undefined) => {
+    if (on == null || y == null || h == null || !Number.isFinite(y)) return;
+    const line = Math.max(0, on - header);
     const b = (out[line] ??= { top: y, bottom: y + h });
     b.top = Math.min(b.top, y);
     b.bottom = Math.max(b.bottom, y + h);
@@ -455,21 +573,36 @@ export function partLines(count: number, part: number, parts: number): [number, 
   return [from, Math.max(from + 1, Math.min(count, Math.floor(((part + 1) * count) / parts)))];
 }
 
+/** What is left of the page's empty margin above the first line and below the last, in jpFun's points. */
+const CROP_MARGIN = 12;
+
 /**
  * Crop a jpFun SVG page to music lines [from, to): the cut falls half-way between neighbouring lines, so octave dots and
- * words stay whole. Returns the SVG with a new viewBox (and width / height to match).
+ * words stay whole; most of the page's empty margin above and below is left out (0.25.5), which makes room for the
+ * header. Returns the SVG with a new viewBox (and width / height to match).
  */
 export function cropSvg(svg: string, lines: LineBox[], from: number, to: number): string {
   const vb = /viewBox="([\d.\s-]+)"/.exec(svg)?.[1].trim().split(/\s+/).map(Number);
-  if (!vb || vb.length !== 4 || !lines.length || (from <= 0 && to >= lines.length)) return svg;
+  if (!vb || vb.length !== 4 || !lines.length) return svg;
   const [x, , w, h] = vb;
   const gap = 6;
-  const top = from <= 0 ? 0 : (lines[from - 1].bottom + lines[from].top) / 2 - gap / 2;
-  const bottom = to >= lines.length ? h : (lines[to - 1].bottom + lines[to].top) / 2 + gap / 2;
+  const top = from <= 0 ? Math.max(0, lines[0].top - CROP_MARGIN) : (lines[from - 1].bottom + lines[from].top) / 2 - gap / 2;
+  const bottom = to >= lines.length ? Math.min(h, lines[lines.length - 1].bottom + CROP_MARGIN) : (lines[to - 1].bottom + lines[to].top) / 2 + gap / 2;
   const height = Math.max(1, bottom - top);
   return svg
     .replace(/viewBox="[^"]*"/, `viewBox="${x} ${top.toFixed(2)} ${w} ${height.toFixed(2)}"`)
     .replace(/(<svg[^>]*?)\sheight="[\d.]+"/, `$1 height="${height.toFixed(2)}"`);
+}
+
+/**
+ * The same picture, cut at its edges. A browser also draws what lies outside the viewBox when the place for the picture is
+ * taller than it, so a slide showed pieces of the lines before and after its own (0.25.5). An inner <svg> clips.
+ */
+export function clipToView(svg: string): string {
+  const m = /^([\s\S]*?<svg[^>]*\sviewBox="([\d.\s-]+)"[^>]*>)([\s\S]*)<\/svg>\s*$/.exec(svg);
+  if (!m) return svg;
+  const [x, y, w, h] = m[2].trim().split(/\s+/);
+  return `${m[1]}<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${m[2]}">${m[3]}</svg></svg>`;
 }
 
 /** A slide's melody band, as a share of the slide's height (the words fit the rest). */
