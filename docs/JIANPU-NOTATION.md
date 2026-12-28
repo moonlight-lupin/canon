@@ -26,7 +26,8 @@ L: 赞{}美真神万福之根，{}{}{}世上万民都当颂{}扬，
    `@1(F#4)`. Octave 4 is the one around middle C.
 2. `@meter(4, 4)` is the time signature (`@meter(3, 4)`, `@meter(6, 8)`). Canon draws the key and the time signature (and
    a `@tempo(90)` beside them) on a line of their own above the notes, by itself (from 0.25.5): don't add a `@br()`, an
-   empty line or a `@head(…)` for it. A change of key or time among the notes is drawn where it happens.
+   empty line or a `@head(…)` for it. A change of key or time among the notes is drawn where it happens. The bulletin prints
+   the song's author and composer at the right of that line (from 0.25.6): keep them in the song, not in the melody.
 3. `N: { … }` holds the notes. The braces let the notes run over several source lines. **Without them, two `N:`
    lines become two parts sung at the same time**, stacked like a choir score.
 4. `L:` lines hold the words, one line per stanza and language. Name each after its stanza — `L(1):`, `L(2):`,

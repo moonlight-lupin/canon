@@ -12346,6 +12346,10 @@
       "大斋期",
       "大齋期"
     ],
+    "Music: {name}": [
+      "曲 {name}",
+      "曲 {name}"
+    ],
     "New here? Scan to say hello": [
       "初次来访？请扫码留下资料",
       "初次來訪？請掃碼留下資料"
@@ -12421,6 +12425,14 @@
     "This bulletin on your phone": [
       "在手机上看这份次序单",
       "在手機上看這份次序單"
+    ],
+    "Tune: {name}": [
+      "曲调 {name}",
+      "曲調 {name}"
+    ],
+    "Words: {name}": [
+      "词 {name}",
+      "詞 {name}"
     ]
   },
   "server": {
@@ -12946,7 +12958,7 @@
     ]
   },
   "guide": [
-    "04aca0a54a0963a5",
-    "fbe482e78c85d072"
+    "840ab5a9ebe6631a",
+    "2f718b5a7c5d471f"
   ]
 }

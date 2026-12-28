@@ -3,7 +3,7 @@
 import { AlignmentType, BorderStyle, Document, Footer, ImageRun, Packer, PageNumber, Paragraph, Table, TextRun } from 'docx';
 import type { Lang } from '../../shared/types.ts';
 import type { RenderedService } from '../../shared/render-types.ts';
-import { OUTPUT_LABEL } from '../../shared/output-labels.ts';
+import { OUTPUT_LABEL, songCredits, withoutNames } from '../../shared/output-labels.ts';
 import {
   ANNOUNCEMENTS_KEY, DEFAULT_BULLETIN_OPTIONS, bracket, firstStanza, hasSection, type BulletinSection,
 } from '../../shared/presentation.ts';
@@ -47,7 +47,7 @@ export async function serviceDocx(r: RenderedService): Promise<Buffer> {
     const source = it.song ? melodies[it.song.id] : undefined;
     if (!source || !it.song) return null;
     const stanzas = it.bulletin_full === 'first_stanza' ? firstStanza(it.song.stanzas) : it.song.stanzas;
-    return draw(source, { labels: [...new Set(stanzas.map((x) => x.label))], langs, keepNames: true }, { pixelWidth: 1800, pageWidth: 900 });
+    return draw(source, { labels: [...new Set(stanzas.map((x) => x.label))], langs, keepNames: true, credits: songCredits(it.song, langs).names }, { pixelWidth: 1800, pageWidth: 900 });
   };
   const melodyPara = (pic: MelodyImage): Paragraph => {
     const width = PX((PAGE_W - 2 * MARGIN) / MM);
@@ -75,13 +75,15 @@ export async function serviceDocx(r: RenderedService): Promise<Buffer> {
     // with an announcements section the item stays in the order, its words print in that section
     if (!(it.kind === 'announcements' && separateAnn)) {
       const full = it.bulletin_full ?? true;
-      const shown = full === 'first_stanza' && it.song ? { ...it, song: { ...it.song, stanzas: firstStanza(it.song.stanzas) } } : it;
+      const verses = full === 'first_stanza' && it.song ? { ...it, song: { ...it.song, stanzas: firstStanza(it.song.stanzas) } } : it;
+      // names beside the melody's key don't print again below it (0.25.6)
+      const shown = verses.song && pic?.creditsPlaced ? { ...verses, song: withoutNames(verses.song) } : verses;
       body = full ? itemContent(shown, langs, parallel) : [];
       const hasWords = body.length > 0;
       // words under the melody's notes don't print again below it (0.25.5), unless the template asks for them
       if (hasWords && shown.song && pic && !pic.wordsLeftOver && !o.melody_words_below) {
         const stanzas = stanzasNotUnder(melodies[shown.song.id], shown.song.stanzas, langs, { only: it.song!.stanzas.length === 1, drawn: canDrawWords });
-        body = stanzas.length ? itemContent({ ...shown, song: { ...shown.song, stanzas } }, langs, parallel) : songCredit(shown.song);
+        body = stanzas.length ? itemContent({ ...shown, song: { ...shown.song, stanzas } }, langs, parallel) : songCredit(shown.song, langs);
       }
       if (separateText && hasWords) {
         const head = it.text_title && has(it.text_title, langs) ? it.text_title : it.song ? it.song.title : has(it.subtitle, langs) ? it.subtitle : it.title;

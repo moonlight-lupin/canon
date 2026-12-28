@@ -7,6 +7,7 @@
 // tables, QR codes …) with page breaks and a back-cover group that always lands on the last page.
 import { useFitWidth } from '../components/onscreen.ts';
 import { melodyPicture, type MelodyPicture } from '../components/jianpu.ts';
+import { songCredits } from '../../shared/output-labels.ts';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useApi } from '../api.ts';
@@ -174,16 +175,16 @@ function useMelodyPictures(r: RenderedService, langs: Lang[], decide: (it: Rende
     if (!melodies) return null;
     return r.items.filter((it) => it.in_bulletin && it.song && melodies[it.song.id]).map((it) => {
       const stanzas = decide(it) === 'first_stanza' ? firstStanza(it.song!.stanzas) : it.song!.stanzas;
-      return { id: it.id, source: melodies[it.song!.id], labels: [...new Set(stanzas.map((s) => s.label))] };
+      return { id: it.id, source: melodies[it.song!.id], labels: [...new Set(stanzas.map((s) => s.label))], credits: songCredits(it.song!, langs).names };
     });
-  }, [r, melodies, decide]);
+  }, [r, langs, melodies, decide]);
   const [pics, setPics] = useState<Record<number, MelodyPicture | null> | null>(null);
   const sig = wanted ? JSON.stringify([wanted, langs]) : '';
   useEffect(() => {
     let live = true;
     setPics(null);
     if (!wanted) return;
-    void Promise.all(wanted.map((w) => melodyPicture(w.source, { labels: w.labels, langs, keepNames: true }).then((p) => [w.id, p] as const)))
+    void Promise.all(wanted.map((w) => melodyPicture(w.source, { labels: w.labels, langs, keepNames: true, credits: w.credits }).then((p) => [w.id, p] as const)))
       .then((list) => live && setPics(Object.fromEntries(list)));
     return () => { live = false; };
   }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps

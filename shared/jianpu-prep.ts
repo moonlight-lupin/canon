@@ -225,7 +225,7 @@ interface Ast { name?: string; lyrics?: LyricLine[]; lyricSpans?: (Span | null)[
 /** Something placed on the page (a note, a bar line …): what it is (node) and where. */
 interface LaidOut {
   node?: { ast?: Ast };
-  box?: { x: number; y: number; h: number };
+  box?: { x: number; y: number; w?: number; h: number };
   ports?: { lyric?: { x: number } };
 }
 /** The parts of jpFun's compileScore result read here (only these are typed; jpFun 2.0.0). */
@@ -384,6 +384,8 @@ export interface MelodyResult {
   lineCount: number;
   /** each music line's top and bottom on the (first) page, notes and words together — for cropping (0.21.3) */
   lines?: LineBox[];
+  /** the line with the key and the time signature above the notes, when there is one with nothing else in it (0.25.6) */
+  header?: HeaderBox;
 }
 
 const lineCol = (source: string, offset: number) => {
@@ -423,7 +425,7 @@ export function runJianpu(jp: JpFunLike, source: string, o: { draw: boolean; com
     if (tall) return { svgs: [], problems: [...problems, at(0, tall.code, true, '', tall.vars)], changed, autoBreaks: wrapped.at.length, lineCount };
     for (const w of [...wordsOffNotes(r, normal), ...leftoverWords(r, normal)]) problems.push(at(w.offset, w.code, w.error, '', w.vars));
     const svgs = o.draw ? jp.renderLayoutPagesToSvg(r.layout as never, o.svgOptions ?? {}) : [];
-    return { svgs, problems, changed, autoBreaks: wrapped.at.length, lineCount, ...(o.draw ? { lines: lineBoxes(r.layout) } : {}) };
+    return { svgs, problems, changed, autoBreaks: wrapped.at.length, lineCount, ...(o.draw ? { lines: lineBoxes(r.layout), header: headerBox(r.layout, normal) } : {}) };
   } catch (e) {
     // jpFun stops at the first error it can't get past, and throws it — with the problems it met before it
     const d = e as Diag;
@@ -439,6 +441,7 @@ export function runJianpu(jp: JpFunLike, source: string, o: { draw: boolean; com
 const CJK_LANGS = new Set(['zh', 'zh-Hant', 'ja', 'ko']);
 export const isCjkLang = (l: string) => CJK_LANGS.has(l);
 const HAS_CJK = /[\u3400-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]/;
+export const hasCjk = (s: string) => HAS_CJK.test(s);
 const LYRIC_LINE = /^(\s*L)(\(([^)\n]*)\))?(\s*[:：])(.*)$/;
 
 /**
@@ -564,6 +567,56 @@ export function lineBoxes(layout: unknown): LineBox[] {
   for (const o of l.hosts ?? []) if (o.box) add(lineOfHost(l, o), o.box.y, o.box.h);
   for (const a of l.attachments ?? []) for (const g of a.regions ?? []) add(g.line, g.y, g.h);
   return out.filter(Boolean);
+}
+
+/** The line above the notes, and where the first line of music begins (`notes`), in jpFun's points. */
+export interface HeaderBox { left: number; right: number; top: number; bottom: number; notes: number }
+
+/** Where the key and the time signature stand above the notes; undefined without such a line, or with the church's own heading. */
+function headerBox(layout: unknown, source: string): HeaderBox | undefined {
+  const l = layout as Layout;
+  const header = headerLines(l);
+  if (!header || /@head\b/.test(notesOnly(source)) || /^\s*H\./m.test(source)) return undefined;
+  const b: HeaderBox = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity, notes: Infinity };
+  for (const o of l.hosts ?? []) {
+    if (!o.box || !Number.isFinite(o.box.y)) continue;
+    const { x, y, w = 0, h } = o.box;
+    const line = lineOfHost(l, o);
+    if (line === header) b.notes = Math.min(b.notes, y);
+    if (line >= header) continue;
+    b.left = Math.min(b.left, x);
+    b.right = Math.max(b.right, x + w);
+    b.top = Math.min(b.top, y);
+    b.bottom = Math.max(b.bottom, y + h);
+  }
+  return Object.values(b).every(Number.isFinite) ? b : undefined;
+}
+
+/** The size of the credits beside the key, on a page as wide as jpFun's own (794). */
+const CREDIT_SIZE = 15;
+const escapeXml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** How wide a text is, on the generous side: there is no font to measure with here. */
+const roughWidth = (s: string, size: number) => [...s].reduce((n, c) => n + (HAS_CJK.test(c) ? 1 : /[A-Z\u0080-\uffffmw@%&]/.test(c) ? 0.8 : 0.58), 0) * size;
+
+/**
+ * Write who made the words and the music at the right of the key's line (0.25.6), one under the other, as Chinese hymnals
+ * do. null when there is no such line or no room for them: they then print below the song, so no name is cut or lost.
+ */
+export function addCredits(svg: string, header: HeaderBox | undefined, credits: string[]): string | null {
+  const vb = /viewBox="([\d.\s-]+)"/.exec(svg)?.[1].trim().split(/\s+/).map(Number);
+  if (!header || !credits.length || !vb || vb.length !== 4 || !/<\/svg>\s*$/.test(svg)) return null;
+  const [x, , w] = vb;
+  const size = (CREDIT_SIZE * w) / 794;
+  const gap = size * 1.25;
+  // as far from the right edge as the key is from the left one
+  const right = x + w - Math.max(20, header.left - x);
+  if (Math.max(...credits.map((c) => roughWidth(c, size))) > right - header.right - 2 * size) return null;
+  const height = size + (credits.length - 1) * gap;
+  // level with the key, but clear of the notes under it and of the picture's top edge
+  const top = Math.min((header.top + header.bottom - height) / 2, header.notes - height - 4);
+  if (top < header.top - CROP_MARGIN + 2) return null;
+  const lines = credits.map((c, i) => `<text x="${right.toFixed(2)}" y="${(top + size * 0.85 + i * gap).toFixed(2)}" font-size="${size.toFixed(2)}" text-anchor="end">${escapeXml(c)}</text>`);
+  return svg.replace(/<\/svg>\s*$/, () => `<g data-kind="credits">${lines.join('')}</g></svg>`);
 }
 
 /** Which music lines one of `parts` slides shows (a long stanza over several slides), in order. */

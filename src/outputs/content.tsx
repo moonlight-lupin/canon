@@ -5,7 +5,7 @@ import type { L10n, Lang, Line, Paras, RenderedItem, RenderedService } from '../
 import type { RenderedVerse } from '../../shared/render-types.ts';
 import { langInfo } from '../../shared/languages.ts';
 import { speakerLabel } from '../../shared/labels.ts';
-import { OUTPUT_LABEL, dateIn, formatDate, isNumbered, isRefrain, stanzaLabel } from '../../shared/output-labels.ts';
+import { OUTPUT_LABEL, dateIn, formatDate, isNumbered, isRefrain, songCredits, stanzaLabel } from '../../shared/output-labels.ts';
 import './outputs.css';
 
 export { dateIn, formatDate, isNumbered, isRefrain, stanzaLabel };
@@ -157,17 +157,13 @@ function songPieces(it: RenderedItem, langs: Lang[], layout: Layout, compactRefr
       run([l], l);
     });
 
-  pieces.push(...creditPieces(song));
+  pieces.push(...creditPieces(song, langs));
   return pieces;
 }
 
 /** Who wrote the song, and its copyright notice, after its words (or after its melody, when the words are under its notes). */
-export function creditPieces(song: NonNullable<RenderedItem['song']>): Piece[] {
-  const credit = [
-    song.author && `Words: ${song.author}`,
-    song.composer && `Music: ${song.composer}`,
-    song.tune && `Tune: ${song.tune}${song.meter ? ` (${song.meter})` : ''}`,
-  ].filter(Boolean).join(' · ');
+export function creditPieces(song: NonNullable<RenderedItem['song']>, langs: Lang[]): Piece[] {
+  const credit = songCredits(song, langs).all;
   const copy = !song.public_domain ? [song.copyright, song.ccli && `CCLI Song #${song.ccli}`].filter(Boolean).join('. ') : '';
   if (!credit && !copy) return [];
   return [{

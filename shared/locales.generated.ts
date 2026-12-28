@@ -23,6 +23,7 @@ export const OUTPUTS: Record<string, Record<string, string>> = {
   "Kneel": "Kneel",
   "Leader": "Leader",
   "Lent": "Lent",
+  "Music: {name}": "Music: {name}",
   "New here? Scan to say hello": "New here? Scan to say hello",
   "Notes for the team": "Notes for the team",
   "Order of Service": "Order of Service",
@@ -41,7 +42,9 @@ export const OUTPUTS: Record<string, Record<string, string>> = {
   "Tag": "Tag",
   "Thank you for worshipping with us": "Thank you for worshipping with us",
   "Theme": "Theme",
-  "This bulletin on your phone": "This bulletin on your phone"
+  "This bulletin on your phone": "This bulletin on your phone",
+  "Tune: {name}": "Tune: {name}",
+  "Words: {name}": "Words: {name}"
  },
  "es": {
   "All": "Todos",
@@ -141,6 +144,7 @@ export const OUTPUTS: Record<string, Record<string, string>> = {
   "Kneel": "跪下",
   "Leader": "领",
   "Lent": "大斋期",
+  "Music: {name}": "曲 {name}",
   "New here? Scan to say hello": "初次来访？请扫码留下资料",
   "Notes for the team": "给事奉团队的备注",
   "Order of Service": "聚会程序",
@@ -159,7 +163,9 @@ export const OUTPUTS: Record<string, Record<string, string>> = {
   "Tag": "尾句",
   "Thank you for worshipping with us": "感谢您与我们一同敬拜",
   "Theme": "主题",
-  "This bulletin on your phone": "在手机上看这份次序单"
+  "This bulletin on your phone": "在手机上看这份次序单",
+  "Tune: {name}": "曲调 {name}",
+  "Words: {name}": "词 {name}"
  },
  "zh-Hant": {
   "Advent": "將臨期",
@@ -177,6 +183,7 @@ export const OUTPUTS: Record<string, Record<string, string>> = {
   "Kneel": "跪下",
   "Leader": "領",
   "Lent": "大齋期",
+  "Music: {name}": "曲 {name}",
   "New here? Scan to say hello": "初次來訪？請掃碼留下資料",
   "Notes for the team": "給事奉團隊的備註",
   "Order of Service": "聚會程序",
@@ -195,6 +202,8 @@ export const OUTPUTS: Record<string, Record<string, string>> = {
   "Tag": "尾句",
   "Thank you for worshipping with us": "感謝您與我們一同敬拜",
   "Theme": "主題",
-  "This bulletin on your phone": "在手機上看這份次序單"
+  "This bulletin on your phone": "在手機上看這份次序單",
+  "Tune: {name}": "曲調 {name}",
+  "Words: {name}": "詞 {name}"
  }
 };

@@ -73,7 +73,7 @@ async function words(r: Parameters<typeof serviceDocx>[0]) {
 
 test('Word: words under the notes print once; the tick box, a template without melodies and a long line of words print them all; credits stay', async () => {
   setChineseFontForTests(true);
-  const song = lib.songs.insert({ title: { en: 'A Test Hymn' }, stanzas: [one, two], author: 'A. Fictional', category: 'hymn', public_domain: true, tags: [], refrain_after_each: false } as never);
+  const song = lib.songs.insert({ title: { en: 'A Test Hymn' }, stanzas: [one, two], author: 'A. Fictional', tune: 'TEST TUNE', category: 'hymn', public_domain: true, tags: [], refrain_after_each: false } as never);
   const s = svc.createService({ date: '2031-08-03' }).service;
   svc.addItem(s.id, { kind: 'song', ref_id: song.id });
   const make = (source: string, o: object = {}) => {
@@ -90,7 +90,7 @@ test('Word: words under the notes print once; the tick box, a template without m
   const all = `${both}\nL(2): Eve- ning comes, we pray to God now\nL(2): 黄昏来到我们祷告`;
   const none = await make(all);
   assert.doesNotMatch(none.text, /Evening comes|we sing to God|黄昏来到/);
-  assert.match(none.text, /Words: A\. Fictional/, 'the credits still print');
+  assert.match(none.text, /Tune: TEST TUNE/, 'the credits still print (the names beside the key: melody-credits.test.ts)');
   for (const [why, r] of [['ticked', await make(all, { melody_words_below: true })], ['no melodies', await make(all, { show_melodies: false })],
     ['more words than notes', await make(`${all} 多出的字`)]] as const) for (const w of [/we sing to God/, /Evening comes/, /早晨来到/, /黄昏来到/]) assert.match(r.text, w, why);
   // words gathered in their own section: the melody stays there, under the song's title
