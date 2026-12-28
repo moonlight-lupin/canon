@@ -4,6 +4,13 @@ What changed in each version of Canon. How to update and how to go back: [docs/U
 
 "Database" lines say when a version upgrades the database. Canon does this by itself on start and keeps a copy of the database from before (from 0.11.0).
 
+## 0.26.0 — AI assistants add and replace sheet music in the conversation
+
+- **An AI assistant can add a scan to a song with the file in the tool call** (`canon_add_sheet_music`), without opening Canon's address: hosted AI apps often can't. A file too long for one call goes in parts; nothing is saved until every part is in and the file's SHA-256 matches. Upload links stay, for phones, scripts and large batches.
+- **It can replace a wrong scan** (`canon_replace_sheet_music`), after you agree: the new file takes the old one's place, and the old file is deleted. If the scan has changed since the assistant looked at it, nothing is replaced.
+- Both need the Library at **Read & write** (Settings → AI / MCP), like upload links. A file the song already has isn't added twice.
+- **The change log says who added, replaced or removed sheet music,** in Canon or through an AI assistant; it used to say nothing. Pages added through an upload link aren't in it: nobody is signed in there.
+
 ## 0.25.6 — Melodies: the writer and composer beside the key
 
 - **Who wrote the words and the music stands at the upper right of a printed melody,** level with the key and time signature, as in Chinese hymnals. They come from the song's **Author** and **Composer**, so there is nothing to type again. In the bulletin and the Word download; slides don't show them.

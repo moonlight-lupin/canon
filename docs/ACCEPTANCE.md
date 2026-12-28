@@ -73,6 +73,21 @@ With an AI app that supports the MCP Skills extension, signed in, and connected 
 
 **Still to try:** the Claude app loading the skill **unprompted**, with 0.25.2 or later: in a new chat, "suggest three hymns for Sunday" loads the skill before any `canon_*` tool. The app may keep an older copy of the skill for an hour or more, so an early miss is not a failure.
 
+## S5. Sheet music from an AI app (0.26.0)
+
+From an AI app that can't open Canon's address itself (the Claude app, with no access to the site), connected to a Canon with the Library at Read & write and Sheet music shared. Use a test song and made-up files.
+
+| # | What to do | What should happen |
+|---|---|---|
+| S5.1 | Give it a one-page PDF and ask it to add it to the test song | Added in one call; the page opens in Canon |
+| S5.2 | The same with a file over 100 KB | Sent in parts, then saved once |
+| S5.3 | Ask it to replace the second file with another | It asks first; the new file stands in the same place and the old one is gone |
+| S5.4 | After each, ask for the song's files (`canon_sheet_music`) | `bytes` and `sha256` are those of the file on your computer (`Get-FileHash` on Windows, `shasum -a 256` on a Mac) |
+
+| Date | AI app and version | S5.1–S5.4 | Notes |
+|---|---|---|---|
+| | | | |
+
 ## B. Windows, in the background
 
 Set up as in [ADMINISTRATION.md](ADMINISTRATION.md#in-the-background-on-windows), on the office's own account.

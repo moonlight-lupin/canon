@@ -1,11 +1,15 @@
 // Sheet music (0.15.2): scanned pages or photos of a song's music, kept with the song in the Library (PNG, JPEG, WebP
 // or PDF, up to 10 MB each, in the order they were added). The files are in the assets table (key 'score-<id>'), so
-// backups include them. They are for the church's musicians inside Canon: never on share pages, slides or AI tools.
+// backups include them. They are for the church's musicians inside Canon: never on share pages or slides. AI assistants
+// read them only when the administrator shares sheet music, and add or replace them only with the Library at Read &
+// write (mcp-tools/scores.ts): by an upload link, or with the file in the tool call (0.26.0).
 import crypto from 'node:crypto';
 import type { L10n } from '../../shared/types.ts';
 import { all, get, run, tx } from '../db.ts';
 import { BadRequest, NotFound } from '../lib/table.ts';
 import { PICTURE_OR_PDF, realType } from '../lib/image.ts';
+import { pruneParts } from '../lib/file-parts.ts';
+import { logChange } from './changelog.ts';
 import { renderService } from './render.ts';
 
 export interface SongScore { id: number; song_id: number; name: string; mime: string; size: number; sort: number; created_at: string }
@@ -15,18 +19,63 @@ export const MAX_SCORE_BYTES = 10 * 1024 * 1024;
 export const scoresFor = (songId: number) =>
   all<SongScore>('SELECT * FROM song_scores WHERE song_id = ? ORDER BY sort, id', songId);
 
-export function addScore(songId: number, f: { name: string; mime: string; data: Buffer }): SongScore[] {
-  if (!get('SELECT 1 FROM songs WHERE id = ?', songId)) throw new NotFound('That song does not exist.');
+const sha256Of = (data: Buffer) => crypto.createHash('sha256').update(data).digest('hex');
+
+/** A file as it may be kept: its size and type checked, its name cleaned up. */
+function checked(f: { name: string; data: Buffer }) {
   if (f.data.length > MAX_SCORE_BYTES) throw Object.assign(new Error('The file is larger than 10 MB.'), { status: 413 });
   // files are taken for what their first bytes say, whatever their name or what the browser said
   const mime = realType(f.data, PICTURE_OR_PDF, 'Scans and photos (PNG, JPEG, WebP) and PDF files only.');
   const name = (f.name || 'sheet music').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 120);
+  return { name, mime, size: f.data.length, data: f.data };
+}
+/** Put a checked file in its place among a song's files. Its id. */
+function store(songId: number, f: ReturnType<typeof checked>, sort: number): number {
+  const r = get<{ id: number }>('INSERT INTO song_scores (song_id, name, mime, size, sort) VALUES (?, ?, ?, ?, ?) RETURNING id', songId, f.name, f.mime, f.size, sort)!;
+  run("INSERT INTO assets (key, mime, data, updated_at) VALUES (?, ?, ?, datetime('now'))", `score-${r.id}`, f.mime, f.data);
+  return r.id;
+}
+/** What the change log says about a file: never the file itself. Shown in its song's history too. */
+const logScore = (songId: number, id: number, action: 'create' | 'update' | 'delete', before: Record<string, unknown> | null, after: Record<string, unknown> | null) =>
+  logChange({ entity: 'song_scores', entity_id: id, action, before, after, parent: { entity: 'songs', id: songId } });
+
+export function addScore(songId: number, f: { name: string; mime: string; data: Buffer }): SongScore[] {
+  if (!get('SELECT 1 FROM songs WHERE id = ?', songId)) throw new NotFound('That song does not exist.');
+  const file = checked(f);
   tx(() => {
     const sort = (get<{ n: number | null }>('SELECT MAX(sort) AS n FROM song_scores WHERE song_id = ?', songId)?.n ?? -1) + 1;
-    const r = get<{ id: number }>('INSERT INTO song_scores (song_id, name, mime, size, sort) VALUES (?, ?, ?, ?, ?) RETURNING id', songId, name, mime, f.data.length, sort)!;
-    run("INSERT INTO assets (key, mime, data, updated_at) VALUES (?, ?, ?, datetime('now'))", `score-${r.id}`, mime, f.data);
+    const id = store(songId, file, sort);
+    logScore(songId, id, 'create', null, { name: file.name, mime: file.mime, size: file.size, sha256: sha256Of(file.data) });
   });
   return scoresFor(songId);
+}
+
+/** Is this the file `id` of this song, as it was when `oldSha256` was read? The file, or a plain refusal (0.26.0). */
+export function scoreToReplace(id: number, songId: number, oldSha256: string): SongScore & { sha256: string } {
+  const { score, data } = scoreData(id);
+  if (score.song_id !== songId) throw new BadRequest('That file is not one of this song’s. Look at the song’s files again (canon_sheet_music).');
+  const sha256 = sha256Of(data);
+  if (sha256 !== oldSha256.trim().toLowerCase()) throw Object.assign(new Error('That file has changed since you read it (old_sha256 doesn’t match). Nothing was replaced: look at the song’s files again (canon_sheet_music).'), { status: 409 });
+  return { ...score, sha256 };
+}
+
+/** Put another file in a file's place, all or nothing. The new file's id. */
+export function replaceScore(id: number, songId: number, oldSha256: string, f: { name: string; data: Buffer }): number {
+  const file = checked(f);
+  return tx(() => {
+    const old = scoreToReplace(id, songId, oldSha256);
+    const order = scoresFor(songId).map((s) => s.id);
+    const fresh = store(songId, file, old.sort);
+    run('DELETE FROM song_scores WHERE id = ?', id); // the trigger removes its file from assets
+    order.forEach((x, k) => run('UPDATE song_scores SET sort = ? WHERE id = ?', k, x === id ? fresh : x));
+    logScore(songId, fresh, 'update', { name: old.name, mime: old.mime, size: old.size, sha256: old.sha256 }, { name: file.name, mime: file.mime, size: file.size, sha256: sha256Of(file.data) });
+    return fresh;
+  });
+}
+
+/** The song's file with exactly these bytes, if it has one. */
+export function sameScore(songId: number, data: Buffer): SongScore | undefined {
+  return scoresFor(songId).find((s) => s.size === data.length && scoreData(s.id).data.equals(data));
 }
 
 export function scoreData(id: number) {
@@ -53,7 +102,10 @@ export function removeScore(id: number): SongScore[] {
   const s = get<SongScore>('SELECT * FROM song_scores WHERE id = ?', id);
   if (!s) throw new NotFound('That sheet music is not there any more.');
   // the trigger on song_scores removes the file from assets as well
-  run('DELETE FROM song_scores WHERE id = ?', id);
+  tx(() => {
+    run('DELETE FROM song_scores WHERE id = ?', id);
+    logScore(s.song_id, id, 'delete', { name: s.name, mime: s.mime, size: s.size }, null);
+  });
   return scoresFor(s.song_id);
 }
 
@@ -92,6 +144,9 @@ const songTitle = (songId: number) => {
 const songNumbers = (songId: number) =>
   all<{ abbr: string; number: string }>('SELECT h.abbr, sh.number FROM song_hymnals sh JOIN hymnals h ON h.id = sh.hymnal_id WHERE sh.song_id = ? ORDER BY h.sort, h.id', songId).map((r) => `${r.abbr} ${r.number}`);
 
+/** A song's title and hymnal numbers, to say which song it was. */
+export const songNamed = (songId: number) => ({ id: songId, title: songTitle(songId), numbers: songNumbers(songId) });
+
 /** A link to add a song's sheet music from a phone, without signing in, for `hours` hours. */
 export function createUploadLink(songId: number, hours = 24, userId: number | null = null) {
   songTitle(songId);
@@ -103,15 +158,17 @@ export function createUploadLink(songId: number, hours = 24, userId: number | nu
   return { token, expires_at: expires };
 }
 
-/** Take out the upload links that have expired (when one is made, and in the daily tidy). How many went. */
+/** Take out the upload links that have expired (when one is made, and in the daily tidy). How many went. Unfinished files
+ *  sent by AI assistants go with them. */
 export function pruneUploadLinks(): number {
+  pruneParts();
   return Number(run("DELETE FROM upload_links WHERE expires_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now')").changes);
 }
 
 /** A file's exact size and SHA-256, to check an upload against the file it came from (0.21.7). */
 export function scoreDigest(id: number): { bytes: number; sha256: string } {
   const { data } = scoreData(id);
-  return { bytes: data.length, sha256: crypto.createHash('sha256').update(data).digest('hex') };
+  return { bytes: data.length, sha256: sha256Of(data) };
 }
 
 function linkRow(token: string) {

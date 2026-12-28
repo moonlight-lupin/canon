@@ -981,7 +981,7 @@ test('sheet music for agents: off by default, a nested switch under the Library;
   assert.equal(content[0].type, 'text');
   assert.deepEqual(content.slice(1).map((c) => [c.type, c.mimeType]), [['image', 'image/png']]);
   assert.ok(Buffer.from(content[1].data, 'base64').equals(PNG));
-  // a tool call can't carry a file: the agent hands out a link (Library at Read & write)
+  // adding pages: a link for the user's phone or a script (Library at Read & write)
   assert.ok(!(await toolNames(tokens.access_token)).includes('canon_sheet_music_upload_link'), 'read only: no link');
   setMcp({ modules: { library: 'write' } });
   const link = await call(tokens.access_token, 'canon_sheet_music_upload_link', { song_id: song.id });
@@ -1086,6 +1086,120 @@ test('sheet music upload by an assistant with a script: links for many songs at 
   await dailyTidy((s) => lines.push(s));
   assert.equal((db.prepare('SELECT COUNT(*) AS n FROM upload_links').get() as { n: number }).n, 0);
   assert.ok(lines.some((l) => l.includes(`removed ${before} expired sheet music upload links`)), lines.join(' | '));
+  setMcp({ sheet_music: false, modules: { library: 'write', services: 'write' } });
+});
+
+// 0.26.0: the file itself in the tool call, for AI apps that can't reach Canon's address to post it
+test('sheet music files in tool calls: add (whole or in parts) and replace, with the same access as upload links', async () => {
+  const sc = await import('../server/repo/scores.ts');
+  const { get } = await import('../server/db.ts');
+  const ADD = 'canon_add_sheet_music';
+  const REPLACE = 'canon_replace_sheet_music';
+  const hymnal = lib.hymnals.insert({ name: { en: 'File Test Hymnal' }, abbr: 'FT', sort: 92 } as never);
+  const [song, other] = [1, 2].map((n) => {
+    const s = lib.songs.insert({ title: { en: `File Test Hymn ${n}` }, stanzas: [], category: 'hymn', public_domain: true, tags: [], refrain_after_each: false } as never);
+    lib.setSongHymnals(s.id, [{ hymnal_id: hymnal.id, number: String(n) }]);
+    return s;
+  });
+  const sha = (b: Buffer) => crypto.createHash('sha256').update(b).digest('hex');
+  const pdf = (n: number) => Buffer.concat([Buffer.from('%PDF-1.4\n'), crypto.randomBytes(n)]);
+  const cut = (b: Buffer, n: number) => {
+    const t = b.toString('base64');
+    const size = Math.ceil(t.length / n);
+    return Array.from({ length: n }, (_, i) => t.slice(i * size, (i + 1) * size));
+  };
+  const at = tokens.access_token;
+
+  // offered exactly where the upload link is
+  for (const [sheet_music, library, offered] of [[false, 'write', true], [true, 'off', false], [true, 'read', false], [true, 'write', true]] as const) {
+    setMcp({ sheet_music, modules: { library } });
+    const names = await toolNames(at);
+    for (const n of [ADD, REPLACE, 'canon_sheet_music_upload_link']) assert.equal(names.includes(n), offered, `${n} ${sheet_music} ${library}`);
+  }
+  const defs = (await mcp(at, 'tools/list')).body.result.tools as Json[];
+  assert.equal(defs.find((t) => t.name === ADD)!.annotations.destructiveHint, false);
+  assert.equal(defs.find((t) => t.name === REPLACE)!.annotations.destructiveHint, true);
+
+  // one call: byte for byte, by hymnal number
+  const small = pdf(2000);
+  const one = await call(at, ADD, { number: 'FT 1', name: 'FT 1.pdf', content: small.toString('base64'), sha256: sha(small) });
+  assert.equal(one.isError, false, one.text);
+  const added = one.json!.data;
+  assert.deepEqual([added.saved, added.song.id, added.song.numbers, added.bytes, added.sha256, added.files_now], [true, song.id, ['FT 1'], small.length, sha(small), 1]);
+  assert.ok(sc.scoreData(added.score_id).data.equals(small));
+  assert.ok(!one.text.includes(small.toString('base64').slice(20, 60)), 'never the file itself');
+  // the same call again (its answer was lost): not a second copy
+  const twice = await call(at, ADD, { song_id: song.id, name: 'FT 1.pdf', content: small.toString('base64'), sha256: sha(small) });
+  assert.deepEqual([twice.json!.data.already_there, twice.json!.data.score_id, twice.json!.data.files_now], [true, added.score_id, 1]);
+
+  // three parts, out of order, one twice; nothing is saved before the last
+  const big = pdf(90_000);
+  const p = cut(big, 3);
+  const file = { song_id: song.id, name: 'big.pdf', sha256: sha(big), parts: 3 };
+  const p1 = await call(at, ADD, { ...file, part: 1, content: p[0] });
+  assert.equal(p1.isError, false, p1.text);
+  assert.deepEqual([p1.json!.data.saved, p1.json!.data.missing_parts], [false, [2, 3]]);
+  const upload_id = p1.json!.data.upload_id as string;
+  await call(at, ADD, { ...file, part: 3, content: p[2], upload_id });
+  const p3 = await call(at, ADD, { ...file, part: 3, content: p[2], upload_id });
+  assert.deepEqual([p3.json!.data.saved, p3.json!.data.missing_parts], [false, [2]]);
+  assert.match(p3.json!.data.note, /Nothing is saved yet/);
+  assert.equal(sc.scoresFor(song.id).length, 1);
+  // another song, the other tool or another user can't use the upload_id
+  assert.match((await call(at, ADD, { ...file, song_id: other.id, part: 2, content: p[1], upload_id })).text, /expired or isn’t/);
+  assert.match((await call(at, REPLACE, { ...file, score_id: added.score_id, old_sha256: sha(small), confirm: true, part: 2, content: p[1], upload_id })).text, /expired or isn’t/);
+  await createUser({ username: 'second', display_name: 'Second Admin', password: 'correct-horse-3', role: 'admin' });
+  const theirs = await fullFlow(client.client_id, await login('second', 'correct-horse-3'));
+  assert.match((await call(theirs.access_token, ADD, { ...file, part: 2, content: p[1], upload_id })).text, /expired or isn’t/);
+  const p2 = await call(at, ADD, { ...file, part: 2, content: p[1], upload_id });
+  assert.deepEqual([p2.json!.data.saved, p2.json!.data.bytes, p2.json!.data.sha256, p2.json!.data.files_now], [true, big.length, sha(big), 2]);
+  // the last part again: the same answer, not another copy
+  assert.deepEqual((await call(at, ADD, { ...file, part: 2, content: p[1], upload_id })).json!.data, p2.json!.data);
+  assert.equal(sc.scoresFor(song.id).length, 2);
+
+  // refused, saving nothing
+  const words = Buffer.from('These are just words, not a scan.');
+  for (const [args, why] of [
+    [{ song_id: song.id, content: words.toString('base64'), sha256: sha(words) }, /PDF files only/],
+    [{ song_id: song.id, content: small.toString('base64'), sha256: sha(big) }, /arrived differs/],
+    [{ song_id: song.id, content: 'not base64!', sha256: sha(big) }, /isn’t base64/],
+    [{ content: small.toString('base64'), sha256: sha(small) }, /song_id or number/],
+    [{ song_id: song.id, number: 'FT 1', content: small.toString('base64'), sha256: sha(small) }, /song_id or number/],
+    [{ number: 'FT 99', content: small.toString('base64'), sha256: sha(small) }, /No song has the number/],
+    [{ song_id: 999999, content: small.toString('base64'), sha256: sha(small) }, /does not exist/],
+  ] as [Json, RegExp][]) {
+    const r = await call(at, ADD, { name: 'x.pdf', ...args });
+    assert.equal(r.isError, true, r.text);
+    assert.match(r.text, why);
+  }
+  assert.equal(sc.scoresFor(song.id).length, 2);
+
+  // replace: asked first, and only the file that is there now
+  const fixed = pdf(60_000);
+  const re = { song_id: song.id, score_id: added.score_id, old_sha256: sha(small), name: 'fixed.pdf', content: fixed.toString('base64'), sha256: sha(fixed) };
+  assert.match((await call(at, REPLACE, re)).text, /Ask the user/);
+  assert.match((await call(at, REPLACE, { ...re, confirm: false })).text, /Ask the user/);
+  assert.match((await call(at, REPLACE, { ...re, confirm: true, old_sha256: sha(big) })).text, /changed since/);
+  assert.match((await call(at, REPLACE, { ...re, song_id: other.id, confirm: true })).text, /not one of this song’s/);
+  assert.ok(sc.scoreData(added.score_id).data.equals(small));
+  const f = cut(fixed, 2);
+  const r1 = await call(at, REPLACE, { ...re, confirm: true, content: f[0], part: 1, parts: 2 });
+  assert.equal(r1.json!.data.saved, false, r1.text);
+  assert.ok(sc.scoreData(added.score_id).data.equals(small), 'the old scan stays until every part is in');
+  const r2 = await call(at, REPLACE, { ...re, confirm: true, content: f[1], part: 2, parts: 2, upload_id: r1.json!.data.upload_id });
+  assert.equal(r2.isError, false, r2.text);
+  assert.deepEqual([r2.json!.data.saved, r2.json!.data.sha256, r2.json!.data.files_now], [true, sha(fixed), 2]);
+  const back = await call(at, 'canon_sheet_music', { song_id: song.id });
+  assert.deepEqual(back.json!.data.songs[0].pages.map((x: Json) => [x.id, x.name, x.bytes, x.sha256]), [[r2.json!.data.score_id, 'fixed.pdf', fixed.length, sha(fixed)], [p2.json!.data.score_id, 'big.pdf', big.length, sha(big)]]);
+  assert.equal(all('SELECT 1 FROM song_scores WHERE song_id = ?', song.id).length, 2);
+  assert.equal(get('SELECT 1 FROM song_scores WHERE name = ?', 'FT 1.pdf'), undefined);
+
+  // logged with the person and "mcp"; the file is in neither log
+  const log = all<Json>("SELECT * FROM change_log WHERE entity = 'song_scores' AND parent_id = ? ORDER BY id", song.id);
+  assert.deepEqual(log.map((l) => [l.action, l.user_name, l.via]), [['create', 'Pastor Admin', 'mcp'], ['create', 'Pastor Admin', 'mcp'], ['update', 'Pastor Admin', 'mcp']]);
+  const logs = JSON.stringify([log, all("SELECT args, error FROM mcp_audit WHERE tool IN (?, ?)", ADD, REPLACE)]);
+  for (const b of [small, big, fixed, words]) for (const c of [b.toString('base64'), ...cut(b, 3)]) assert.ok(!logs.includes(c.slice(0, 24)));
+  assert.ok(!logs.includes('not base64!'));
   setMcp({ sheet_music: false, modules: { library: 'write', services: 'write' } });
 });
 
